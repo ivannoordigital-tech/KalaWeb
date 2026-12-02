@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { getUserRole } from '../access/roles'
+import { activeSiteFilter } from '../utilities/activeSite'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -19,6 +20,7 @@ export const Media: CollectionConfig = {
   admin: {
     group: 'Konten & Blog',
     useAsTitle: 'alt',
+    baseFilter: activeSiteFilter({ includeGlobal: true }),
     defaultColumns: ['alt', 'site', 'folder', 'filename', 'filesize', 'createdAt'],
   },
   access: {

@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 import { triggerCloudflareDeploy } from '../utilities/triggerDeployHook'
 import { canManageSiteSettings, getUserRole } from '../access/roles'
+import { activeSiteFilter } from '../utilities/activeSite'
 
 async function resolveRedirectDeployTarget(req: any, siteRef: any) {
   const siteId = siteRef && typeof siteRef === 'object' ? siteRef.id : siteRef
@@ -36,6 +37,7 @@ export const Redirects: CollectionConfig = {
   admin: {
     group: 'Pengaturan & Bantuan',
     useAsTitle: 'from',
+    baseFilter: activeSiteFilter({ includeGlobal: true }),
     defaultColumns: ['site', 'from', 'to', 'type', 'active'],
     hidden: ({ user }) => {
       const role = getUserRole(user);

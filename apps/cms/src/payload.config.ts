@@ -103,6 +103,7 @@ export default buildConfig({
       baseDir: path.resolve(dirname),
     },
     components: {
+      beforeNavLinks: ['/components/admin/SiteSwitcher#SiteSwitcher'],
       views: {
         dashboard: {
           Component: '/components/admin/CustomDashboard#CustomDashboard',

@@ -8,6 +8,7 @@ import { allBlocks } from '../blocks'
 import { validatePageBuilderDoc } from '../utilities/pageBuilderValidators'
 import { validatePageLayoutHtml } from '../utilities/validateHtmlBlock'
 import { formatSlug } from '../utilities/formatSlug'
+import { activeSiteFilter, getActiveSiteId } from '../utilities/activeSite'
 
 const RESERVED_SLUGS = [
   'admin',
@@ -68,6 +69,7 @@ export const Pages: CollectionConfig = {
   admin: {
     group: 'Halaman Website',
     useAsTitle: 'title',
+    baseFilter: activeSiteFilter(),
     defaultColumns: ['title', 'site', 'slug', 'pageType', 'pageLayout', 'seoScore', 'updatedAt', '_status'],
     hidden: ({ user }) => {
       const role = getUserRole(user)
@@ -133,7 +135,15 @@ export const Pages: CollectionConfig = {
           data.slug = formatSlug(data.title)
         }
 
-        // MULTI-SITE-001: halaman baru tanpa site otomatis masuk site `main`.
+        // MULTI-SITE-004: halaman baru mengikuti situs yang aktif di admin.
+        if (data && !data.site) {
+          const activeSiteId = getActiveSiteId(req)
+          if (activeSiteId) {
+            data.site = activeSiteId
+          }
+        }
+
+        // Fallback: halaman baru tanpa site otomatis masuk site `main`.
         // Backfill migration juga mengisi dokumen lama; hook ini menjaga
         // kompatibilitas API/seed yang belum mengirim field site.
         if (data && !data.site) {
