@@ -3,8 +3,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import WhatsAppButton from '../components/WhatsAppButton.astro';
 import { siteConfig } from '../config/site';
 import { fetchPayloadMidwives, mediaUrl, mediaAlt, type PayloadMidwife } from '../lib/payload';
+import { getSiteConfig } from '../lib/site';
 
-const cmsMidwives = await fetchPayloadMidwives();
+const site = await getSiteConfig();
+const cmsMidwives = await fetchPayloadMidwives(site.id || undefined);
 
 const fallbackMidwives: PayloadMidwife[] = [
   {

@@ -1,5 +1,6 @@
 ---
 import { mediaUrl, fetchPayloadArticles } from '../../lib/payload';
+import { getSiteConfig } from '../../lib/site';
 
 interface Props {
   block: {
@@ -34,7 +35,8 @@ const categoryLabels: Record<string, string> = {
 };
 
 const limit = Math.min(Math.max(Number(block.limit) || 3, 1), 6);
-const all = await fetchPayloadArticles();
+const site = await getSiteConfig();
+const all = await fetchPayloadArticles(site.id || undefined);
 
 const filtered = (block.source === 'category' && block.category
   ? all.filter((article) => article.category === block.category)

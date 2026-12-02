@@ -2,6 +2,7 @@
 import { getCollection, render } from 'astro:content';
 import BlogPostLayout from '../../../layouts/BlogPostLayout.astro';
 import { fetchPayloadArticles } from '../../../lib/payload';
+import { getSiteConfig } from '../../../lib/site';
 import { renderLexicalToHtml } from '../../../lib/lexical';
 import { toBlogEntry } from '../../../lib/blog';
 
@@ -9,8 +10,9 @@ import { toBlogEntry } from '../../../lib/blog';
  * PRV-001 & PRV-002: Pratinjau artikel edukasi kesehatan (CMS & Fallback)
  */
 export async function getStaticPaths() {
+  const site = await getSiteConfig();
   const [cmsArticles, markdownPosts] = await Promise.all([
-    fetchPayloadArticles(),
+    fetchPayloadArticles(site.id || undefined),
     getCollection('blog', ({ data }) => !data.draft),
   ]);
 

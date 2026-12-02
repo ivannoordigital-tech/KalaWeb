@@ -3,9 +3,11 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import WhatsAppButton from '../../components/WhatsAppButton.astro';
 import { siteConfig } from '../../config/site';
 import { fetchPayloadServiceAreas, type PayloadServiceArea } from '../../lib/payload';
+import { getSiteConfig } from '../../lib/site';
 
 export async function getStaticPaths() {
-  const cmsAreas = await fetchPayloadServiceAreas();
+  const site = await getSiteConfig();
+  const cmsAreas = await fetchPayloadServiceAreas(site.id || undefined);
 
   const fallbackAreas: PayloadServiceArea[] = [
     {
@@ -70,7 +72,7 @@ export async function getStaticPaths() {
     },
   ];
 
-  const areaList = cmsAreas.length > 0 ? cmsAreas : fallbackAreas;
+  const areaList = cmsAreas.length > 0 ? cmsAreas : site.slug === 'main' ? fallbackAreas : [];
 
   return areaList.map((area) => ({
     params: { slug: area.slug || area.id },

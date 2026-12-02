@@ -3,14 +3,18 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import WhatsAppButton from '../../components/WhatsAppButton.astro';
 import { siteConfig } from '../../config/site';
 import { fetchPayloadServices, type PayloadService } from '../../lib/payload';
+import { getSiteConfig } from '../../lib/site';
 
 export async function getStaticPaths() {
-  const cmsServices = await fetchPayloadServices();
-  
-  // Use CMS services if available, otherwise fallback to siteConfig
-  const servicesList: PayloadService[] = cmsServices.length > 0 
-    ? cmsServices 
-    : siteConfig.featuredServices.map(s => ({
+  const site = await getSiteConfig();
+  const cmsServices = await fetchPayloadServices(site.id || undefined);
+
+  // Fallback statis hanya untuk site utama.
+  const servicesList: PayloadService[] = cmsServices.length > 0
+    ? cmsServices
+    : site.slug !== 'main'
+      ? []
+      : siteConfig.featuredServices.map(s => ({
         id: s.id,
         slug: s.id,
         name: s.name,

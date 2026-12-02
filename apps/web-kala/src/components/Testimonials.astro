@@ -1,6 +1,7 @@
 ---
 import { siteConfig } from '../config/site';
 import { fetchPayloadTestimonials } from '../lib/payload';
+import { getSiteConfig } from '../lib/site';
 
 interface Props {
   socialProofText?: string;
@@ -15,7 +16,8 @@ const socialProof = rawSocialProof.replace(/500\+\s*Bunda/gi, '1000+ Orang Tua')
 const since = foundedYear || siteConfig.foundedYear;
 
 // Kutipan testimoni: Ambil dari Payload CMS (jika ada data terverifikasi), fallback ke site.ts
-const cmsTestimonials = await fetchPayloadTestimonials();
+const site = await getSiteConfig();
+const cmsTestimonials = await fetchPayloadTestimonials(site.id || undefined);
 const testimonialsList = cmsTestimonials.length > 0
   ? cmsTestimonials.map((t) => ({
       author: t.author,

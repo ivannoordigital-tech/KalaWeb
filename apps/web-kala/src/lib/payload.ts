@@ -7,6 +7,11 @@
 export const PAYLOAD_URL = (typeof import.meta !== 'undefined' && import.meta.env?.PAYLOAD_URL) || process.env.PAYLOAD_URL || 'https://admin.kalababyspa.com';
 export const MEDIA_CDN_URL = (typeof import.meta !== 'undefined' && import.meta.env?.MEDIA_CDN_URL) || process.env.MEDIA_CDN_URL || PAYLOAD_URL;
 
+/** MULTI-SITE: filter REST Payload berdasarkan relasi site. */
+function siteQuery(siteId?: string | number): string {
+  return siteId ? `&where[site][equals]=${encodeURIComponent(String(siteId))}` : '';
+}
+
 /**
  * MED-001: Resolusi URL media CMS ke URL absolut / CDN.
  * - Mengembalikan fallback jika media kosong.
@@ -291,9 +296,9 @@ export interface SiteSettingsData {
 /**
  * Fetch published articles from Payload CMS
  */
-export async function fetchPayloadArticles(): Promise<PayloadArticle[]> {
+export async function fetchPayloadArticles(siteId?: string | number): Promise<PayloadArticle[]> {
   try {
-    const res = await fetch(`${PAYLOAD_URL}/api/articles?where[_status][equals]=published&depth=1&limit=100`, {
+    const res = await fetch(`${PAYLOAD_URL}/api/articles?where[_status][equals]=published&depth=1&limit=100${siteQuery(siteId)}`, {
       headers: { 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(4000),
     });
@@ -309,9 +314,9 @@ export async function fetchPayloadArticles(): Promise<PayloadArticle[]> {
 /**
  * Fetch services from Payload CMS
  */
-export async function fetchPayloadServices(): Promise<PayloadService[]> {
+export async function fetchPayloadServices(siteId?: string | number): Promise<PayloadService[]> {
   try {
-    const res = await fetch(`${PAYLOAD_URL}/api/services?where[active][equals]=true&sort=order&limit=50`, {
+    const res = await fetch(`${PAYLOAD_URL}/api/services?where[active][equals]=true&sort=order&limit=50${siteQuery(siteId)}`, {
       headers: { 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(4000),
     });
@@ -327,9 +332,9 @@ export async function fetchPayloadServices(): Promise<PayloadService[]> {
 /**
  * Fetch verified testimonials from Payload CMS
  */
-export async function fetchPayloadTestimonials(): Promise<PayloadTestimonial[]> {
+export async function fetchPayloadTestimonials(siteId?: string | number): Promise<PayloadTestimonial[]> {
   try {
-    const res = await fetch(`${PAYLOAD_URL}/api/testimonials?where[active][equals]=true&where[permissionGranted][equals]=true&sort=order&limit=50`, {
+    const res = await fetch(`${PAYLOAD_URL}/api/testimonials?where[active][equals]=true&where[permissionGranted][equals]=true&sort=order&limit=50${siteQuery(siteId)}`, {
       headers: { 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(4000),
     });
@@ -345,9 +350,9 @@ export async function fetchPayloadTestimonials(): Promise<PayloadTestimonial[]> 
 /**
  * Fetch FAQs from Payload CMS
  */
-export async function fetchPayloadFAQs(): Promise<PayloadFAQ[]> {
+export async function fetchPayloadFAQs(siteId?: string | number): Promise<PayloadFAQ[]> {
   try {
-    const res = await fetch(`${PAYLOAD_URL}/api/faq?where[active][equals]=true&sort=order&limit=50`, {
+    const res = await fetch(`${PAYLOAD_URL}/api/faq?where[active][equals]=true&sort=order&limit=50${siteQuery(siteId)}`, {
       headers: { 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(4000),
     });
@@ -363,9 +368,9 @@ export async function fetchPayloadFAQs(): Promise<PayloadFAQ[]> {
 /**
  * Fetch service areas from Payload CMS
  */
-export async function fetchPayloadServiceAreas(): Promise<PayloadServiceArea[]> {
+export async function fetchPayloadServiceAreas(siteId?: string | number): Promise<PayloadServiceArea[]> {
   try {
-    const res = await fetch(`${PAYLOAD_URL}/api/service-areas?where[active][equals]=true&limit=50`, {
+    const res = await fetch(`${PAYLOAD_URL}/api/service-areas?where[active][equals]=true&limit=50${siteQuery(siteId)}`, {
       headers: { 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(4000),
     });
@@ -381,9 +386,9 @@ export async function fetchPayloadServiceAreas(): Promise<PayloadServiceArea[]> 
 /**
  * Fetch midwives team from Payload CMS
  */
-export async function fetchPayloadMidwives(): Promise<PayloadMidwife[]> {
+export async function fetchPayloadMidwives(siteId?: string | number): Promise<PayloadMidwife[]> {
   try {
-    const res = await fetch(`${PAYLOAD_URL}/api/midwives?where[active][equals]=true&limit=50`, {
+    const res = await fetch(`${PAYLOAD_URL}/api/midwives?where[active][equals]=true&limit=50${siteQuery(siteId)}`, {
       headers: { 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(4000),
     });

@@ -8,8 +8,10 @@ import CoverageArea from '../components/CoverageArea.astro';
 import WhatsAppButton from '../components/WhatsAppButton.astro';
 import BlockRenderer from '../components/blocks/BlockRenderer.astro';
 import { fetchSiteSettings, fetchPayloadFAQs, fetchHomepagePage, mediaUrl } from '../lib/payload';
+import { getSiteConfig } from '../lib/site';
 import { siteConfig } from '../config/site';
 
+const site = await getSiteConfig();
 const cmsSettings = await fetchSiteSettings();
 
 // Homepage dapat disusun lewat Page Builder CMS (halaman dengan slug "home").
@@ -36,7 +38,7 @@ const siteSettings = {
   homepage: cmsSettings?.homepage,
 };
 
-const cmsFaqs = await fetchPayloadFAQs();
+const cmsFaqs = await fetchPayloadFAQs(site.id || undefined);
 const capacityFaq = siteConfig.faqs.find(
   (faq) => faq.question === 'Berapa sesi yang bisa dijadwalkan setiap hari?'
 );
