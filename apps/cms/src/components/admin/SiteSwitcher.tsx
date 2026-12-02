@@ -135,6 +135,41 @@ export const SiteSwitcher: React.FC = () => {
         ))}
         <option value="__add">+ Tambah website</option>
       </select>
+
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 8,
+          marginTop: 7,
+          fontSize: 11,
+        }}
+      >
+        {active ? (
+          <a
+            href={`/admin/collections/sites/${active}`}
+            style={{
+              color: 'var(--theme-elevation-800)',
+              textDecoration: 'underline',
+              fontWeight: 600,
+            }}
+          >
+            Edit situs ini
+          </a>
+        ) : (
+          <span style={{ color: 'var(--theme-elevation-400)' }}>Semua situs</span>
+        )}
+        <a
+          href="/admin/collections/sites"
+          style={{
+            color: 'var(--theme-elevation-600)',
+            textDecoration: 'underline',
+          }}
+        >
+          Kelola situs
+        </a>
+      </div>
     </div>
   )
 }
