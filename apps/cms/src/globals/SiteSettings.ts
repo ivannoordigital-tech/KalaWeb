@@ -5,9 +5,11 @@ import { canManageSiteSettings, getUserRole } from '../access/roles'
 
 export const SiteSettings: GlobalConfig = {
   slug: 'site-settings',
-  label: 'Pengaturan Situs',
+  label: 'Konten Beranda',
   admin: {
-    group: 'Pengaturan & Bantuan',
+    group: 'Halaman Website',
+    description:
+      'Isi beranda site utama (hero, promo, banner, dan fallback tracking lama). Pengaturan domain, pixel, WhatsApp, SEO, dan deploy untuk setiap situs ada di menu Pengaturan Situs.',
     hidden: ({ user }) => {
       const role = getUserRole(user);
       return role === 'author' || role === 'midwife_coordinator' || role === 'seo';

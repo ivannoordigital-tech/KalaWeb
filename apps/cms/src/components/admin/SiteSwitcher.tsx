@@ -167,7 +167,7 @@ export const SiteSwitcher: React.FC = () => {
             textDecoration: 'underline',
           }}
         >
-          Kelola situs
+          Pengaturan Situs
         </a>
       </div>
     </div>

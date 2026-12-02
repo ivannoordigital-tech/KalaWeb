@@ -24,7 +24,7 @@ export const Sites: CollectionConfig = {
   slug: 'sites',
   labels: {
     singular: 'Situs',
-    plural: 'Situs & Domain',
+    plural: 'Pengaturan Situs',
   },
   admin: {
     group: 'Pengaturan & Bantuan',
