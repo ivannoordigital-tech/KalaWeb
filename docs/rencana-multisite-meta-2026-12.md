@@ -715,3 +715,56 @@ Domain dan robots dibaca dari CMS; `PUBLIC_SITE_URL` hanya fallback.
   Atribusi per section sebaiknya memakai `divisi` berbeda.
 - Consent baru menggating `external-tracker.js`; GTM/pixel builtin pada site
   `main` belum digating.
+
+---
+
+## 17. Status produksi CMS (2 Des 2026)
+
+### Yang sudah diterapkan
+
+- Migration `20261202_000000_add_multi_site` **sudah dijalankan** di database produksi.
+- Backup sebelum migration:
+  `backups/db/kala_cms_pre_multisite_20261202_092811.dump` (2.8 MB, format `-Fc`).
+- Migration dicatat di `payload_migrations` (batch 7).
+- Tabel `sites` + `sites_domains` dibuat.
+- Seluruh 8 halaman dan 42 versi halaman sudah ter-assign ke site `main`.
+- Site `main` (ID 1) aktif dengan domain `kalababyspa.com`.
+- Site `ads` (ID 2) dibuat sebagai **draft**:
+  - domain placeholder `ads.kalababyspa.com`
+  - mode `external-tracker`
+  - `ctaDivisi = iklan-ads`
+  - robots `noindex`, sitemap off
+  - pixel masih kosong (menunggu dataset baru)
+  - project Cloudflare `web-kala-ads` (belum dibuat)
+- API produksi diverifikasi:
+  - `GET /api/sites` → 200
+  - `GET /api/pages?depth=1` → setiap halaman punya `site: main`
+  - `GET /api/globals/site-settings` → 200
+
+### Catatan teknis migration
+
+Image CMS standalone tidak menyertakan CLI Payload, jadi SQL migration dijalankan
+manual lewat `psql` dalam satu transaksi. Setelah itu:
+- owner tabel/sequence/enum dipindahkan ke `kala_cms_user`
+- baris `payload_migrations` ditambahkan
+
+Jika database baru dibuat dari nol, jalankan migration normal (`payload migrate`)
+agar ownership otomatis benar.
+
+### Status kode web
+
+Perubahan web (Phase 2–4) berada di branch **`feat/multi-site`**, belum di-merge
+ke `main` dan belum di-deploy ke Cloudflare Pages. Ini disengaja agar situs utama
+tidak berubah sebelum diuji.
+
+### Langkah berikutnya (menuju Cloudflare)
+
+1. Buat dataset/pixel Meta baru untuk site `ads`.
+2. Isi `Sites.ads.tracking.metaPixelId` dengan pixel baru.
+3. Tentukan domain final (ganti placeholder bila perlu).
+4. Buat project Cloudflare Pages `web-kala-ads` dari branch `feat/multi-site`.
+5. Env project: `SITE_SLUG=ads`, `PAYLOAD_URL`, `ALLOW_FALLBACK=false`.
+6. Tambahkan custom domain ke project.
+7. Isi `Sites.ads.deploy.hookUrl` dengan deploy hook project baru.
+8. Ubah status site `ads` menjadi `active`.
+9. Build + tes Meta Test Events.
