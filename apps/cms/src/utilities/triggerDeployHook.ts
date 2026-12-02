@@ -7,8 +7,11 @@
  */
 
 let lastTriggerTime = 0;
-let debounceTimer: NodeJS.Timeout | null = null;
 const DEBOUNCE_DELAY_MS = 60000; // 60 detik jendela debounce
+
+// MULTI-SITE-003: debounce & status per site.
+const lastTriggerBySite = new Map<string, number>();
+const debounceBySite = new Map<string, NodeJS.Timeout>();
 
 let cachedPayload: any = null;
 
@@ -24,6 +27,16 @@ export interface TriggerOptions {
   resource: string;
   action: 'publish' | 'unpublish' | 'delete' | 'update_settings';
   slug?: string;
+  /** MULTI-SITE-003: slug situs (main, ads, ...). Default: main. */
+  site?: string;
+  /** ID dokumen Sites untuk dicatat di Deployments. */
+  siteId?: string | number;
+  /** Deploy hook URL dari Sites.deploy.hookUrl (prioritas). */
+  hookUrl?: string;
+  /** Base URL publik site, untuk target URL di Deployments/alert. */
+  baseUrl?: string;
+  /** Nama project Cloudflare Pages site. */
+  projectName?: string;
 }
 
 export interface DeployStatus {
@@ -236,38 +249,54 @@ async function sendNotificationAlert(title: string, bodyText: string, level: 'in
   }
 }
 
+function resolveSiteKey(options: TriggerOptions): string {
+  return (options.site || 'main').trim() || 'main';
+}
+
+function resolveHookUrl(options: TriggerOptions, siteKey: string): string {
+  if (options.hookUrl && options.hookUrl.trim()) return options.hookUrl.trim();
+  const envKey = `CLOUDFLARE_DEPLOY_HOOK_URL_${siteKey.toUpperCase().replace(/[^A-Z0-9]/g, '_')}`;
+  return process.env[envKey] || process.env.CLOUDFLARE_DEPLOY_HOOK_URL || '';
+}
+
 export function triggerCloudflareDeploy(options: TriggerOptions, payloadInstance?: any): void {
   if (payloadInstance) {
     registerPayloadInstance(payloadInstance);
   }
 
-  const hookUrl = process.env.CLOUDFLARE_DEPLOY_HOOK_URL;
+  const siteKey = resolveSiteKey(options);
+  const hookUrl = resolveHookUrl(options, siteKey);
   if (!hookUrl) {
-    console.log(`[Deploy Hook] Dilewati: CLOUDFLARE_DEPLOY_HOOK_URL belum diset di environment.`);
+    console.log(
+      `[Deploy Hook] Dilewati: hook URL untuk site "${siteKey}" belum diset (env atau Sites.deploy.hookUrl).`
+    );
     return;
   }
 
   const reason = `[${options.action.toUpperCase()}] ${options.resource}${options.slug ? ` (${options.slug})` : ''}`;
   const now = Date.now();
-  const timeSinceLast = now - lastTriggerTime;
+  const lastTrigger = lastTriggerBySite.get(siteKey) || 0;
+  const timeSinceLast = now - lastTrigger;
 
   if (timeSinceLast < DEBOUNCE_DELAY_MS) {
-    console.log(`[Deploy Hook] Debounced trigger: ${reason}. Build lain baru saja diminta ${Math.round(timeSinceLast / 1000)} detik lalu. Menjadwalkan antrean berikutnya.`);
-    
-    if (debounceTimer) {
-      clearTimeout(debounceTimer);
-    }
+    console.log(`[Deploy Hook] Debounced trigger (site: ${siteKey}): ${reason}. Build lain baru saja diminta ${Math.round(timeSinceLast / 1000)} detik lalu. Menjadwalkan antrean berikutnya.`);
 
-    debounceTimer = setTimeout(() => {
-      debounceTimer = null;
+    const existingTimer = debounceBySite.get(siteKey);
+    if (existingTimer) clearTimeout(existingTimer);
+
+    const timer = setTimeout(() => {
+      debounceBySite.delete(siteKey);
+      lastTriggerBySite.set(siteKey, Date.now());
       executeDeployWithRetry(hookUrl, options, `Deferred (Debounced): ${reason}`, payloadInstance || cachedPayload);
     }, DEBOUNCE_DELAY_MS - timeSinceLast);
-
+    debounceBySite.set(siteKey, timer);
     return;
   }
 
+  lastTriggerBySite.set(siteKey, now);
+
   // 2.5s safe delay to ensure database transaction is fully committed before Cloudflare starts pulling data
-  console.log(`[Deploy Hook] Memicu build Cloudflare Pages dalam 2.5 detik untuk: ${reason}`);
+  console.log(`[Deploy Hook] Memicu build Cloudflare Pages (site: ${siteKey}) dalam 2.5 detik untuk: ${reason}`);
   setTimeout(() => {
     executeDeployWithRetry(hookUrl, options, reason, payloadInstance || cachedPayload);
   }, 2500);
@@ -283,21 +312,26 @@ async function executeDeployWithRetry(
   const MAX_RETRIES = 2;
   let attempts = 0;
   let lastErrorMsg = '';
+  const siteKey = resolveSiteKey(options);
+  const isMainSite = siteKey === 'main';
+  const baseUrl = (options.baseUrl || 'https://kalababyspa.com').replace(/\/+$/, '');
 
   lastTriggerTime = Date.now();
-  currentDeployStatus.status = 'queued';
-  currentDeployStatus.stage = 'queued';
-  currentDeployStatus.lastTriggeredAt = new Date().toISOString();
-  currentDeployStatus.lastReason = reason;
-  currentDeployStatus.source = 'webhook_estimate';
+  if (isMainSite) {
+    currentDeployStatus.status = 'queued';
+    currentDeployStatus.stage = 'queued';
+    currentDeployStatus.lastTriggeredAt = new Date().toISOString();
+    currentDeployStatus.lastReason = reason;
+    currentDeployStatus.source = 'webhook_estimate';
+  }
 
   const targetUrl = options.resource === 'LandingPages' && options.slug
-    ? `https://kalababyspa.com/sales/${options.slug}`
+    ? `${baseUrl}/sales/${options.slug}`
     : options.resource === 'Pages' && options.slug
-      ? `https://kalababyspa.com/${options.slug}`
-      : 'https://kalababyspa.com';
+      ? `${baseUrl}/${options.slug}`
+      : baseUrl;
 
-  currentDeployStatus.targetUrl = targetUrl;
+  if (isMainSite) currentDeployStatus.targetUrl = targetUrl;
 
   // Catat record awal ke koleksi Deployments di database
   let deploymentDocId: string | number | null = null;
@@ -311,6 +345,7 @@ async function executeDeployWithRetry(
           url: targetUrl,
           environment: 'production',
           startedAt: new Date().toISOString(),
+          ...(options.siteId ? { site: options.siteId } : {}),
         },
       });
       deploymentDocId = doc?.id;
@@ -320,7 +355,7 @@ async function executeDeployWithRetry(
   }
 
   await sendNotificationAlert(
-    '[KalaWeb Build Dijadwalkan]',
+    `[KalaWeb Build Dijadwalkan: ${siteKey}]`,
     `Perubahan konten sedang diproses: <code>${reason}</code>\nCloudflare Pages akan membangun situs publik (${targetUrl}) dalam ~1–2 menit.`,
     'info'
   );
@@ -336,9 +371,11 @@ async function executeDeployWithRetry(
       });
 
       if (response.ok) {
-        currentDeployStatus.status = 'building';
-        currentDeployStatus.stage = 'building';
-        console.log(`[Deploy Hook] Cloudflare Pages menerima webhook build (percobaan ke-${attempts}). Alasan: ${reason} (HTTP ${response.status})`);
+        if (isMainSite) {
+          currentDeployStatus.status = 'building';
+          currentDeployStatus.stage = 'building';
+        }
+        console.log(`[Deploy Hook] Cloudflare Pages menerima webhook build untuk site "${siteKey}" (percobaan ke-${attempts}). Alasan: ${reason} (HTTP ${response.status})`);
         
         if (deploymentDocId && p && typeof p.update === 'function') {
           try {
@@ -352,9 +389,13 @@ async function executeDeployWithRetry(
           } catch (e) {}
         }
 
-        setTimeout(() => {
-          fetchRealCloudflareDeployStatus(p, deploymentDocId).catch(() => {});
-        }, 5000);
+        // Status API hanya untuk site utama. Site lain memakai estimasi agar
+        // tidak mencampur status project Cloudflare yang berbeda.
+        if (isMainSite) {
+          setTimeout(() => {
+            fetchRealCloudflareDeployStatus(p, deploymentDocId).catch(() => {});
+          }, 5000);
+        }
         return;
       }
 
@@ -373,9 +414,11 @@ async function executeDeployWithRetry(
   }
 
   // Jika semua percobaan gagal (Dead-Letter)
-  currentDeployStatus.status = 'failed';
-  currentDeployStatus.error = lastErrorMsg;
-  console.error(`[Deploy Hook] Gagal memanggil webhook deploy setelah ${attempts} percobaan:`, lastErrorMsg);
+  if (isMainSite) {
+    currentDeployStatus.status = 'failed';
+    currentDeployStatus.error = lastErrorMsg;
+  }
+  console.error(`[Deploy Hook] Gagal memanggil webhook deploy site "${siteKey}" setelah ${attempts} percobaan:`, lastErrorMsg);
 
   if (deploymentDocId && p && typeof p.update === 'function') {
     try {

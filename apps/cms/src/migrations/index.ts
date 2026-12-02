@@ -4,6 +4,7 @@ import * as migration_20261104_020403_add_visual_builder_and_basic_blocks from '
 import * as migration_20261104_030141_add_html_block from './20261104_030141_add_html_block';
 import * as migration_20261104_031712_add_html_sandbox_flag from './20261104_031712_add_html_sandbox_flag';
 import * as migration_20261107_002701_add_homepage_blocks from './20261107_002701_add_homepage_blocks';
+import * as migration_20261202_000000_add_multi_site from './20261202_000000_add_multi_site';
 
 export const migrations = [
   {
@@ -35,5 +36,10 @@ export const migrations = [
     up: migration_20261107_002701_add_homepage_blocks.up,
     down: migration_20261107_002701_add_homepage_blocks.down,
     name: '20261107_002701_add_homepage_blocks'
+  },
+  {
+    up: migration_20261202_000000_add_multi_site.up,
+    down: migration_20261202_000000_add_multi_site.down,
+    name: '20261202_000000_add_multi_site',
   },
 ];

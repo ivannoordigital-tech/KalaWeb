@@ -19,7 +19,7 @@ export const Media: CollectionConfig = {
   admin: {
     group: 'Konten & Blog',
     useAsTitle: 'alt',
-    defaultColumns: ['alt', 'folder', 'filename', 'filesize', 'createdAt'],
+    defaultColumns: ['alt', 'site', 'folder', 'filename', 'filesize', 'createdAt'],
   },
   access: {
     read: () => true,
@@ -70,6 +70,17 @@ export const Media: CollectionConfig = {
     ],
   },
   fields: [
+    {
+      name: 'site',
+      type: 'relationship',
+      relationTo: 'sites',
+      required: false,
+      label: 'Situs',
+      admin: {
+        position: 'sidebar',
+        description: 'Opsional. Kosongkan agar media bisa dipakai lintas situs.',
+      },
+    },
     {
       name: 'alt',
       type: 'text',

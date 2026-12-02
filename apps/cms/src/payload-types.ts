@@ -78,6 +78,7 @@ export interface Config {
     'service-areas': ServiceArea;
     testimonials: Testimonial;
     faq: Faq;
+    sites: Site;
     deployments: Deployment;
     redirects: Redirect;
     'help-center': HelpCenter;
@@ -101,6 +102,7 @@ export interface Config {
     'service-areas': ServiceAreasSelect<false> | ServiceAreasSelect<true>;
     testimonials: TestimonialsSelect<false> | TestimonialsSelect<true>;
     faq: FaqSelect<false> | FaqSelect<true>;
+    sites: SitesSelect<false> | SitesSelect<true>;
     deployments: DeploymentsSelect<false> | DeploymentsSelect<true>;
     redirects: RedirectsSelect<false> | RedirectsSelect<true>;
     'help-center': HelpCenterSelect<false> | HelpCenterSelect<true>;
@@ -346,6 +348,10 @@ export interface Article {
 export interface Media {
   id: number;
   /**
+   * Opsional. Kosongkan agar media bisa dipakai lintas situs.
+   */
+  site?: (number | null) | Site;
+  /**
    * Wajib diisi untuk aksesibilitas pembaca layar dan perayap Google Images. Jelaskan apa yang terlihat di gambar.
    */
   alt: string;
@@ -390,6 +396,91 @@ export interface Media {
       filename?: string | null;
     };
   };
+}
+/**
+ * Kelola domain, pixel, WhatsApp, SEO, dan deploy hook untuk setiap situs. Perubahan domain berlaku setelah build ulang.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sites".
+ */
+export interface Site {
+  id: number;
+  /**
+   * Nama internal untuk membedakan situs. Contoh: Kala Utama, Kala Ads.
+   */
+  name: string;
+  /**
+   * Dipakai sebagai SITE_SLUG saat build. Contoh: main, ads. Huruf kecil, angka, tanda hubung.
+   */
+  slug: string;
+  status?: ('active' | 'draft' | 'archived') | null;
+  /**
+   * Satu domain ditandai sebagai primer (dipakai canonical, sitemap, OG). Domain lain menjadi alias untuk redirect 301.
+   */
+  domains: {
+    host: string;
+    isPrimary?: boolean | null;
+    id?: string | null;
+  }[];
+  tracking?: {
+    /**
+     * External Tracker memuat external-tracker.js dan mengarahkan CTA ke /cta. Direkomendasikan untuk landing page iklan.
+     */
+    mode?: ('builtin' | 'external-tracker' | 'none') | null;
+    externalTrackerUrl?: string | null;
+    /**
+     * Diteruskan sebagai ?tenant= ke external-tracker.js. Kosongkan jika tidak perlu.
+     */
+    tenantHint?: string | null;
+    ctaBaseUrl?: string | null;
+    /**
+     * Dikirim sebagai ?divisi= ke endpoint /cta.
+     */
+    ctaDivisi?: string | null;
+    /**
+     * Gunakan dataset khusus untuk site ini. Jangan berbagi dataset yang sudah terkena restriksi Meta.
+     */
+    metaPixelId?: string | null;
+    /**
+     * Pilih tepat satu. Jika external-tracker, pixel di Astro tidak boleh memuat PageView agar tidak dobel.
+     */
+    metaPixelOwner?: ('builtin' | 'external-tracker') | null;
+    gtmId?: string | null;
+    ga4Id?: string | null;
+    clarityId?: string | null;
+    /**
+     * after-consent: script marketing baru dimuat setelah user menyetujui banner.
+     */
+    consentMode?: ('after-consent' | 'always') | null;
+  };
+  whatsapp?: {
+    /**
+     * Format internasional tanpa tanda +. Contoh: 6285794210526
+     */
+    number?: string | null;
+    formatted?: string | null;
+    greeting?: string | null;
+  };
+  seo?: {
+    titleSuffix?: string | null;
+    defaultDescription?: string | null;
+    robots?: ('index' | 'noindex') | null;
+    sitemapEnabled?: boolean | null;
+  };
+  deploy?: {
+    /**
+     * Secret. Hanya superadmin/operator yang dapat melihat dan mengubah. Contoh: https://api.cloudflare.com/client/v4/pages/webhooks/deploy_hooks/...
+     */
+    hookUrl?: string | null;
+    projectName?: string | null;
+  };
+  brand?: {
+    logoUrl?: string | null;
+    primaryColor?: string | null;
+    accentColor?: string | null;
+  };
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -784,14 +875,22 @@ export interface Page {
             blockType: 'painPoints';
           }
         | {
+            /**
+             * Pilih gaya khusus beranda agar tampilan section manfaat / keunggulan tetap sama seperti desain lama.
+             */
+            variant?: ('default' | 'benefits' | 'differentiators') | null;
+            badge?: string | null;
             title: string;
             subtitle?: string | null;
             items: {
               icon?: string | null;
+              number?: string | null;
               title: string;
+              subtitle?: string | null;
               description: string;
               id?: string | null;
             }[];
+            note?: string | null;
             highlightQuote?: {
               quote?: string | null;
               author?: string | null;
@@ -1381,6 +1480,115 @@ export interface Page {
           }
         | {
             /**
+             * Hanya tampil di admin, tidak tampil di website.
+             */
+            label?: string | null;
+            /**
+             * Tempel HTML/CSS di sini. Demi keamanan, tag <script>, <iframe>, <form>, <style>, event handler (onclick dll), dan URL javascript: akan dibuang otomatis saat halaman dirender. Gunakan atribut style inline atau class Tailwind untuk styling.
+             */
+            html: string;
+            /**
+             * Jika dicentang, HTML dirender di dalam iframe sandbox: script boleh berjalan, tetapi tidak bisa mengakses DOM halaman induk, cookie, localStorage, atau mengarahkan ulang halaman. Hanya aktifkan untuk kode yang Anda percaya.
+             */
+            allowScripts?: boolean | null;
+            /**
+             * Pilih "Penuh Layar" + "Tanpa Jarak" untuk mode full-bleed tanpa container.
+             */
+            maxWidth?: ('narrow' | 'normal' | 'wide' | 'full') | null;
+            /**
+             * Pilih "Tanpa Jarak" + lebar "Penuh Layar" untuk mode full-bleed.
+             */
+            padding?: ('none' | 'compact' | 'normal' | 'spacious') | null;
+            /**
+             * Warna tetap diterapkan pada mode full-bleed (Penuh Layar + Tanpa Jarak).
+             */
+            background?: ('transparent' | 'white' | 'cream' | 'peach') | null;
+            /**
+             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
+             */
+            anchorId?: string | null;
+            /**
+             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
+             */
+            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'html';
+          }
+        | {
+            badge?: string | null;
+            title: string;
+            description?: string | null;
+            price?: string | null;
+            originalPrice?: string | null;
+            discountBadge?: string | null;
+            note?: string | null;
+            capacityNote?: string | null;
+            serviceName?: string | null;
+            buttonText?: string | null;
+            refCode?: string | null;
+            message?: string | null;
+            /**
+             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
+             */
+            anchorId?: string | null;
+            /**
+             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
+             */
+            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'promoBanner';
+          }
+        | {
+            badge?: string | null;
+            title: string;
+            subtitle?: string | null;
+            catalogTitle?: string | null;
+            catalogDescription?: string | null;
+            catalogCtaText?: string | null;
+            catalogCtaMessage?: string | null;
+            catalogRefCode?: string | null;
+            /**
+             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
+             */
+            anchorId?: string | null;
+            /**
+             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
+             */
+            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'featuredServices';
+          }
+        | {
+            badge?: string | null;
+            title: string;
+            subtitle?: string | null;
+            note?: string | null;
+            ctaText?: string | null;
+            ctaMessage?: string | null;
+            refCode?: string | null;
+            areas: {
+              region: string;
+              slug: string;
+              areas: string;
+              id?: string | null;
+            }[];
+            /**
+             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
+             */
+            anchorId?: string | null;
+            /**
+             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
+             */
+            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'coverageArea';
+          }
+        | {
+            /**
              * Hanya tampil di admin untuk memudahkan navigasi, tidak tampil di website.
              */
             label?: string | null;
@@ -1420,14 +1628,22 @@ export interface Page {
                         blockType: 'painPoints';
                       }
                     | {
+                        /**
+                         * Pilih gaya khusus beranda agar tampilan section manfaat / keunggulan tetap sama seperti desain lama.
+                         */
+                        variant?: ('default' | 'benefits' | 'differentiators') | null;
+                        badge?: string | null;
                         title: string;
                         subtitle?: string | null;
                         items: {
                           icon?: string | null;
+                          number?: string | null;
                           title: string;
+                          subtitle?: string | null;
                           description: string;
                           id?: string | null;
                         }[];
+                        note?: string | null;
                         highlightQuote?: {
                           quote?: string | null;
                           author?: string | null;
@@ -2015,6 +2231,43 @@ export interface Page {
                         blockName?: string | null;
                         blockType: 'social';
                       }
+                    | {
+                        /**
+                         * Hanya tampil di admin, tidak tampil di website.
+                         */
+                        label?: string | null;
+                        /**
+                         * Tempel HTML/CSS di sini. Demi keamanan, tag <script>, <iframe>, <form>, <style>, event handler (onclick dll), dan URL javascript: akan dibuang otomatis saat halaman dirender. Gunakan atribut style inline atau class Tailwind untuk styling.
+                         */
+                        html: string;
+                        /**
+                         * Jika dicentang, HTML dirender di dalam iframe sandbox: script boleh berjalan, tetapi tidak bisa mengakses DOM halaman induk, cookie, localStorage, atau mengarahkan ulang halaman. Hanya aktifkan untuk kode yang Anda percaya.
+                         */
+                        allowScripts?: boolean | null;
+                        /**
+                         * Pilih "Penuh Layar" + "Tanpa Jarak" untuk mode full-bleed tanpa container.
+                         */
+                        maxWidth?: ('narrow' | 'normal' | 'wide' | 'full') | null;
+                        /**
+                         * Pilih "Tanpa Jarak" + lebar "Penuh Layar" untuk mode full-bleed.
+                         */
+                        padding?: ('none' | 'compact' | 'normal' | 'spacious') | null;
+                        /**
+                         * Warna tetap diterapkan pada mode full-bleed (Penuh Layar + Tanpa Jarak).
+                         */
+                        background?: ('transparent' | 'white' | 'cream' | 'peach') | null;
+                        /**
+                         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
+                         */
+                        anchorId?: string | null;
+                        /**
+                         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
+                         */
+                        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
+                        id?: string | null;
+                        blockName?: string | null;
+                        blockType: 'html';
+                      }
                   )[]
                 | null;
               id?: string | null;
@@ -2102,7 +2355,11 @@ export interface Page {
    */
   activePixels?: ('meta' | 'google' | 'tiktok' | 'ga4' | 'clarity')[] | null;
   /**
-   * Alamat URL halaman (huruf kecil dan tanda hubung). Otomatis dibuat dari judul jika kosong.
+   * Situs tempat halaman ini tayang. Slug hanya unik di dalam situs yang sama. Kosong = otomatis main.
+   */
+  site?: (number | null) | Site;
+  /**
+   * Alamat URL halaman (huruf kecil dan tanda hubung). Otomatis dibuat dari judul jika kosong. Gunakan slug "home" untuk menjadikan halaman ini sebagai BERANDA UTAMA (tampil di kalababyspa.com/).
    */
   slug: string;
   /**
@@ -2230,14 +2487,22 @@ export interface BlockTemplate {
         blockType: 'painPoints';
       }
     | {
+        /**
+         * Pilih gaya khusus beranda agar tampilan section manfaat / keunggulan tetap sama seperti desain lama.
+         */
+        variant?: ('default' | 'benefits' | 'differentiators') | null;
+        badge?: string | null;
         title: string;
         subtitle?: string | null;
         items: {
           icon?: string | null;
+          number?: string | null;
           title: string;
+          subtitle?: string | null;
           description: string;
           id?: string | null;
         }[];
+        note?: string | null;
         highlightQuote?: {
           quote?: string | null;
           author?: string | null;
@@ -2827,6 +3092,115 @@ export interface BlockTemplate {
       }
     | {
         /**
+         * Hanya tampil di admin, tidak tampil di website.
+         */
+        label?: string | null;
+        /**
+         * Tempel HTML/CSS di sini. Demi keamanan, tag <script>, <iframe>, <form>, <style>, event handler (onclick dll), dan URL javascript: akan dibuang otomatis saat halaman dirender. Gunakan atribut style inline atau class Tailwind untuk styling.
+         */
+        html: string;
+        /**
+         * Jika dicentang, HTML dirender di dalam iframe sandbox: script boleh berjalan, tetapi tidak bisa mengakses DOM halaman induk, cookie, localStorage, atau mengarahkan ulang halaman. Hanya aktifkan untuk kode yang Anda percaya.
+         */
+        allowScripts?: boolean | null;
+        /**
+         * Pilih "Penuh Layar" + "Tanpa Jarak" untuk mode full-bleed tanpa container.
+         */
+        maxWidth?: ('narrow' | 'normal' | 'wide' | 'full') | null;
+        /**
+         * Pilih "Tanpa Jarak" + lebar "Penuh Layar" untuk mode full-bleed.
+         */
+        padding?: ('none' | 'compact' | 'normal' | 'spacious') | null;
+        /**
+         * Warna tetap diterapkan pada mode full-bleed (Penuh Layar + Tanpa Jarak).
+         */
+        background?: ('transparent' | 'white' | 'cream' | 'peach') | null;
+        /**
+         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
+         */
+        anchorId?: string | null;
+        /**
+         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
+         */
+        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
+        id?: string | null;
+        blockName?: string | null;
+        blockType: 'html';
+      }
+    | {
+        badge?: string | null;
+        title: string;
+        description?: string | null;
+        price?: string | null;
+        originalPrice?: string | null;
+        discountBadge?: string | null;
+        note?: string | null;
+        capacityNote?: string | null;
+        serviceName?: string | null;
+        buttonText?: string | null;
+        refCode?: string | null;
+        message?: string | null;
+        /**
+         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
+         */
+        anchorId?: string | null;
+        /**
+         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
+         */
+        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
+        id?: string | null;
+        blockName?: string | null;
+        blockType: 'promoBanner';
+      }
+    | {
+        badge?: string | null;
+        title: string;
+        subtitle?: string | null;
+        catalogTitle?: string | null;
+        catalogDescription?: string | null;
+        catalogCtaText?: string | null;
+        catalogCtaMessage?: string | null;
+        catalogRefCode?: string | null;
+        /**
+         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
+         */
+        anchorId?: string | null;
+        /**
+         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
+         */
+        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
+        id?: string | null;
+        blockName?: string | null;
+        blockType: 'featuredServices';
+      }
+    | {
+        badge?: string | null;
+        title: string;
+        subtitle?: string | null;
+        note?: string | null;
+        ctaText?: string | null;
+        ctaMessage?: string | null;
+        refCode?: string | null;
+        areas: {
+          region: string;
+          slug: string;
+          areas: string;
+          id?: string | null;
+        }[];
+        /**
+         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
+         */
+        anchorId?: string | null;
+        /**
+         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
+         */
+        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
+        id?: string | null;
+        blockName?: string | null;
+        blockType: 'coverageArea';
+      }
+    | {
+        /**
          * Hanya tampil di admin untuk memudahkan navigasi, tidak tampil di website.
          */
         label?: string | null;
@@ -2866,14 +3240,22 @@ export interface BlockTemplate {
                     blockType: 'painPoints';
                   }
                 | {
+                    /**
+                     * Pilih gaya khusus beranda agar tampilan section manfaat / keunggulan tetap sama seperti desain lama.
+                     */
+                    variant?: ('default' | 'benefits' | 'differentiators') | null;
+                    badge?: string | null;
                     title: string;
                     subtitle?: string | null;
                     items: {
                       icon?: string | null;
+                      number?: string | null;
                       title: string;
+                      subtitle?: string | null;
                       description: string;
                       id?: string | null;
                     }[];
+                    note?: string | null;
                     highlightQuote?: {
                       quote?: string | null;
                       author?: string | null;
@@ -3461,6 +3843,43 @@ export interface BlockTemplate {
                     blockName?: string | null;
                     blockType: 'social';
                   }
+                | {
+                    /**
+                     * Hanya tampil di admin, tidak tampil di website.
+                     */
+                    label?: string | null;
+                    /**
+                     * Tempel HTML/CSS di sini. Demi keamanan, tag <script>, <iframe>, <form>, <style>, event handler (onclick dll), dan URL javascript: akan dibuang otomatis saat halaman dirender. Gunakan atribut style inline atau class Tailwind untuk styling.
+                     */
+                    html: string;
+                    /**
+                     * Jika dicentang, HTML dirender di dalam iframe sandbox: script boleh berjalan, tetapi tidak bisa mengakses DOM halaman induk, cookie, localStorage, atau mengarahkan ulang halaman. Hanya aktifkan untuk kode yang Anda percaya.
+                     */
+                    allowScripts?: boolean | null;
+                    /**
+                     * Pilih "Penuh Layar" + "Tanpa Jarak" untuk mode full-bleed tanpa container.
+                     */
+                    maxWidth?: ('narrow' | 'normal' | 'wide' | 'full') | null;
+                    /**
+                     * Pilih "Tanpa Jarak" + lebar "Penuh Layar" untuk mode full-bleed.
+                     */
+                    padding?: ('none' | 'compact' | 'normal' | 'spacious') | null;
+                    /**
+                     * Warna tetap diterapkan pada mode full-bleed (Penuh Layar + Tanpa Jarak).
+                     */
+                    background?: ('transparent' | 'white' | 'cream' | 'peach') | null;
+                    /**
+                     * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
+                     */
+                    anchorId?: string | null;
+                    /**
+                     * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
+                     */
+                    visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
+                    id?: string | null;
+                    blockName?: string | null;
+                    blockType: 'html';
+                  }
               )[]
             | null;
           id?: string | null;
@@ -3591,14 +4010,22 @@ export interface LandingPage {
             blockType: 'painPoints';
           }
         | {
+            /**
+             * Pilih gaya khusus beranda agar tampilan section manfaat / keunggulan tetap sama seperti desain lama.
+             */
+            variant?: ('default' | 'benefits' | 'differentiators') | null;
+            badge?: string | null;
             title: string;
             subtitle?: string | null;
             items: {
               icon?: string | null;
+              number?: string | null;
               title: string;
+              subtitle?: string | null;
               description: string;
               id?: string | null;
             }[];
+            note?: string | null;
             highlightQuote?: {
               quote?: string | null;
               author?: string | null;
@@ -4188,6 +4615,115 @@ export interface LandingPage {
           }
         | {
             /**
+             * Hanya tampil di admin, tidak tampil di website.
+             */
+            label?: string | null;
+            /**
+             * Tempel HTML/CSS di sini. Demi keamanan, tag <script>, <iframe>, <form>, <style>, event handler (onclick dll), dan URL javascript: akan dibuang otomatis saat halaman dirender. Gunakan atribut style inline atau class Tailwind untuk styling.
+             */
+            html: string;
+            /**
+             * Jika dicentang, HTML dirender di dalam iframe sandbox: script boleh berjalan, tetapi tidak bisa mengakses DOM halaman induk, cookie, localStorage, atau mengarahkan ulang halaman. Hanya aktifkan untuk kode yang Anda percaya.
+             */
+            allowScripts?: boolean | null;
+            /**
+             * Pilih "Penuh Layar" + "Tanpa Jarak" untuk mode full-bleed tanpa container.
+             */
+            maxWidth?: ('narrow' | 'normal' | 'wide' | 'full') | null;
+            /**
+             * Pilih "Tanpa Jarak" + lebar "Penuh Layar" untuk mode full-bleed.
+             */
+            padding?: ('none' | 'compact' | 'normal' | 'spacious') | null;
+            /**
+             * Warna tetap diterapkan pada mode full-bleed (Penuh Layar + Tanpa Jarak).
+             */
+            background?: ('transparent' | 'white' | 'cream' | 'peach') | null;
+            /**
+             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
+             */
+            anchorId?: string | null;
+            /**
+             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
+             */
+            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'html';
+          }
+        | {
+            badge?: string | null;
+            title: string;
+            description?: string | null;
+            price?: string | null;
+            originalPrice?: string | null;
+            discountBadge?: string | null;
+            note?: string | null;
+            capacityNote?: string | null;
+            serviceName?: string | null;
+            buttonText?: string | null;
+            refCode?: string | null;
+            message?: string | null;
+            /**
+             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
+             */
+            anchorId?: string | null;
+            /**
+             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
+             */
+            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'promoBanner';
+          }
+        | {
+            badge?: string | null;
+            title: string;
+            subtitle?: string | null;
+            catalogTitle?: string | null;
+            catalogDescription?: string | null;
+            catalogCtaText?: string | null;
+            catalogCtaMessage?: string | null;
+            catalogRefCode?: string | null;
+            /**
+             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
+             */
+            anchorId?: string | null;
+            /**
+             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
+             */
+            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'featuredServices';
+          }
+        | {
+            badge?: string | null;
+            title: string;
+            subtitle?: string | null;
+            note?: string | null;
+            ctaText?: string | null;
+            ctaMessage?: string | null;
+            refCode?: string | null;
+            areas: {
+              region: string;
+              slug: string;
+              areas: string;
+              id?: string | null;
+            }[];
+            /**
+             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
+             */
+            anchorId?: string | null;
+            /**
+             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
+             */
+            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'coverageArea';
+          }
+        | {
+            /**
              * Hanya tampil di admin untuk memudahkan navigasi, tidak tampil di website.
              */
             label?: string | null;
@@ -4227,14 +4763,22 @@ export interface LandingPage {
                         blockType: 'painPoints';
                       }
                     | {
+                        /**
+                         * Pilih gaya khusus beranda agar tampilan section manfaat / keunggulan tetap sama seperti desain lama.
+                         */
+                        variant?: ('default' | 'benefits' | 'differentiators') | null;
+                        badge?: string | null;
                         title: string;
                         subtitle?: string | null;
                         items: {
                           icon?: string | null;
+                          number?: string | null;
                           title: string;
+                          subtitle?: string | null;
                           description: string;
                           id?: string | null;
                         }[];
+                        note?: string | null;
                         highlightQuote?: {
                           quote?: string | null;
                           author?: string | null;
@@ -4821,6 +5365,43 @@ export interface LandingPage {
                         id?: string | null;
                         blockName?: string | null;
                         blockType: 'social';
+                      }
+                    | {
+                        /**
+                         * Hanya tampil di admin, tidak tampil di website.
+                         */
+                        label?: string | null;
+                        /**
+                         * Tempel HTML/CSS di sini. Demi keamanan, tag <script>, <iframe>, <form>, <style>, event handler (onclick dll), dan URL javascript: akan dibuang otomatis saat halaman dirender. Gunakan atribut style inline atau class Tailwind untuk styling.
+                         */
+                        html: string;
+                        /**
+                         * Jika dicentang, HTML dirender di dalam iframe sandbox: script boleh berjalan, tetapi tidak bisa mengakses DOM halaman induk, cookie, localStorage, atau mengarahkan ulang halaman. Hanya aktifkan untuk kode yang Anda percaya.
+                         */
+                        allowScripts?: boolean | null;
+                        /**
+                         * Pilih "Penuh Layar" + "Tanpa Jarak" untuk mode full-bleed tanpa container.
+                         */
+                        maxWidth?: ('narrow' | 'normal' | 'wide' | 'full') | null;
+                        /**
+                         * Pilih "Tanpa Jarak" + lebar "Penuh Layar" untuk mode full-bleed.
+                         */
+                        padding?: ('none' | 'compact' | 'normal' | 'spacious') | null;
+                        /**
+                         * Warna tetap diterapkan pada mode full-bleed (Penuh Layar + Tanpa Jarak).
+                         */
+                        background?: ('transparent' | 'white' | 'cream' | 'peach') | null;
+                        /**
+                         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
+                         */
+                        anchorId?: string | null;
+                        /**
+                         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
+                         */
+                        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
+                        id?: string | null;
+                        blockName?: string | null;
+                        blockType: 'html';
                       }
                   )[]
                 | null;
@@ -5059,14 +5640,22 @@ export interface PageTemplate {
         blockType: 'painPoints';
       }
     | {
+        /**
+         * Pilih gaya khusus beranda agar tampilan section manfaat / keunggulan tetap sama seperti desain lama.
+         */
+        variant?: ('default' | 'benefits' | 'differentiators') | null;
+        badge?: string | null;
         title: string;
         subtitle?: string | null;
         items: {
           icon?: string | null;
+          number?: string | null;
           title: string;
+          subtitle?: string | null;
           description: string;
           id?: string | null;
         }[];
+        note?: string | null;
         highlightQuote?: {
           quote?: string | null;
           author?: string | null;
@@ -5656,6 +6245,115 @@ export interface PageTemplate {
       }
     | {
         /**
+         * Hanya tampil di admin, tidak tampil di website.
+         */
+        label?: string | null;
+        /**
+         * Tempel HTML/CSS di sini. Demi keamanan, tag <script>, <iframe>, <form>, <style>, event handler (onclick dll), dan URL javascript: akan dibuang otomatis saat halaman dirender. Gunakan atribut style inline atau class Tailwind untuk styling.
+         */
+        html: string;
+        /**
+         * Jika dicentang, HTML dirender di dalam iframe sandbox: script boleh berjalan, tetapi tidak bisa mengakses DOM halaman induk, cookie, localStorage, atau mengarahkan ulang halaman. Hanya aktifkan untuk kode yang Anda percaya.
+         */
+        allowScripts?: boolean | null;
+        /**
+         * Pilih "Penuh Layar" + "Tanpa Jarak" untuk mode full-bleed tanpa container.
+         */
+        maxWidth?: ('narrow' | 'normal' | 'wide' | 'full') | null;
+        /**
+         * Pilih "Tanpa Jarak" + lebar "Penuh Layar" untuk mode full-bleed.
+         */
+        padding?: ('none' | 'compact' | 'normal' | 'spacious') | null;
+        /**
+         * Warna tetap diterapkan pada mode full-bleed (Penuh Layar + Tanpa Jarak).
+         */
+        background?: ('transparent' | 'white' | 'cream' | 'peach') | null;
+        /**
+         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
+         */
+        anchorId?: string | null;
+        /**
+         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
+         */
+        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
+        id?: string | null;
+        blockName?: string | null;
+        blockType: 'html';
+      }
+    | {
+        badge?: string | null;
+        title: string;
+        description?: string | null;
+        price?: string | null;
+        originalPrice?: string | null;
+        discountBadge?: string | null;
+        note?: string | null;
+        capacityNote?: string | null;
+        serviceName?: string | null;
+        buttonText?: string | null;
+        refCode?: string | null;
+        message?: string | null;
+        /**
+         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
+         */
+        anchorId?: string | null;
+        /**
+         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
+         */
+        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
+        id?: string | null;
+        blockName?: string | null;
+        blockType: 'promoBanner';
+      }
+    | {
+        badge?: string | null;
+        title: string;
+        subtitle?: string | null;
+        catalogTitle?: string | null;
+        catalogDescription?: string | null;
+        catalogCtaText?: string | null;
+        catalogCtaMessage?: string | null;
+        catalogRefCode?: string | null;
+        /**
+         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
+         */
+        anchorId?: string | null;
+        /**
+         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
+         */
+        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
+        id?: string | null;
+        blockName?: string | null;
+        blockType: 'featuredServices';
+      }
+    | {
+        badge?: string | null;
+        title: string;
+        subtitle?: string | null;
+        note?: string | null;
+        ctaText?: string | null;
+        ctaMessage?: string | null;
+        refCode?: string | null;
+        areas: {
+          region: string;
+          slug: string;
+          areas: string;
+          id?: string | null;
+        }[];
+        /**
+         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
+         */
+        anchorId?: string | null;
+        /**
+         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
+         */
+        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
+        id?: string | null;
+        blockName?: string | null;
+        blockType: 'coverageArea';
+      }
+    | {
+        /**
          * Hanya tampil di admin untuk memudahkan navigasi, tidak tampil di website.
          */
         label?: string | null;
@@ -5695,14 +6393,22 @@ export interface PageTemplate {
                     blockType: 'painPoints';
                   }
                 | {
+                    /**
+                     * Pilih gaya khusus beranda agar tampilan section manfaat / keunggulan tetap sama seperti desain lama.
+                     */
+                    variant?: ('default' | 'benefits' | 'differentiators') | null;
+                    badge?: string | null;
                     title: string;
                     subtitle?: string | null;
                     items: {
                       icon?: string | null;
+                      number?: string | null;
                       title: string;
+                      subtitle?: string | null;
                       description: string;
                       id?: string | null;
                     }[];
+                    note?: string | null;
                     highlightQuote?: {
                       quote?: string | null;
                       author?: string | null;
@@ -6290,6 +6996,43 @@ export interface PageTemplate {
                     blockName?: string | null;
                     blockType: 'social';
                   }
+                | {
+                    /**
+                     * Hanya tampil di admin, tidak tampil di website.
+                     */
+                    label?: string | null;
+                    /**
+                     * Tempel HTML/CSS di sini. Demi keamanan, tag <script>, <iframe>, <form>, <style>, event handler (onclick dll), dan URL javascript: akan dibuang otomatis saat halaman dirender. Gunakan atribut style inline atau class Tailwind untuk styling.
+                     */
+                    html: string;
+                    /**
+                     * Jika dicentang, HTML dirender di dalam iframe sandbox: script boleh berjalan, tetapi tidak bisa mengakses DOM halaman induk, cookie, localStorage, atau mengarahkan ulang halaman. Hanya aktifkan untuk kode yang Anda percaya.
+                     */
+                    allowScripts?: boolean | null;
+                    /**
+                     * Pilih "Penuh Layar" + "Tanpa Jarak" untuk mode full-bleed tanpa container.
+                     */
+                    maxWidth?: ('narrow' | 'normal' | 'wide' | 'full') | null;
+                    /**
+                     * Pilih "Tanpa Jarak" + lebar "Penuh Layar" untuk mode full-bleed.
+                     */
+                    padding?: ('none' | 'compact' | 'normal' | 'spacious') | null;
+                    /**
+                     * Warna tetap diterapkan pada mode full-bleed (Penuh Layar + Tanpa Jarak).
+                     */
+                    background?: ('transparent' | 'white' | 'cream' | 'peach') | null;
+                    /**
+                     * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
+                     */
+                    anchorId?: string | null;
+                    /**
+                     * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
+                     */
+                    visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
+                    id?: string | null;
+                    blockName?: string | null;
+                    blockType: 'html';
+                  }
               )[]
             | null;
           id?: string | null;
@@ -6412,6 +7155,10 @@ export interface Faq {
 export interface Deployment {
   id: number;
   /**
+   * Situs yang membangun deploy ini.
+   */
+  site?: (number | null) | Site;
+  /**
    * Status aktual proses build di Cloudflare Pages.
    */
   status: 'queued' | 'building' | 'success' | 'failed' | 'canceled';
@@ -6438,6 +7185,10 @@ export interface Deployment {
  */
 export interface Redirect {
   id: number;
+  /**
+   * Kosongkan untuk redirect global. Isi untuk redirect yang hanya berlaku di satu situs.
+   */
+  site?: (number | null) | Site;
   /**
    * URL lama yang ingin dialihkan. Contoh: /promo-selapan atau /layanan-lama
    */
@@ -6688,6 +7439,10 @@ export interface PayloadLockedDocument {
         value: number | Faq;
       } | null)
     | ({
+        relationTo: 'sites';
+        value: number | Site;
+      } | null)
+    | ({
         relationTo: 'deployments';
         value: number | Deployment;
       } | null)
@@ -6834,6 +7589,7 @@ export interface ArticlesSelect<T extends boolean = true> {
  * via the `definition` "media_select".
  */
 export interface MediaSelect<T extends boolean = true> {
+  site?: T;
   alt?: T;
   folder?: T;
   tags?: T;
@@ -6932,16 +7688,21 @@ export interface PagesSelect<T extends boolean = true> {
         solutions?:
           | T
           | {
+              variant?: T;
+              badge?: T;
               title?: T;
               subtitle?: T;
               items?:
                 | T
                 | {
                     icon?: T;
+                    number?: T;
                     title?: T;
+                    subtitle?: T;
                     description?: T;
                     id?: T;
                   };
+              note?: T;
               highlightQuote?:
                 | T
                 | {
@@ -7354,6 +8115,79 @@ export interface PagesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
+        html?:
+          | T
+          | {
+              label?: T;
+              html?: T;
+              allowScripts?: T;
+              maxWidth?: T;
+              padding?: T;
+              background?: T;
+              anchorId?: T;
+              visibility?: T;
+              id?: T;
+              blockName?: T;
+            };
+        promoBanner?:
+          | T
+          | {
+              badge?: T;
+              title?: T;
+              description?: T;
+              price?: T;
+              originalPrice?: T;
+              discountBadge?: T;
+              note?: T;
+              capacityNote?: T;
+              serviceName?: T;
+              buttonText?: T;
+              refCode?: T;
+              message?: T;
+              anchorId?: T;
+              visibility?: T;
+              id?: T;
+              blockName?: T;
+            };
+        featuredServices?:
+          | T
+          | {
+              badge?: T;
+              title?: T;
+              subtitle?: T;
+              catalogTitle?: T;
+              catalogDescription?: T;
+              catalogCtaText?: T;
+              catalogCtaMessage?: T;
+              catalogRefCode?: T;
+              anchorId?: T;
+              visibility?: T;
+              id?: T;
+              blockName?: T;
+            };
+        coverageArea?:
+          | T
+          | {
+              badge?: T;
+              title?: T;
+              subtitle?: T;
+              note?: T;
+              ctaText?: T;
+              ctaMessage?: T;
+              refCode?: T;
+              areas?:
+                | T
+                | {
+                    region?: T;
+                    slug?: T;
+                    areas?: T;
+                    id?: T;
+                  };
+              anchorId?: T;
+              visibility?: T;
+              id?: T;
+              blockName?: T;
+            };
         section?:
           | T
           | {
@@ -7393,16 +8227,21 @@ export interface PagesSelect<T extends boolean = true> {
                           solutions?:
                             | T
                             | {
+                                variant?: T;
+                                badge?: T;
                                 title?: T;
                                 subtitle?: T;
                                 items?:
                                   | T
                                   | {
                                       icon?: T;
+                                      number?: T;
                                       title?: T;
+                                      subtitle?: T;
                                       description?: T;
                                       id?: T;
                                     };
+                                note?: T;
                                 highlightQuote?:
                                   | T
                                   | {
@@ -7815,6 +8654,20 @@ export interface PagesSelect<T extends boolean = true> {
                                 id?: T;
                                 blockName?: T;
                               };
+                          html?:
+                            | T
+                            | {
+                                label?: T;
+                                html?: T;
+                                allowScripts?: T;
+                                maxWidth?: T;
+                                padding?: T;
+                                background?: T;
+                                anchorId?: T;
+                                visibility?: T;
+                                id?: T;
+                                blockName?: T;
+                              };
                         };
                     id?: T;
                   };
@@ -7848,6 +8701,7 @@ export interface PagesSelect<T extends boolean = true> {
   refCode?: T;
   variant?: T;
   activePixels?: T;
+  site?: T;
   slug?: T;
   pageType?: T;
   seoScore?: T;
@@ -7948,16 +8802,21 @@ export interface LandingPagesSelect<T extends boolean = true> {
         solutions?:
           | T
           | {
+              variant?: T;
+              badge?: T;
               title?: T;
               subtitle?: T;
               items?:
                 | T
                 | {
                     icon?: T;
+                    number?: T;
                     title?: T;
+                    subtitle?: T;
                     description?: T;
                     id?: T;
                   };
+              note?: T;
               highlightQuote?:
                 | T
                 | {
@@ -8370,6 +9229,79 @@ export interface LandingPagesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
+        html?:
+          | T
+          | {
+              label?: T;
+              html?: T;
+              allowScripts?: T;
+              maxWidth?: T;
+              padding?: T;
+              background?: T;
+              anchorId?: T;
+              visibility?: T;
+              id?: T;
+              blockName?: T;
+            };
+        promoBanner?:
+          | T
+          | {
+              badge?: T;
+              title?: T;
+              description?: T;
+              price?: T;
+              originalPrice?: T;
+              discountBadge?: T;
+              note?: T;
+              capacityNote?: T;
+              serviceName?: T;
+              buttonText?: T;
+              refCode?: T;
+              message?: T;
+              anchorId?: T;
+              visibility?: T;
+              id?: T;
+              blockName?: T;
+            };
+        featuredServices?:
+          | T
+          | {
+              badge?: T;
+              title?: T;
+              subtitle?: T;
+              catalogTitle?: T;
+              catalogDescription?: T;
+              catalogCtaText?: T;
+              catalogCtaMessage?: T;
+              catalogRefCode?: T;
+              anchorId?: T;
+              visibility?: T;
+              id?: T;
+              blockName?: T;
+            };
+        coverageArea?:
+          | T
+          | {
+              badge?: T;
+              title?: T;
+              subtitle?: T;
+              note?: T;
+              ctaText?: T;
+              ctaMessage?: T;
+              refCode?: T;
+              areas?:
+                | T
+                | {
+                    region?: T;
+                    slug?: T;
+                    areas?: T;
+                    id?: T;
+                  };
+              anchorId?: T;
+              visibility?: T;
+              id?: T;
+              blockName?: T;
+            };
         section?:
           | T
           | {
@@ -8409,16 +9341,21 @@ export interface LandingPagesSelect<T extends boolean = true> {
                           solutions?:
                             | T
                             | {
+                                variant?: T;
+                                badge?: T;
                                 title?: T;
                                 subtitle?: T;
                                 items?:
                                   | T
                                   | {
                                       icon?: T;
+                                      number?: T;
                                       title?: T;
+                                      subtitle?: T;
                                       description?: T;
                                       id?: T;
                                     };
+                                note?: T;
                                 highlightQuote?:
                                   | T
                                   | {
@@ -8825,6 +9762,20 @@ export interface LandingPagesSelect<T extends boolean = true> {
                                     };
                                 shareLabel?: T;
                                 align?: T;
+                                background?: T;
+                                anchorId?: T;
+                                visibility?: T;
+                                id?: T;
+                                blockName?: T;
+                              };
+                          html?:
+                            | T
+                            | {
+                                label?: T;
+                                html?: T;
+                                allowScripts?: T;
+                                maxWidth?: T;
+                                padding?: T;
                                 background?: T;
                                 anchorId?: T;
                                 visibility?: T;
@@ -8989,16 +9940,21 @@ export interface PageTemplatesSelect<T extends boolean = true> {
         solutions?:
           | T
           | {
+              variant?: T;
+              badge?: T;
               title?: T;
               subtitle?: T;
               items?:
                 | T
                 | {
                     icon?: T;
+                    number?: T;
                     title?: T;
+                    subtitle?: T;
                     description?: T;
                     id?: T;
                   };
+              note?: T;
               highlightQuote?:
                 | T
                 | {
@@ -9411,6 +10367,79 @@ export interface PageTemplatesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
+        html?:
+          | T
+          | {
+              label?: T;
+              html?: T;
+              allowScripts?: T;
+              maxWidth?: T;
+              padding?: T;
+              background?: T;
+              anchorId?: T;
+              visibility?: T;
+              id?: T;
+              blockName?: T;
+            };
+        promoBanner?:
+          | T
+          | {
+              badge?: T;
+              title?: T;
+              description?: T;
+              price?: T;
+              originalPrice?: T;
+              discountBadge?: T;
+              note?: T;
+              capacityNote?: T;
+              serviceName?: T;
+              buttonText?: T;
+              refCode?: T;
+              message?: T;
+              anchorId?: T;
+              visibility?: T;
+              id?: T;
+              blockName?: T;
+            };
+        featuredServices?:
+          | T
+          | {
+              badge?: T;
+              title?: T;
+              subtitle?: T;
+              catalogTitle?: T;
+              catalogDescription?: T;
+              catalogCtaText?: T;
+              catalogCtaMessage?: T;
+              catalogRefCode?: T;
+              anchorId?: T;
+              visibility?: T;
+              id?: T;
+              blockName?: T;
+            };
+        coverageArea?:
+          | T
+          | {
+              badge?: T;
+              title?: T;
+              subtitle?: T;
+              note?: T;
+              ctaText?: T;
+              ctaMessage?: T;
+              refCode?: T;
+              areas?:
+                | T
+                | {
+                    region?: T;
+                    slug?: T;
+                    areas?: T;
+                    id?: T;
+                  };
+              anchorId?: T;
+              visibility?: T;
+              id?: T;
+              blockName?: T;
+            };
         section?:
           | T
           | {
@@ -9450,16 +10479,21 @@ export interface PageTemplatesSelect<T extends boolean = true> {
                           solutions?:
                             | T
                             | {
+                                variant?: T;
+                                badge?: T;
                                 title?: T;
                                 subtitle?: T;
                                 items?:
                                   | T
                                   | {
                                       icon?: T;
+                                      number?: T;
                                       title?: T;
+                                      subtitle?: T;
                                       description?: T;
                                       id?: T;
                                     };
+                                note?: T;
                                 highlightQuote?:
                                   | T
                                   | {
@@ -9866,6 +10900,20 @@ export interface PageTemplatesSelect<T extends boolean = true> {
                                     };
                                 shareLabel?: T;
                                 align?: T;
+                                background?: T;
+                                anchorId?: T;
+                                visibility?: T;
+                                id?: T;
+                                blockName?: T;
+                              };
+                          html?:
+                            | T
+                            | {
+                                label?: T;
+                                html?: T;
+                                allowScripts?: T;
+                                maxWidth?: T;
+                                padding?: T;
                                 background?: T;
                                 anchorId?: T;
                                 visibility?: T;
@@ -9948,16 +10996,21 @@ export interface BlockTemplatesSelect<T extends boolean = true> {
         solutions?:
           | T
           | {
+              variant?: T;
+              badge?: T;
               title?: T;
               subtitle?: T;
               items?:
                 | T
                 | {
                     icon?: T;
+                    number?: T;
                     title?: T;
+                    subtitle?: T;
                     description?: T;
                     id?: T;
                   };
+              note?: T;
               highlightQuote?:
                 | T
                 | {
@@ -10370,6 +11423,79 @@ export interface BlockTemplatesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
+        html?:
+          | T
+          | {
+              label?: T;
+              html?: T;
+              allowScripts?: T;
+              maxWidth?: T;
+              padding?: T;
+              background?: T;
+              anchorId?: T;
+              visibility?: T;
+              id?: T;
+              blockName?: T;
+            };
+        promoBanner?:
+          | T
+          | {
+              badge?: T;
+              title?: T;
+              description?: T;
+              price?: T;
+              originalPrice?: T;
+              discountBadge?: T;
+              note?: T;
+              capacityNote?: T;
+              serviceName?: T;
+              buttonText?: T;
+              refCode?: T;
+              message?: T;
+              anchorId?: T;
+              visibility?: T;
+              id?: T;
+              blockName?: T;
+            };
+        featuredServices?:
+          | T
+          | {
+              badge?: T;
+              title?: T;
+              subtitle?: T;
+              catalogTitle?: T;
+              catalogDescription?: T;
+              catalogCtaText?: T;
+              catalogCtaMessage?: T;
+              catalogRefCode?: T;
+              anchorId?: T;
+              visibility?: T;
+              id?: T;
+              blockName?: T;
+            };
+        coverageArea?:
+          | T
+          | {
+              badge?: T;
+              title?: T;
+              subtitle?: T;
+              note?: T;
+              ctaText?: T;
+              ctaMessage?: T;
+              refCode?: T;
+              areas?:
+                | T
+                | {
+                    region?: T;
+                    slug?: T;
+                    areas?: T;
+                    id?: T;
+                  };
+              anchorId?: T;
+              visibility?: T;
+              id?: T;
+              blockName?: T;
+            };
         section?:
           | T
           | {
@@ -10409,16 +11535,21 @@ export interface BlockTemplatesSelect<T extends boolean = true> {
                           solutions?:
                             | T
                             | {
+                                variant?: T;
+                                badge?: T;
                                 title?: T;
                                 subtitle?: T;
                                 items?:
                                   | T
                                   | {
                                       icon?: T;
+                                      number?: T;
                                       title?: T;
+                                      subtitle?: T;
                                       description?: T;
                                       id?: T;
                                     };
+                                note?: T;
                                 highlightQuote?:
                                   | T
                                   | {
@@ -10825,6 +11956,20 @@ export interface BlockTemplatesSelect<T extends boolean = true> {
                                     };
                                 shareLabel?: T;
                                 align?: T;
+                                background?: T;
+                                anchorId?: T;
+                                visibility?: T;
+                                id?: T;
+                                blockName?: T;
+                              };
+                          html?:
+                            | T
+                            | {
+                                label?: T;
+                                html?: T;
+                                allowScripts?: T;
+                                maxWidth?: T;
+                                padding?: T;
                                 background?: T;
                                 anchorId?: T;
                                 visibility?: T;
@@ -10997,9 +12142,71 @@ export interface FaqSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sites_select".
+ */
+export interface SitesSelect<T extends boolean = true> {
+  name?: T;
+  slug?: T;
+  status?: T;
+  domains?:
+    | T
+    | {
+        host?: T;
+        isPrimary?: T;
+        id?: T;
+      };
+  tracking?:
+    | T
+    | {
+        mode?: T;
+        externalTrackerUrl?: T;
+        tenantHint?: T;
+        ctaBaseUrl?: T;
+        ctaDivisi?: T;
+        metaPixelId?: T;
+        metaPixelOwner?: T;
+        gtmId?: T;
+        ga4Id?: T;
+        clarityId?: T;
+        consentMode?: T;
+      };
+  whatsapp?:
+    | T
+    | {
+        number?: T;
+        formatted?: T;
+        greeting?: T;
+      };
+  seo?:
+    | T
+    | {
+        titleSuffix?: T;
+        defaultDescription?: T;
+        robots?: T;
+        sitemapEnabled?: T;
+      };
+  deploy?:
+    | T
+    | {
+        hookUrl?: T;
+        projectName?: T;
+      };
+  brand?:
+    | T
+    | {
+        logoUrl?: T;
+        primaryColor?: T;
+        accentColor?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "deployments_select".
  */
 export interface DeploymentsSelect<T extends boolean = true> {
+  site?: T;
   status?: T;
   triggerReason?: T;
   url?: T;
@@ -11017,6 +12224,7 @@ export interface DeploymentsSelect<T extends boolean = true> {
  * via the `definition` "redirects_select".
  */
 export interface RedirectsSelect<T extends boolean = true> {
+  site?: T;
   from?: T;
   to?: T;
   type?: T;

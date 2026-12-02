@@ -2,6 +2,31 @@ import type { CollectionConfig } from 'payload'
 import { triggerCloudflareDeploy } from '../utilities/triggerDeployHook'
 import { canManageSiteSettings, getUserRole } from '../access/roles'
 
+async function resolveRedirectDeployTarget(req: any, siteRef: any) {
+  const siteId = siteRef && typeof siteRef === 'object' ? siteRef.id : siteRef
+  if (!siteId) return { site: 'main' as const }
+  try {
+    const site = await req.payload.findByID({
+      collection: 'sites',
+      id: siteId,
+      depth: 0,
+      overrideAccess: true,
+    })
+    if (!site) return { site: 'main' as const, siteId }
+    const domains = Array.isArray((site as any).domains) ? (site as any).domains : []
+    const primary = domains.find((d: any) => d.isPrimary) || domains[0]
+    return {
+      site: (site as any).slug || 'main',
+      siteId,
+      hookUrl: (site as any).deploy?.hookUrl || undefined,
+      baseUrl: primary?.host ? `https://${primary.host}` : undefined,
+      projectName: (site as any).deploy?.projectName || undefined,
+    }
+  } catch {
+    return { site: 'main' as const, siteId }
+  }
+}
+
 export const Redirects: CollectionConfig = {
   slug: 'redirects',
   labels: {
@@ -11,7 +36,7 @@ export const Redirects: CollectionConfig = {
   admin: {
     group: 'Pengaturan & Bantuan',
     useAsTitle: 'from',
-    defaultColumns: ['from', 'to', 'type', 'active'],
+    defaultColumns: ['site', 'from', 'to', 'type', 'active'],
     hidden: ({ user }) => {
       const role = getUserRole(user);
       return role === 'author' || role === 'midwife_coordinator';
@@ -25,17 +50,31 @@ export const Redirects: CollectionConfig = {
   },
   hooks: {
     afterChange: [
-      async () => {
-        triggerCloudflareDeploy({ resource: 'Redirects', action: 'update_settings' });
+      async ({ doc, req }) => {
+        const target = await resolveRedirectDeployTarget(req, (doc as any).site);
+        triggerCloudflareDeploy({ resource: 'Redirects', action: 'update_settings', ...target });
       },
     ],
     afterDelete: [
-      async () => {
-        triggerCloudflareDeploy({ resource: 'Redirects', action: 'delete' });
+      async ({ doc, req }) => {
+        const target = await resolveRedirectDeployTarget(req, (doc as any).site);
+        triggerCloudflareDeploy({ resource: 'Redirects', action: 'delete', ...target });
       },
     ],
   },
   fields: [
+    {
+      name: 'site',
+      type: 'relationship',
+      relationTo: 'sites',
+      required: false,
+      label: 'Situs',
+      admin: {
+        position: 'sidebar',
+        description:
+          'Kosongkan untuk redirect global. Isi untuk redirect yang hanya berlaku di satu situs.',
+      },
+    },
     {
       name: 'from',
       type: 'text',

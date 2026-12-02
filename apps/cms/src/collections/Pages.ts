@@ -28,6 +28,37 @@ const RESERVED_SLUGS = [
   'sitemap-index.xml',
 ]
 
+/**
+ * MULTI-SITE-003: resolusi target deploy dari relasi `site`.
+ * Field deploy.hookUrl hanya bisa dibaca role admin; local API dengan
+ * overrideAccess dipakai karena ini proses internal server.
+ */
+async function resolveSiteDeploy(req: any, siteRef: any) {
+  const siteId = siteRef && typeof siteRef === 'object' ? siteRef.id : siteRef
+  if (!siteId) return { site: 'main' as const }
+
+  try {
+    const site = await req.payload.findByID({
+      collection: 'sites',
+      id: siteId,
+      depth: 0,
+      overrideAccess: true,
+    })
+    if (!site) return { site: 'main' as const, siteId }
+    const domains = Array.isArray((site as any).domains) ? (site as any).domains : []
+    const primary = domains.find((d: any) => d.isPrimary) || domains[0]
+    return {
+      site: (site as any).slug || 'main',
+      siteId,
+      hookUrl: (site as any).deploy?.hookUrl || undefined,
+      baseUrl: primary?.host ? `https://${primary.host}` : undefined,
+      projectName: (site as any).deploy?.projectName || undefined,
+    }
+  } catch {
+    return { site: 'main' as const, siteId }
+  }
+}
+
 export const Pages: CollectionConfig = {
   slug: 'pages',
   labels: {
@@ -37,7 +68,7 @@ export const Pages: CollectionConfig = {
   admin: {
     group: 'Halaman Website',
     useAsTitle: 'title',
-    defaultColumns: ['title', 'slug', 'pageType', 'pageLayout', 'seoScore', 'updatedAt', '_status'],
+    defaultColumns: ['title', 'site', 'slug', 'pageType', 'pageLayout', 'seoScore', 'updatedAt', '_status'],
     hidden: ({ user }) => {
       const role = getUserRole(user)
       return role === 'author' || role === 'midwife_coordinator'
@@ -61,6 +92,13 @@ export const Pages: CollectionConfig = {
     update: canManagePagesAndLPs,
     delete: canManagePagesAndLPs,
   },
+  // MULTI-SITE-001: slug unik per situs, bukan global.
+  indexes: [
+    {
+      fields: ['site', 'slug'],
+      unique: true,
+    },
+  ],
   versions: {
     drafts: {
       autosave: {
@@ -89,11 +127,32 @@ export const Pages: CollectionConfig = {
       },
     ],
     beforeValidate: [
-      ({ data }) => {
+      async ({ data, req }) => {
         // Otomatis buat slug dari judul jika masih kosong
         if (data && !data.slug && data.title) {
           data.slug = formatSlug(data.title)
         }
+
+        // MULTI-SITE-001: halaman baru tanpa site otomatis masuk site `main`.
+        // Backfill migration juga mengisi dokumen lama; hook ini menjaga
+        // kompatibilitas API/seed yang belum mengirim field site.
+        if (data && !data.site) {
+          try {
+            const main = await req.payload.find({
+              collection: 'sites',
+              where: { slug: { equals: 'main' } },
+              limit: 1,
+              depth: 0,
+              overrideAccess: true,
+            })
+            if (main.docs?.[0]) {
+              data.site = (main.docs[0] as any).id
+            }
+          } catch {
+            // Biarkan validasi required menampilkan pesan yang jelas.
+          }
+        }
+
         return data
       },
     ],
@@ -149,20 +208,22 @@ export const Pages: CollectionConfig = {
       async ({ doc, previousDoc, req }) => {
         const isNowPublished = doc._status === 'published'
         const wasPublished = previousDoc?._status === 'published'
+        const deployTarget = await resolveSiteDeploy(req, (doc as any).site)
 
         if (isNowPublished && !wasPublished) {
-          triggerCloudflareDeploy({ resource: 'Pages', action: 'publish', slug: doc.slug })
+          triggerCloudflareDeploy({ resource: 'Pages', action: 'publish', slug: doc.slug, ...deployTarget })
         } else if (!isNowPublished && wasPublished) {
-          triggerCloudflareDeploy({ resource: 'Pages', action: 'unpublish', slug: doc.slug })
+          triggerCloudflareDeploy({ resource: 'Pages', action: 'unpublish', slug: doc.slug, ...deployTarget })
         } else if (isNowPublished && wasPublished) {
-          triggerCloudflareDeploy({ resource: 'Pages', action: 'publish', slug: doc.slug })
+          triggerCloudflareDeploy({ resource: 'Pages', action: 'publish', slug: doc.slug, ...deployTarget })
         }
       },
     ],
     afterDelete: [
-      async ({ doc }) => {
+      async ({ doc, req }) => {
         if (doc._status === 'published') {
-          triggerCloudflareDeploy({ resource: 'Pages', action: 'delete', slug: doc.slug })
+          const deployTarget = await resolveSiteDeploy(req, (doc as any).site)
+          triggerCloudflareDeploy({ resource: 'Pages', action: 'delete', slug: doc.slug, ...deployTarget })
         }
       },
     ],
@@ -354,11 +415,26 @@ export const Pages: CollectionConfig = {
     },
     // Sidebar fields (Selalu terlihat di sisi kanan)
     {
+      name: 'site',
+      type: 'relationship',
+      relationTo: 'sites',
+      // Tidak `required` di schema agar API/seed lama tetap kompatibel.
+      // Hook beforeValidate mengisi `main` bila kosong, dan admin tetap
+      // menampilkan field ini di sidebar.
+      required: false,
+      label: 'Situs',
+      admin: {
+        position: 'sidebar',
+        description:
+          'Situs tempat halaman ini tayang. Slug hanya unik di dalam situs yang sama. Kosong = otomatis main.',
+      },
+    },
+    {
       name: 'slug',
       type: 'text',
       required: true,
-      unique: true,
-      label: 'Slug URL (kalababyspa.com/[slug])',
+      unique: false,
+      label: 'Slug URL ([domain]/[slug])',
       admin: {
         position: 'sidebar',
         description:

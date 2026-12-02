@@ -22,6 +22,7 @@ import { BlockTemplates } from './collections/BlockTemplates'
 import { PageTemplates } from './collections/PageTemplates'
 import { HelpCenter } from './collections/HelpCenter'
 import { Deployments } from './collections/Deployments'
+import { Sites } from './collections/Sites'
 import { SiteSettings } from './globals/SiteSettings'
 import { migrations } from './migrations'
 import { getDeployStatus, fetchRealCloudflareDeployStatus } from './utilities/triggerDeployHook'
@@ -360,6 +361,7 @@ export default buildConfig({
     FAQ,
 
     // 4. Pengaturan & Bantuan
+    Sites,
     Deployments,
     Redirects,
     HelpCenter,

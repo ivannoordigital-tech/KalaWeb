@@ -15,7 +15,7 @@ export const Deployments: CollectionConfig = {
   admin: {
     group: 'Pengaturan & Bantuan',
     useAsTitle: 'triggerReason',
-    defaultColumns: ['status', 'triggerReason', 'url', 'durationSeconds', 'createdAt'],
+    defaultColumns: ['site', 'status', 'triggerReason', 'url', 'durationSeconds', 'createdAt'],
     description: 'Catatan riwayat build Cloudflare Pages dan sinkronisasi konten publik.',
   },
   access: {
@@ -34,6 +34,17 @@ export const Deployments: CollectionConfig = {
     },
   },
   fields: [
+    {
+      name: 'site',
+      type: 'relationship',
+      relationTo: 'sites',
+      required: false,
+      label: 'Situs',
+      admin: {
+        position: 'sidebar',
+        description: 'Situs yang membangun deploy ini.',
+      },
+    },
     {
       name: 'status',
       type: 'select',
