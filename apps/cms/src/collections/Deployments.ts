@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { getUserRole } from '../access/roles'
+import { activeSiteFilter } from '../utilities/activeSite'
 
 /**
  * DEP-001 & DEP-002: Koleksi Riwayat Build & Deploy Cloudflare Pages
@@ -15,6 +16,7 @@ export const Deployments: CollectionConfig = {
   admin: {
     group: 'Pengaturan & Bantuan',
     useAsTitle: 'triggerReason',
+    baseFilter: activeSiteFilter(),
     defaultColumns: ['site', 'status', 'triggerReason', 'url', 'durationSeconds', 'createdAt'],
     description: 'Catatan riwayat build Cloudflare Pages dan sinkronisasi konten publik.',
   },

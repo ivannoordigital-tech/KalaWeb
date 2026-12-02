@@ -2,6 +2,7 @@
 import { siteConfig } from '../config/site';
 import WhatsAppButton from './WhatsAppButton.astro';
 import { fetchPayloadServices } from '../lib/payload';
+import { getSiteConfig } from '../lib/site';
 
 interface Props {
   phone?: string;
@@ -27,7 +28,8 @@ const {
   catalogRefCode,
 } = Astro.props;
 
-const cmsServices = await fetchPayloadServices();
+const site = await getSiteConfig();
+const cmsServices = await fetchPayloadServices(site.id || undefined);
 const recommendedServices = cmsServices.filter((s) => s.recommended);
 const otherServices = cmsServices.filter((s) => !s.recommended);
 const selectedCmsServices = [...recommendedServices, ...otherServices].slice(0, 3);

@@ -6,6 +6,9 @@ import { seoScoreField, seoAuditFields } from '../fields/seoAuditFields'
 import { articleSeoAdapter, calculateSeoScore } from '../lib/seo-engine'
 import { canManageArticles, getUserRole } from '../access/roles'
 import { formatSlug } from '../utilities/formatSlug'
+import { siteField } from '../fields/siteField'
+import { activeSiteFilter, ensureSiteFromRequest } from '../utilities/activeSite'
+import { resolveSiteDeploy } from '../utilities/siteDeploy'
 
 export const Articles: CollectionConfig = {
   slug: 'articles',
@@ -16,7 +19,8 @@ export const Articles: CollectionConfig = {
   admin: {
     group: 'Konten & Blog',
     useAsTitle: 'title',
-    defaultColumns: ['title', 'category', 'seoScore', 'pubDate', '_status'],
+    baseFilter: activeSiteFilter(),
+    defaultColumns: ['title', 'site', 'category', 'seoScore', 'pubDate', '_status'],
     hidden: ({ user }) => {
       const role = getUserRole(user)
       return role === 'midwife_coordinator'
@@ -51,13 +55,20 @@ export const Articles: CollectionConfig = {
     maxPerDoc: 25,
   },
   trash: true,
+  indexes: [
+    {
+      fields: ['site', 'slug'],
+      unique: true,
+    },
+  ],
   hooks: {
     beforeValidate: [
-      ({ data }) => {
+      async ({ data, req }) => {
         // Otomatis buat slug dari judul jika masih kosong
         if (data && !data.slug && data.title) {
           data.slug = formatSlug(data.title)
         }
+        await ensureSiteFromRequest(data, req)
         return data
       },
     ],
@@ -108,13 +119,14 @@ export const Articles: CollectionConfig = {
       async ({ doc, previousDoc, req }) => {
         const isNowPublished = doc._status === 'published' || doc.status === 'published'
         const wasPublished = previousDoc?._status === 'published' || previousDoc?.status === 'published'
+        const deployTarget = await resolveSiteDeploy(req, (doc as any).site)
 
         if (isNowPublished && !wasPublished) {
-          triggerCloudflareDeploy({ resource: 'Articles', action: 'publish', slug: doc.slug })
+          triggerCloudflareDeploy({ resource: 'Articles', action: 'publish', slug: doc.slug, ...deployTarget })
         } else if (!isNowPublished && wasPublished) {
-          triggerCloudflareDeploy({ resource: 'Articles', action: 'unpublish', slug: doc.slug })
+          triggerCloudflareDeploy({ resource: 'Articles', action: 'unpublish', slug: doc.slug, ...deployTarget })
         } else if (isNowPublished && wasPublished) {
-          triggerCloudflareDeploy({ resource: 'Articles', action: 'publish', slug: doc.slug })
+          triggerCloudflareDeploy({ resource: 'Articles', action: 'publish', slug: doc.slug, ...deployTarget })
         }
 
         // DAT-007: Otomatis buat pengalihan URL 301 saat slug berubah
@@ -127,6 +139,7 @@ export const Articles: CollectionConfig = {
                 to: `/blog/${doc.slug}`,
                 type: '301',
                 active: true,
+                ...((doc as any).site ? { site: (doc as any).site } : {}),
               },
             })
             req.payload.logger.info(`[Auto-Redirect] Dibuat redirect /blog/${previousDoc.slug} -> /blog/${doc.slug}`)
@@ -137,10 +150,11 @@ export const Articles: CollectionConfig = {
       },
     ],
     afterDelete: [
-      async ({ doc }) => {
+      async ({ doc, req }) => {
         const wasPublished = doc._status === 'published' || doc.status === 'published'
         if (wasPublished) {
-          triggerCloudflareDeploy({ resource: 'Articles', action: 'delete', slug: doc.slug })
+          const deployTarget = await resolveSiteDeploy(req, (doc as any).site)
+          triggerCloudflareDeploy({ resource: 'Articles', action: 'delete', slug: doc.slug, ...deployTarget })
         }
       },
     ],
@@ -387,11 +401,12 @@ export const Articles: CollectionConfig = {
       ],
     },
     // Sidebar fields (Selalu terlihat di sisi kanan saat mengedit tab apapun)
+    siteField,
     {
       name: 'slug',
       type: 'text',
       required: true,
-      unique: true,
+      unique: false,
       label: 'Slug URL (/blog/[slug])',
       admin: {
         position: 'sidebar',

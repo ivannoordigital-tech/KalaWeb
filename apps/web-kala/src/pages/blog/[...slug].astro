@@ -2,13 +2,17 @@
 import { getCollection, render } from 'astro:content';
 import BlogPostLayout from '../../layouts/BlogPostLayout.astro';
 import { fetchPayloadArticles } from '../../lib/payload';
+import { getSiteConfig } from '../../lib/site';
 import { renderLexicalToHtml } from '../../lib/lexical';
 import { toBlogEntry } from '../../lib/blog';
 
 export async function getStaticPaths() {
+  const site = await getSiteConfig();
   const [cmsArticles, markdownPosts] = await Promise.all([
-    fetchPayloadArticles(),
-    getCollection('blog', ({ data }) => !data.draft),
+    fetchPayloadArticles(site.id || undefined),
+    site.slug === 'main'
+      ? getCollection('blog', ({ data }) => !data.draft)
+      : Promise.resolve([]),
   ]);
 
   const cmsSlugs = new Set(cmsArticles.map((article) => article.slug));

@@ -39,7 +39,7 @@ const siteSettings = {
   homepage: cmsSettings?.homepage,
 };
 
-const cmsFaqs = await fetchPayloadFAQs();
+const cmsFaqs = await fetchPayloadFAQs(site.id || undefined);
 const capacityFaq = siteConfig.faqs.find(
   (faq) => faq.question === 'Berapa sesi yang bisa dijadwalkan setiap hari?'
 );

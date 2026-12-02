@@ -1,6 +1,9 @@
 import type { CollectionConfig } from 'payload'
 import { triggerCloudflareDeploy } from '../utilities/triggerDeployHook'
 import { canManageTestimonials, getUserRole } from '../access/roles'
+import { siteField } from '../fields/siteField'
+import { activeSiteFilter, ensureSiteFromRequest } from '../utilities/activeSite'
+import { resolveSiteDeploy } from '../utilities/siteDeploy'
 
 export const Testimonials: CollectionConfig = {
   slug: 'testimonials',
@@ -12,7 +15,8 @@ export const Testimonials: CollectionConfig = {
   admin: {
     group: 'Layanan & Klinik',
     useAsTitle: 'author',
-    defaultColumns: ['author', 'area', 'service', 'permissionGranted', 'active', 'externalRef', 'order'],
+    baseFilter: activeSiteFilter(),
+    defaultColumns: ['author', 'site', 'area', 'service', 'permissionGranted', 'active', 'externalRef', 'order'],
     hidden: ({ user }) => {
       const role = getUserRole(user);
       return role === 'author';
@@ -30,26 +34,39 @@ export const Testimonials: CollectionConfig = {
     update: canManageTestimonials,
     delete: canManageTestimonials,
   },
+  indexes: [
+    { fields: ['site', 'externalRef'], unique: true },
+  ],
   hooks: {
+    beforeValidate: [
+      async ({ data, req }) => {
+        await ensureSiteFromRequest(data, req);
+        return data;
+      },
+    ],
     afterChange: [
-      async ({ doc, previousDoc }) => {
+      async ({ doc, previousDoc, req }) => {
         const isLive = Boolean(doc.active && doc.permissionGranted);
         const wasLive = Boolean(previousDoc?.active && previousDoc?.permissionGranted);
         if (isLive || wasLive) {
+          const deployTarget = await resolveSiteDeploy(req, (doc as any).site);
           triggerCloudflareDeploy({
             resource: 'Testimonials',
             action: isLive ? 'publish' : 'unpublish',
+            ...deployTarget,
           });
         }
       },
     ],
     afterDelete: [
-      async () => {
-        triggerCloudflareDeploy({ resource: 'Testimonials', action: 'delete' });
+      async ({ doc, req }) => {
+        const deployTarget = await resolveSiteDeploy(req, (doc as any).site);
+        triggerCloudflareDeploy({ resource: 'Testimonials', action: 'delete', ...deployTarget });
       },
     ],
   },
   fields: [
+    siteField,
     {
       name: 'author',
       type: 'text',
@@ -153,7 +170,7 @@ export const Testimonials: CollectionConfig = {
     {
       name: 'externalRef',
       type: 'text',
-      unique: true,
+      unique: false,
       label: 'ID Referensi Eksternal (Bot / Booking ID)',
       admin: {
         position: 'sidebar',

@@ -2,6 +2,7 @@
 import WhatsAppButton from '../WhatsAppButton.astro';
 import { mediaUrl } from '../../lib/payload';
 import { fetchPayloadMidwives } from '../../lib/payload';
+import { getSiteConfig } from '../../lib/site';
 
 interface Props {
   block: {
@@ -38,13 +39,15 @@ if (Array.isArray(block.midwives)) {
     .map((m: any) => String(m));
 }
 
+const site = await getSiteConfig();
+
 if (midwives.length === 0 && selectedIds.length > 0) {
-  const all = await fetchPayloadMidwives();
+  const all = await fetchPayloadMidwives(site.id || undefined);
   midwives = all.filter((m) => selectedIds.includes(String(m.id)));
 }
 
 if (midwives.length === 0) {
-  midwives = await fetchPayloadMidwives();
+  midwives = await fetchPayloadMidwives(site.id || undefined);
 }
 
 midwives = midwives.slice(0, 4);

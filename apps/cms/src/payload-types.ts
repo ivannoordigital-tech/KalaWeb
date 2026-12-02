@@ -299,6 +299,10 @@ export interface Article {
    */
   updatedDate: string;
   /**
+   * Situs pemilik dokumen ini. Kosong = otomatis mengikuti situs aktif di admin, lalu fallback main.
+   */
+  site?: (number | null) | Site;
+  /**
    * Alamat URL artikel (otomatis terisi dari judul jika kosong).
    */
   slug: string;
@@ -489,6 +493,10 @@ export interface Site {
 export interface Service {
   id: number;
   /**
+   * Situs pemilik dokumen ini. Kosong = otomatis mengikuti situs aktif di admin, lalu fallback main.
+   */
+  site?: (number | null) | Site;
+  /**
    * Nama paket perawatan homecare. Contoh: Kala Bundle Duo (Mom & Baby Ceria)
    */
   name: string;
@@ -612,6 +620,10 @@ export interface Service {
 export interface ServiceArea {
   id: number;
   /**
+   * Situs pemilik dokumen ini. Kosong = otomatis mengikuti situs aktif di admin, lalu fallback main.
+   */
+  site?: (number | null) | Site;
+  /**
    * Contoh: Surabaya Barat, Waru Sidoarjo, Rungkut & Surabaya Timur
    */
   name: string;
@@ -693,6 +705,10 @@ export interface ServiceArea {
  */
 export interface Midwife {
   id: number;
+  /**
+   * Situs pemilik dokumen ini. Kosong = otomatis mengikuti situs aktif di admin, lalu fallback main.
+   */
+  site?: (number | null) | Site;
   /**
    * Contoh: Bidan Annisa Rahmawati
    */
@@ -7069,6 +7085,10 @@ export interface PageTemplate {
 export interface Testimonial {
   id: number;
   /**
+   * Situs pemilik dokumen ini. Kosong = otomatis mengikuti situs aktif di admin, lalu fallback main.
+   */
+  site?: (number | null) | Site;
+  /**
    * Contoh: Bunda Sarah & Baby Arka (2 bulan)
    */
   author: string;
@@ -7124,6 +7144,10 @@ export interface Testimonial {
  */
 export interface Faq {
   id: number;
+  /**
+   * Situs pemilik dokumen ini. Kosong = otomatis mengikuti situs aktif di admin, lalu fallback main.
+   */
+  site?: (number | null) | Site;
   /**
    * Pertanyaan yang kerap ditanyakan orang tua seputar perawatan bayi dan ibu.
    */
@@ -7546,6 +7570,7 @@ export interface ArticlesSelect<T extends boolean = true> {
       };
   pubDate?: T;
   updatedDate?: T;
+  site?: T;
   slug?: T;
   category?: T;
   seoScore?: T;
@@ -11994,6 +12019,7 @@ export interface BlockTemplatesSelect<T extends boolean = true> {
  * via the `definition` "services_select".
  */
 export interface ServicesSelect<T extends boolean = true> {
+  site?: T;
   name?: T;
   target?: T;
   numericPrice?: T;
@@ -12037,6 +12063,7 @@ export interface ServicesSelect<T extends boolean = true> {
  * via the `definition` "midwives_select".
  */
 export interface MidwivesSelect<T extends boolean = true> {
+  site?: T;
   name?: T;
   title?: T;
   strNumber?: T;
@@ -12070,6 +12097,7 @@ export interface MidwivesSelect<T extends boolean = true> {
  * via the `definition` "service-areas_select".
  */
 export interface ServiceAreasSelect<T extends boolean = true> {
+  site?: T;
   name?: T;
   city?: T;
   uniqueDescription?: T;
@@ -12108,6 +12136,7 @@ export interface ServiceAreasSelect<T extends boolean = true> {
  * via the `definition` "testimonials_select".
  */
 export interface TestimonialsSelect<T extends boolean = true> {
+  site?: T;
   author?: T;
   area?: T;
   service?: T;
@@ -12130,6 +12159,7 @@ export interface TestimonialsSelect<T extends boolean = true> {
  * via the `definition` "faq_select".
  */
 export interface FaqSelect<T extends boolean = true> {
+  site?: T;
   question?: T;
   answer?: T;
   category?: T;
@@ -12370,6 +12400,8 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
   createdAt?: T;
 }
 /**
+ * Isi beranda site utama (hero, promo, banner, dan fallback tracking lama). Pengaturan domain, pixel, WhatsApp, SEO, dan deploy untuk setiap situs ada di menu Pengaturan Situs.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-settings".
  */

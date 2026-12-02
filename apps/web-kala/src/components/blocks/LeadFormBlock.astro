@@ -1,6 +1,7 @@
 ---
 import { siteConfig } from '../../config/site';
 import { fetchPayloadServices } from '../../lib/payload';
+import { getSiteConfig } from '../../lib/site';
 
 interface Props {
   block: {
@@ -36,7 +37,8 @@ let serviceOptions: string[] = Array.isArray(block.serviceOptions)
   : [];
 
 if (enabled.has('service') && serviceOptions.length === 0) {
-  const services = await fetchPayloadServices();
+  const site = await getSiteConfig();
+const services = await fetchPayloadServices(site.id || undefined);
   serviceOptions = services.map((service) => service.name);
 }
 
