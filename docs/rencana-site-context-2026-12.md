@@ -4,7 +4,7 @@
 Pilih situs A → semua daftar, konten, statistik, dan form baru hanya milik A.
 Untuk mengelola B, pilih B dulu di dropdown.
 
-**Status:** rencana eksekusi, belum dijalankan.
+**Status:** Phase 1 **selesai** (CMS + migration + kode web). Phase 2–5 belum.
 **Prasyarat:** Phase 1–4 multi-site (Sites, Pages, Media, Redirects, Deployments) sudah live.
 
 ---
@@ -256,18 +256,22 @@ Untuk site non-main, route yang tidak relevan sudah dipangkas oleh
 
 ## 8. Fase eksekusi
 
-### Phase 1 — Konten inti (3–4 hari)
+### Phase 1 — Konten inti (3–4 hari) — **SELESAI**
 
-- [ ] Articles + versi
-- [ ] Services
-- [ ] Testimonials
-- [ ] FAQ
-- [ ] ServiceAreas
-- [ ] Midwives
-- [ ] Migration + backfill
-- [ ] `baseFilter` + default create
-- [ ] Web fetcher + route filter
-- [ ] Deploy hook per site untuk koleksi ini
+- [x] Articles + versi
+- [x] Services
+- [x] Testimonials
+- [x] FAQ
+- [x] ServiceAreas
+- [x] Midwives
+- [x] Migration + backfill (`20261202_120000_scope_content_sites`)
+- [x] `baseFilter` + default create
+- [x] Web fetcher + route filter
+- [x] Deploy hook per site untuk koleksi ini
+
+**Catatan eksekusi:** migration sudah diterapkan ke produksi; backup
+`backups/db/kala_cms_pre_site_scope_20261202_104255.dump`. CMS sudah di-rebuild.
+Kode web ada di branch `feat/multi-site` (belum di-deploy).
 
 **Acceptance:** pilih A → daftar artikel/layanan/testimoni/FAQ/area/bidan hanya A;
 create baru masuk A; build A hanya memuat konten A.
