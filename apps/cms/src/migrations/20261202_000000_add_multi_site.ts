@@ -118,6 +118,12 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
     CREATE INDEX "deployments_site_idx" ON "deployments" USING btree ("site_id");
     CREATE INDEX "media_site_idx" ON "media" USING btree ("site_id");
 
+    -- Payload menambahkan kolom relasi untuk setiap koleksi baru pada tabel lock.
+    ALTER TABLE "payload_locked_documents_rels" ADD COLUMN "sites_id" integer;
+    ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_sites_id_sites_id_fk"
+      FOREIGN KEY ("sites_id") REFERENCES "public"."sites"("id") ON DELETE set null ON UPDATE no action;
+    CREATE INDEX "payload_locked_documents_rels_sites_id_idx" ON "payload_locked_documents_rels" USING btree ("sites_id");
+
     -- Slug unik per situs.
     DROP INDEX IF EXISTS "pages_slug_idx";
     CREATE UNIQUE INDEX "pages_site_slug_idx" ON "pages" USING btree ("site_id", "slug");
@@ -128,6 +134,10 @@ export async function down({ db }: MigrateDownArgs): Promise<void> {
   await db.execute(sql`
     DROP INDEX IF EXISTS "pages_site_slug_idx";
     CREATE UNIQUE INDEX IF NOT EXISTS "pages_slug_idx" ON "pages" USING btree ("slug");
+
+    DROP INDEX IF EXISTS "payload_locked_documents_rels_sites_id_idx";
+    ALTER TABLE "payload_locked_documents_rels" DROP CONSTRAINT IF EXISTS "payload_locked_documents_rels_sites_id_sites_id_fk";
+    ALTER TABLE "payload_locked_documents_rels" DROP COLUMN IF EXISTS "sites_id";
 
     DROP INDEX IF EXISTS "media_site_idx";
     DROP INDEX IF EXISTS "deployments_site_idx";
