@@ -7,6 +7,9 @@ import { canManagePagesAndLPs, getUserRole } from '../access/roles'
 import { allBlocks } from '../blocks'
 import { validatePageBuilderDoc } from '../utilities/pageBuilderValidators'
 import { validatePageLayoutHtml } from '../utilities/validateHtmlBlock'
+import { siteField } from '../fields/siteField'
+import { activeSiteFilter, ensureSiteFromRequest, scopedMutationAccess, scopedReadAccess } from '../utilities/activeSite'
+import { resolveSiteDeploy } from '../utilities/siteDeploy'
 
 export const LandingPages: CollectionConfig = {
   slug: 'landing-pages',
@@ -17,7 +20,8 @@ export const LandingPages: CollectionConfig = {
   admin: {
     group: 'Halaman Website',
     useAsTitle: 'title',
-    defaultColumns: ['title', 'slug', 'refCode', 'variant', 'seoScore', '_status', 'updatedAt'],
+    baseFilter: activeSiteFilter(),
+    defaultColumns: ['title', 'site', 'slug', 'refCode', 'variant', 'seoScore', '_status', 'updatedAt'],
     hidden: () => true,
     description: '⚠️ [DEPRECATED / ARSIP] Koleksi ini telah dikonsolidasikan ke menu "Semua Halaman" (Pages) dengan tipe Landing Page. Gunakan menu Pages untuk mengelola halaman promosi aktif.',
     preview: (doc) => {
@@ -31,21 +35,27 @@ export const LandingPages: CollectionConfig = {
     // di dalam builder.
   },
   access: {
-    read: ({ req: { user } }) => {
+    read: scopedReadAccess(({ req: { user } }) => {
       // Landing page legacy hanya boleh dibaca publik jika published & aktif.
       if (user) return true;
       return {
         _status: { equals: 'published' },
         active: { equals: true },
       };
-    },
+    }),
     create: canManagePagesAndLPs,
-    update: canManagePagesAndLPs,
-    delete: canManagePagesAndLPs,
+    update: scopedMutationAccess(canManagePagesAndLPs),
+    delete: scopedMutationAccess(canManagePagesAndLPs),
   },
   versions: {
     drafts: true,
   },
+  indexes: [
+    {
+      fields: ['site', 'slug'],
+      unique: true,
+    },
+  ],
   hooks: {
     beforeOperation: [
       ({ args, operation }) => {
@@ -60,6 +70,12 @@ export const LandingPages: CollectionConfig = {
           }
         }
         return args;
+      },
+    ],
+    beforeValidate: [
+      async ({ data, req }) => {
+        await ensureSiteFromRequest(data, req);
+        return data;
       },
     ],
     beforeChange: [
@@ -99,28 +115,31 @@ export const LandingPages: CollectionConfig = {
       },
     ],
     afterChange: [
-      async ({ doc, previousDoc }) => {
+      async ({ doc, previousDoc, req }) => {
         const isNowPublished = doc._status === 'published';
         const wasPublished = previousDoc?._status === 'published';
+        const deployTarget = await resolveSiteDeploy(req, (doc as any).site);
 
         if (isNowPublished && !wasPublished) {
-          triggerCloudflareDeploy({ resource: 'LandingPages', action: 'publish', slug: doc.slug });
+          triggerCloudflareDeploy({ resource: 'LandingPages', action: 'publish', slug: doc.slug, ...deployTarget });
         } else if (!isNowPublished && wasPublished) {
-          triggerCloudflareDeploy({ resource: 'LandingPages', action: 'unpublish', slug: doc.slug });
+          triggerCloudflareDeploy({ resource: 'LandingPages', action: 'unpublish', slug: doc.slug, ...deployTarget });
         } else if (isNowPublished && wasPublished) {
-          triggerCloudflareDeploy({ resource: 'LandingPages', action: 'publish', slug: doc.slug });
+          triggerCloudflareDeploy({ resource: 'LandingPages', action: 'publish', slug: doc.slug, ...deployTarget });
         }
       },
     ],
     afterDelete: [
-      async ({ doc }) => {
+      async ({ doc, req }) => {
         if (doc._status === 'published') {
-          triggerCloudflareDeploy({ resource: 'LandingPages', action: 'delete', slug: doc.slug });
+          const deployTarget = await resolveSiteDeploy(req, (doc as any).site);
+          triggerCloudflareDeploy({ resource: 'LandingPages', action: 'delete', slug: doc.slug, ...deployTarget });
         }
       },
     ],
   },
   fields: [
+    siteField,
     {
       name: 'title',
       type: 'text',
@@ -135,7 +154,7 @@ export const LandingPages: CollectionConfig = {
       name: 'slug',
       type: 'text',
       required: true,
-      unique: true,
+      unique: false,
       label: 'Slug URL Halaman Sales (/sales/[slug])',
       admin: {
         position: 'sidebar',

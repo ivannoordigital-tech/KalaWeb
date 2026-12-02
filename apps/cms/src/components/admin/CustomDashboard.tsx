@@ -1,5 +1,6 @@
 import React from 'react'
 import Link from 'next/link'
+import { cookies } from 'next/headers'
 import configPromise from '@payload-config'
 import { getPayload } from 'payload'
 import {
@@ -12,6 +13,7 @@ import {
 import { getDeployStatus, fetchRealCloudflareDeployStatus } from '../../utilities/triggerDeployHook'
 import { getUserRole } from '../../access/roles'
 import { hasUsableSeoMetrics } from '../../lib/seo-engine/display'
+import { ACTIVE_SITE_COOKIE, getActiveSiteId } from '../../utilities/activeSite'
 
 interface CustomDashboardProps {
   payload?: any
@@ -49,6 +51,45 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
   const canManageMidwives = role === 'superadmin' || role === 'operator' || role === 'midwife_coordinator'
   const canUploadMedia = role !== null
 
+  // SITE-CONTEXT-004: baca cookie situs aktif dan muat profil situs.
+  let activeSiteId: string | null = null
+  try {
+    const cookieStore = await cookies()
+    activeSiteId = cookieStore.get(ACTIVE_SITE_COOKIE)?.value || null
+  } catch {
+    activeSiteId = null
+  }
+  if (!activeSiteId && req) {
+    activeSiteId = getActiveSiteId(req)
+  }
+
+  let activeSiteDoc: any = null
+  if (activeSiteId) {
+    try {
+      activeSiteDoc = await payload.findByID({
+        collection: 'sites',
+        id: activeSiteId,
+        depth: 0,
+        overrideAccess: true,
+      })
+    } catch {
+      activeSiteDoc = null
+    }
+    if (!activeSiteDoc) {
+      activeSiteId = null
+    }
+  }
+
+  const activeSiteName: string = activeSiteDoc?.name || 'Semua situs'
+  const activeSiteSlug: string | null = activeSiteDoc?.slug || null
+  const isMainOrAll = !activeSiteSlug || activeSiteSlug === 'main'
+  const siteDomains = Array.isArray(activeSiteDoc?.domains) ? activeSiteDoc.domains : []
+  const primaryDomain = siteDomains.find((d: any) => d?.isPrimary) || siteDomains[0]
+  const activeSiteUrl = primaryDomain?.host
+    ? `https://${primaryDomain.host}`
+    : 'https://kalababyspa.com'
+  const siteWhere = activeSiteId ? { site: { equals: activeSiteId } } : undefined
+
   // Fetch recent items across collections with overrideAccess: true for dashboard aggregation
   let articles: any[] = []
   let pages: any[] = []
@@ -61,6 +102,7 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
         depth: 1,
         limit: 50,
         sort: '-updatedAt',
+        ...(siteWhere ? { where: siteWhere } : {}),
         overrideAccess: true,
       }),
       payload.find({
@@ -68,6 +110,7 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
         depth: 1,
         limit: 50,
         sort: '-updatedAt',
+        ...(siteWhere ? { where: siteWhere } : {}),
         overrideAccess: true,
       }),
       payload.find({
@@ -75,6 +118,7 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
         depth: 1,
         limit: 50,
         sort: '-updatedAt',
+        ...(siteWhere ? { where: siteWhere } : {}),
         overrideAccess: true,
       }),
     ])
@@ -300,28 +344,45 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
   const displayedAttention = attentionItems.slice(0, 3)
   const totalAttentionCount = attentionItems.length
 
-  // Live Deploy Status & Last Published Timestamp (Sinkron dengan Cloudflare API dan DB)
-  try {
-    await fetchRealCloudflareDeployStatus(payload)
-  } catch (e) {
-    // Non-blocking jika offline
+  // Live Deploy Status & Last Published Timestamp (Sinkron dengan Cloudflare API dan DB per site)
+  if (isMainOrAll) {
+    try {
+      await fetchRealCloudflareDeployStatus(payload)
+    } catch (e) {
+      // Non-blocking jika offline
+    }
   }
-  const deployStatus = getDeployStatus()
+  const mainDeployStatus = getDeployStatus()
   const hasCloudflareApi = Boolean(
-    process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID,
+    isMainOrAll
+      ? process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID
+      : activeSiteDoc?.deploy?.hookUrl,
   )
 
-  // Ambil riwayat deploy terbaru dari koleksi deployments
+  // Ambil riwayat deploy terbaru dari koleksi deployments sesuai situs aktif
   let latestDeploymentDoc: any = null
   try {
     const deploysRes = await payload.find({
       collection: 'deployments',
       limit: 1,
       sort: '-createdAt',
+      ...(siteWhere ? { where: siteWhere } : {}),
       overrideAccess: true,
     })
     latestDeploymentDoc = deploysRes?.docs?.[0] || null
   } catch (e) {}
+
+  const deployStatus = isMainOrAll
+    ? mainDeployStatus
+    : {
+        status: (latestDeploymentDoc?.status as any) || 'idle',
+        isBuilding:
+          latestDeploymentDoc?.status === 'queued' || latestDeploymentDoc?.status === 'building',
+        estimatedSecondsRemaining: 60,
+        lastCompletedAt: latestDeploymentDoc?.completedAt || undefined,
+        lastTriggeredAt: latestDeploymentDoc?.startedAt || latestDeploymentDoc?.createdAt || undefined,
+      }
+
   const latestPublishedDoc = allDocs.find(
     (d: any) => d._status === 'published' || d.status === 'published'
   )
@@ -364,19 +425,43 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
         }}
       >
         <div>
-          <h1
-            style={{
-              margin: '0 0 6px 0',
-              fontSize: '28px',
-              fontWeight: 750,
-              letterSpacing: '-0.02em',
-              color: 'var(--theme-text)',
-            }}
-          >
-            Dasbor
-          </h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '6px' }}>
+            <h1
+              style={{
+                margin: 0,
+                fontSize: '28px',
+                fontWeight: 750,
+                letterSpacing: '-0.02em',
+                color: 'var(--theme-text)',
+              }}
+            >
+              Dasbor
+            </h1>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '4px 12px',
+                borderRadius: '9999px',
+                fontSize: '12px',
+                fontWeight: 700,
+                backgroundColor: activeSiteId ? '#ecfeff' : '#f1f5f9',
+                color: activeSiteId ? '#0e7490' : '#475569',
+                border: `1px solid ${activeSiteId ? '#a5f3fc' : '#cbd5e1'}`,
+              }}
+            >
+              <span>🌐</span>
+              <span>{activeSiteName}</span>
+              {activeSiteDoc?.status && activeSiteDoc.status !== 'active' && (
+                <span style={{ opacity: 0.75 }}>({activeSiteDoc.status})</span>
+              )}
+            </span>
+          </div>
           <p style={{ margin: 0, fontSize: '14px', color: 'var(--theme-elevation-600)' }}>
-            Ringkasan performa situs dan hal yang perlu dikerjakan hari ini.
+            {activeSiteId
+              ? `Ringkasan performa dan konten khusus situs ${activeSiteName}.`
+              : 'Ringkasan performa seluruh situs dan hal yang perlu dikerjakan hari ini.'}
           </p>
         </div>
 
@@ -453,14 +538,18 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                 ? `Membangun (~${deployStatus.estimatedSecondsRemaining}s)`
                 : deployStatus.status === 'failed'
                 ? 'Build Terakhir Gagal'
-                : hasCloudflareApi
+                : isMainOrAll && hasCloudflareApi
                 ? `Situs Live & Sinkron${lastActiveFormatted ? ` (${lastActiveFormatted})` : ''}`
+                : !isMainOrAll && latestDeploymentDoc
+                ? `Deploy terakhir: ${latestDeploymentDoc.status}${lastActiveFormatted ? ` (${lastActiveFormatted})` : ''}`
+                : !isMainOrAll && !hasCloudflareApi
+                ? 'Deploy hook situs belum diset'
                 : `Konten diperbarui${lastActiveFormatted ? ` (${lastActiveFormatted})` : ''} • status deploy belum terverifikasi`}
             </span>
           </div>
 
           <a
-            href="https://kalababyspa.com"
+            href={activeSiteUrl}
             target="_blank"
             rel="noopener noreferrer"
             style={{
@@ -807,8 +896,12 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                   ? 'Gagal Build (Perlu Bantuan)'
                   : deployStatus.isBuilding
                   ? `Membangun (~ ${deployStatus.estimatedSecondsRemaining}s)`
-                  : hasCloudflareApi
+                  : isMainOrAll && hasCloudflareApi
                   ? 'Situs Live & Sinkron'
+                  : !isMainOrAll && latestDeploymentDoc
+                  ? `Terakhir: ${latestDeploymentDoc.status}`
+                  : !isMainOrAll && !hasCloudflareApi
+                  ? 'Deploy hook belum diset'
                   : 'Status deploy belum terverifikasi'}
               </div>
               {latestDeploymentDoc?.triggerReason && (

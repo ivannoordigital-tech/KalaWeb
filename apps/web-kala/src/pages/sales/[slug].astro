@@ -13,7 +13,7 @@ import '../../styles/global.css';
 export async function getStaticPaths() {
   const site = await getSiteConfig();
   const [cmsCampaigns, cmsPages] = await Promise.all([
-    fetchPayloadLandingPages(),
+    fetchPayloadLandingPages(site.id || undefined),
     fetchPayloadPages(site.id || undefined),
   ]);
 
@@ -365,16 +365,12 @@ interface Props {
 const { campaign } = Astro.props;
 const isCanvas = campaign.pageLayout === 'canvas';
 const site = await getSiteConfig();
-// `SiteSettings` global hanya untuk kompatibilitas site utama.
-const cmsSettings = site.slug === 'main' ? await fetchSiteSettings() : null;
+const cmsSettings = await fetchSiteSettings(site.id || undefined);
 const siteAnalytics = getAnalyticsFromSite(site);
-const analyticsConfig =
-  site.slug === 'main'
-    ? {
-        ...(cmsSettings?.analytics || {}),
-        ...Object.fromEntries(Object.entries(siteAnalytics).filter(([, v]) => Boolean(v))),
-      }
-    : siteAnalytics;
+const analyticsConfig = {
+  ...(cmsSettings?.analytics || {}),
+  ...Object.fromEntries(Object.entries(siteAnalytics).filter(([, v]) => Boolean(v))),
+};
 const metaDescription = campaign.subheadline || `${campaign.title} - Layanan perawatan dan pijat bayi homecare profesional oleh bidan bersertifikat di Surabaya dan Sidoarjo.`;
 const externalTrackerSrc =
   site.tracking.mode === 'external-tracker'

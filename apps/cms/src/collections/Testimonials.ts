@@ -2,7 +2,7 @@ import type { CollectionConfig } from 'payload'
 import { triggerCloudflareDeploy } from '../utilities/triggerDeployHook'
 import { canManageTestimonials, getUserRole } from '../access/roles'
 import { siteField } from '../fields/siteField'
-import { activeSiteFilter, ensureSiteFromRequest } from '../utilities/activeSite'
+import { activeSiteFilter, ensureSiteFromRequest, scopedMutationAccess, scopedReadAccess } from '../utilities/activeSite'
 import { resolveSiteDeploy } from '../utilities/siteDeploy'
 
 export const Testimonials: CollectionConfig = {
@@ -23,16 +23,16 @@ export const Testimonials: CollectionConfig = {
     },
   },
   access: {
-    read: ({ req: { user } }) => {
+    read: scopedReadAccess(({ req: { user } }) => {
       if (user) return true;
       return {
         active: { equals: true },
         permissionGranted: { equals: true },
       };
-    },
+    }),
     create: canManageTestimonials,
-    update: canManageTestimonials,
-    delete: canManageTestimonials,
+    update: scopedMutationAccess(canManageTestimonials),
+    delete: scopedMutationAccess(canManageTestimonials),
   },
   indexes: [
     { fields: ['site', 'externalRef'], unique: true },

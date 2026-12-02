@@ -70,6 +70,7 @@ export interface Config {
     articles: Article;
     media: Media;
     pages: Page;
+    'site-home-settings': SiteHomeSetting;
     'landing-pages': LandingPage;
     'page-templates': PageTemplate;
     'block-templates': BlockTemplate;
@@ -94,6 +95,7 @@ export interface Config {
     articles: ArticlesSelect<false> | ArticlesSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     pages: PagesSelect<false> | PagesSelect<true>;
+    'site-home-settings': SiteHomeSettingsSelect<false> | SiteHomeSettingsSelect<true>;
     'landing-pages': LandingPagesSelect<false> | LandingPagesSelect<true>;
     'page-templates': PageTemplatesSelect<false> | PageTemplatesSelect<true>;
     'block-templates': BlockTemplatesSelect<false> | BlockTemplatesSelect<true>;
@@ -3918,6 +3920,171 @@ export interface BlockTemplate {
   _status?: ('draft' | 'published') | null;
 }
 /**
+ * Isi beranda situs aktif (hero, promo, banner atas, teks beranda, dan kontak). Pengaturan domain, pixel utama, SEO, dan deploy setiap situs ada di menu Pengaturan Situs.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "site-home-settings".
+ */
+export interface SiteHomeSetting {
+  id: number;
+  /**
+   * Situs pemilik konten beranda ini (maksimal 1 dokumen per situs). Kosong = otomatis mengikuti situs aktif.
+   */
+  site?: (number | null) | Site;
+  /**
+   * Otomatis diisi nama situs bila dikosongkan.
+   */
+  title?: string | null;
+  analytics?: {
+    /**
+     * Format: GTM-XXXXXXX
+     */
+    gtmId?: string | null;
+    /**
+     * Format: 15-16 digit angka Pixel resmi
+     */
+    metaPixelId?: string | null;
+    /**
+     * Format: G-XXXXXXXXXX (Opsional bila di-handle via GTM)
+     */
+    ga4MeasurementId?: string | null;
+    /**
+     * Format: AW-XXXXXXXXXX
+     */
+    gadsConversionId?: string | null;
+    /**
+     * ID Pixel dari TikTok Ads Manager
+     */
+    tiktokPixelId?: string | null;
+    /**
+     * Project ID dari Microsoft Clarity dashboard (heatmaps & session recordings)
+     */
+    clarityProjectId?: string | null;
+  };
+  /**
+   * Format baku nomor WA. Contoh: 6281234567890. Sistem otomatis membersihkan spasi, tanda +, atau angka 0.
+   */
+  whatsappNumber?: string | null;
+  /**
+   * Tampilan ramah pengguna untuk teks footer dan tombol kontak. Contoh: +62 812-3456-7890
+   */
+  whatsappNumberFormatted?: string | null;
+  /**
+   * Username akun Instagram resmi Kala. Contoh: @kala.babyspa
+   */
+  instagram?: string | null;
+  /**
+   * Jadwal pelayanan homecare yang tampil di footer web. Contoh: Senin - Minggu: 08.00 - 17.00 WIB
+   */
+  operationalHours?: string | null;
+  structuredHours?: {
+    opens?: string | null;
+    closes?: string | null;
+  };
+  coverageCities?:
+    | {
+        name: string;
+        id?: string | null;
+      }[]
+    | null;
+  bannerGroup?: {
+    /**
+     * Kosongkan jika tidak ada promo aktif. Jika diisi, akan tampil di bar paling atas website.
+     */
+    announcementBanner?: string | null;
+    /**
+     * Banner hanya akan mulai tampil setelah tanggal ini.
+     */
+    bannerStartDate?: string | null;
+    /**
+     * Banner otomatis hilang dari website setelah tanggal ini (mencegah banner kedaluwarsa tertinggal).
+     */
+    bannerEndDate?: string | null;
+  };
+  /**
+   * Badge penanda di atas judul beranda (contoh: ✨ 100% Bidan Resmi Ber-STR & Terverifikasi Kemenkes)
+   */
+  heroBadgeText?: string | null;
+  /**
+   * Statistik kepercayaan Bunda (contoh: Dipercaya 1000+ Bunda di Surabaya & Sidoarjo sejak 2020)
+   */
+  socialProofText?: string | null;
+  homepage?: {
+    heroHeadline?: string | null;
+    heroTagline?: string | null;
+    heroDescription?: string | null;
+    /**
+     * Daftar poin keluhan/masalah yang dihadapi Bunda (Default: 6 poin standar jika dikosongkan).
+     */
+    painPoints?:
+      | {
+          title: string;
+          description: string;
+          id?: string | null;
+        }[]
+      | null;
+    /**
+     * Daftar hasil positif & ketenangan setelah sesi homecare (Default: 5 poin jika dikosongkan).
+     */
+    benefits?:
+      | {
+          title: string;
+          description: string;
+          id?: string | null;
+        }[]
+      | null;
+    promotion?: {
+      title?: string | null;
+      serviceName?: string | null;
+      description?: string | null;
+      price?: string | null;
+      originalPrice?: string | null;
+      badge?: string | null;
+      note?: string | null;
+      capacityNote?: string | null;
+      refCode?: string | null;
+      message?: string | null;
+    };
+    bookingSteps?:
+      | {
+          title: string;
+          description: string;
+          id?: string | null;
+        }[]
+      | null;
+    /**
+     * Poin kredibilitas medis yang tampil di bagian atas beranda.
+     */
+    trustBadges?:
+      | {
+          title: string;
+          description?: string | null;
+          id?: string | null;
+        }[]
+      | null;
+    differentiators?:
+      | {
+          title: string;
+          description: string;
+          id?: string | null;
+        }[]
+      | null;
+    sectionHeadings?: {
+      servicesTitle?: string | null;
+      servicesSubtitle?: string | null;
+      reviewsTitle?: string | null;
+      faqTitle?: string | null;
+    };
+    bottomCta?: {
+      headline?: string | null;
+      subheadline?: string | null;
+      buttonText?: string | null;
+    };
+  };
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * ⚠️ [DEPRECATED / ARSIP] Koleksi ini telah dikonsolidasikan ke menu "Semua Halaman" (Pages) dengan tipe Landing Page. Gunakan menu Pages untuk mengelola halaman promosi aktif.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -3925,6 +4092,10 @@ export interface BlockTemplate {
  */
 export interface LandingPage {
   id: number;
+  /**
+   * Situs pemilik dokumen ini. Kosong = otomatis mengikuti situs aktif di admin, lalu fallback main.
+   */
+  site?: (number | null) | Site;
   /**
    * Nama kampanye iklan untuk referensi internal. Contoh: Iklan Meta - Solusi Bayi Kolik Surabaya
    */
@@ -7431,6 +7602,10 @@ export interface PayloadLockedDocument {
         value: number | Page;
       } | null)
     | ({
+        relationTo: 'site-home-settings';
+        value: number | SiteHomeSetting;
+      } | null)
+    | ({
         relationTo: 'landing-pages';
         value: number | LandingPage;
       } | null)
@@ -8767,9 +8942,126 @@ export interface PagesSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "site-home-settings_select".
+ */
+export interface SiteHomeSettingsSelect<T extends boolean = true> {
+  site?: T;
+  title?: T;
+  analytics?:
+    | T
+    | {
+        gtmId?: T;
+        metaPixelId?: T;
+        ga4MeasurementId?: T;
+        gadsConversionId?: T;
+        tiktokPixelId?: T;
+        clarityProjectId?: T;
+      };
+  whatsappNumber?: T;
+  whatsappNumberFormatted?: T;
+  instagram?: T;
+  operationalHours?: T;
+  structuredHours?:
+    | T
+    | {
+        opens?: T;
+        closes?: T;
+      };
+  coverageCities?:
+    | T
+    | {
+        name?: T;
+        id?: T;
+      };
+  bannerGroup?:
+    | T
+    | {
+        announcementBanner?: T;
+        bannerStartDate?: T;
+        bannerEndDate?: T;
+      };
+  heroBadgeText?: T;
+  socialProofText?: T;
+  homepage?:
+    | T
+    | {
+        heroHeadline?: T;
+        heroTagline?: T;
+        heroDescription?: T;
+        painPoints?:
+          | T
+          | {
+              title?: T;
+              description?: T;
+              id?: T;
+            };
+        benefits?:
+          | T
+          | {
+              title?: T;
+              description?: T;
+              id?: T;
+            };
+        promotion?:
+          | T
+          | {
+              title?: T;
+              serviceName?: T;
+              description?: T;
+              price?: T;
+              originalPrice?: T;
+              badge?: T;
+              note?: T;
+              capacityNote?: T;
+              refCode?: T;
+              message?: T;
+            };
+        bookingSteps?:
+          | T
+          | {
+              title?: T;
+              description?: T;
+              id?: T;
+            };
+        trustBadges?:
+          | T
+          | {
+              title?: T;
+              description?: T;
+              id?: T;
+            };
+        differentiators?:
+          | T
+          | {
+              title?: T;
+              description?: T;
+              id?: T;
+            };
+        sectionHeadings?:
+          | T
+          | {
+              servicesTitle?: T;
+              servicesSubtitle?: T;
+              reviewsTitle?: T;
+              faqTitle?: T;
+            };
+        bottomCta?:
+          | T
+          | {
+              headline?: T;
+              subheadline?: T;
+              buttonText?: T;
+            };
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "landing-pages_select".
  */
 export interface LandingPagesSelect<T extends boolean = true> {
+  site?: T;
   title?: T;
   slug?: T;
   refCode?: T;
@@ -12400,7 +12692,7 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
   createdAt?: T;
 }
 /**
- * Isi beranda site utama (hero, promo, banner, dan fallback tracking lama). Pengaturan domain, pixel, WhatsApp, SEO, dan deploy untuk setiap situs ada di menu Pengaturan Situs.
+ * Arsip global lama untuk beranda site utama. Gunakan koleksi Konten Beranda per situs.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-settings".

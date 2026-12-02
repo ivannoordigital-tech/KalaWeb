@@ -1,7 +1,7 @@
 import type { CollectionConfig } from 'payload'
 import { triggerCloudflareDeploy } from '../utilities/triggerDeployHook'
 import { canManageSiteSettings, getUserRole } from '../access/roles'
-import { activeSiteFilter } from '../utilities/activeSite'
+import { activeSiteFilter, scopedMutationAccess, scopedReadAccess } from '../utilities/activeSite'
 import { resolveSiteDeploy } from '../utilities/siteDeploy'
 
 export const Redirects: CollectionConfig = {
@@ -21,10 +21,10 @@ export const Redirects: CollectionConfig = {
     },
   },
   access: {
-    read: () => true,
+    read: scopedReadAccess(() => true, { includeGlobal: true }),
     create: canManageSiteSettings,
-    update: canManageSiteSettings,
-    delete: canManageSiteSettings,
+    update: scopedMutationAccess(canManageSiteSettings, { includeGlobal: true }),
+    delete: scopedMutationAccess(canManageSiteSettings, { includeGlobal: true }),
   },
   hooks: {
     afterChange: [

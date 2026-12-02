@@ -23,6 +23,7 @@ import { PageTemplates } from './collections/PageTemplates'
 import { HelpCenter } from './collections/HelpCenter'
 import { Deployments } from './collections/Deployments'
 import { Sites } from './collections/Sites'
+import { SiteHomeSettings } from './collections/SiteHomeSettings'
 import { SiteSettings } from './globals/SiteSettings'
 import { migrations } from './migrations'
 import { getDeployStatus, fetchRealCloudflareDeployStatus } from './utilities/triggerDeployHook'
@@ -350,6 +351,7 @@ export default buildConfig({
 
     // 2. Halaman Website & Penawaran
     Pages,
+    SiteHomeSettings,
     LandingPages,
     PageTemplates,
     BlockTemplates,

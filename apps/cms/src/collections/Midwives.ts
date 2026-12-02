@@ -3,7 +3,7 @@ import { triggerCloudflareDeploy } from '../utilities/triggerDeployHook'
 import { buildSeoFields } from '../fields/seoFields'
 import { canManageMidwives, getUserRole } from '../access/roles'
 import { siteField } from '../fields/siteField'
-import { activeSiteFilter, ensureSiteFromRequest } from '../utilities/activeSite'
+import { activeSiteFilter, ensureSiteFromRequest, scopedMutationAccess, scopedReadAccess } from '../utilities/activeSite'
 import { resolveSiteDeploy } from '../utilities/siteDeploy'
 
 export const Midwives: CollectionConfig = {
@@ -23,13 +23,13 @@ export const Midwives: CollectionConfig = {
     },
   },
   access: {
-    read: ({ req: { user } }) => {
+    read: scopedReadAccess(({ req: { user } }) => {
       if (user) return true;
       return { active: { equals: true } };
-    },
+    }),
     create: canManageMidwives,
-    update: canManageMidwives,
-    delete: canManageMidwives,
+    update: scopedMutationAccess(canManageMidwives),
+    delete: scopedMutationAccess(canManageMidwives),
   },
   indexes: [
     { fields: ['site', 'slug'], unique: true },

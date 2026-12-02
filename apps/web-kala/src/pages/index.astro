@@ -11,27 +11,32 @@ import { fetchSiteSettings, fetchPayloadFAQs, fetchHomepagePage, mediaUrl } from
 import { getSiteConfig } from '../lib/site';
 import { siteConfig } from '../config/site';
 
-// MULTI-SITE-002: homepage mengikuti site yang sedang dibangun.
+// MULTI-SITE-002 & SITE-CONTEXT-003: homepage mengikuti site yang sedang dibangun.
 const site = await getSiteConfig();
-const cmsSettings = site.slug === 'main' ? await fetchSiteSettings() : null;
+const cmsSettings = await fetchSiteSettings(site.id || undefined);
 
 // Homepage dapat disusun lewat Page Builder CMS (halaman dengan slug "home").
 // Jika belum ada / masih kosong, seluruh section statis di bawah tetap dipakai.
 const cmsHomepage = await fetchHomepagePage(site.id || undefined);
 const homepageBlocks = Array.isArray(cmsHomepage?.layout) ? cmsHomepage.layout : [];
 const useBuilderHomepage = homepageBlocks.length > 0;
-const homepageTitle = cmsHomepage?.seo?.metaTitle || 'Baby Spa Homecare Surabaya & Sidoarjo';
+const homepageTitle =
+  cmsHomepage?.seo?.metaTitle ||
+  (site.slug === 'main' ? 'Baby Spa Homecare Surabaya & Sidoarjo' : site.name);
 const homepageDescription =
   cmsHomepage?.description ||
-  'Baby massage, pijat newborn, dan pijat nifas homecare di Surabaya & Sidoarjo oleh bidan profesional. Perawatan nyaman untuk Bunda dan si kecil langsung di rumah.';
+  (site.slug === 'main'
+    ? 'Baby massage, pijat newborn, dan pijat nifas homecare di Surabaya & Sidoarjo oleh bidan profesional. Perawatan nyaman untuk Bunda dan si kecil langsung di rumah.'
+    : site.seo.defaultDescription);
 const homepageCanonical = cmsHomepage?.seo?.canonicalUrl || `${site.baseUrl}/`;
 const homepageOgImage = cmsHomepage?.seo?.ogImage?.url
   ? mediaUrl(cmsHomepage.seo.ogImage)
   : undefined;
 const siteSettings = {
   ...siteConfig,
-  whatsappNumber: cmsSettings?.whatsappNumber || siteConfig.whatsappNumber,
-  whatsappNumberFormatted: cmsSettings?.whatsappNumberFormatted || siteConfig.whatsappNumberFormatted,
+  whatsappNumber: site.whatsapp.number || cmsSettings?.whatsappNumber || siteConfig.whatsappNumber,
+  whatsappNumberFormatted:
+    site.whatsapp.formatted || cmsSettings?.whatsappNumberFormatted || siteConfig.whatsappNumberFormatted,
   instagram: cmsSettings?.instagram || siteConfig.instagram,
   operationalHours: cmsSettings?.operationalHours || siteConfig.operationalHours,
   socialProofText: cmsSettings?.socialProofText || siteConfig.socialProofText,

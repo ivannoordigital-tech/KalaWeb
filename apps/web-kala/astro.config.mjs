@@ -93,32 +93,49 @@ function pruneNonMainRoutesIntegration() {
           }
         }
 
-        // Index minimal: arahkan ke landing page pertama milik site ini.
+        // Jika site non-main punya halaman beranda (`slug = home`) di CMS, pertahankan `index.html`.
+        // Jika belum ada, arahkan `/` ke landing page pertama milik site ini.
+        let hasCustomHomepage = false;
         let target = '';
         try {
           if (siteId) {
-            const res = await fetch(
+            const homeRes = await fetch(
               `${PAYLOAD_URL}/api/pages?where[site][equals]=${encodeURIComponent(
                 String(siteId)
-              )}&where[pageType][equals]=landing&where[_status][equals]=published&limit=1&sort=createdAt`,
+              )}&where[slug][equals]=home&where[_status][equals]=published&limit=1`,
               { signal: AbortSignal.timeout(6000) }
             );
-            if (res.ok) {
-              const data = await res.json();
-              const doc = data?.docs?.[0];
-              if (doc?.slug) target = `/sales/${doc.slug}/`;
+            if (homeRes.ok) {
+              const homeData = await homeRes.json();
+              hasCustomHomepage = Boolean(homeData?.docs?.[0]);
+            }
+
+            if (!hasCustomHomepage) {
+              const res = await fetch(
+                `${PAYLOAD_URL}/api/pages?where[site][equals]=${encodeURIComponent(
+                  String(siteId)
+                )}&where[pageType][equals]=landing&where[_status][equals]=published&limit=1&sort=createdAt`,
+                { signal: AbortSignal.timeout(6000) }
+              );
+              if (res.ok) {
+                const data = await res.json();
+                const doc = data?.docs?.[0];
+                if (doc?.slug) target = `/sales/${doc.slug}/`;
+              }
             }
           }
         } catch {}
 
-        const html = target
-          ? `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><meta http-equiv="refresh" content="0;url=${target}"><link rel="canonical" href="${siteBaseUrl}${target}"><title>Kala</title></head><body><p>Mengalihkan ke <a href="${target}">halaman penawaran</a>...</p></body></html>`
-          : `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><title>Kala</title></head><body><p>Halaman belum tersedia.</p></body></html>`;
+        if (!hasCustomHomepage) {
+          const html = target
+            ? `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><meta http-equiv="refresh" content="0;url=${target}"><link rel="canonical" href="${siteBaseUrl}${target}"><title>Kala</title></head><body><p>Mengalihkan ke <a href="${target}">halaman penawaran</a>...</p></body></html>`
+            : `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><title>Kala</title></head><body><p>Halaman belum tersedia.</p></body></html>`;
 
-        try {
-          fs.writeFileSync(path.join(root, 'index.html'), html, 'utf-8');
-        } catch (err) {
-          console.warn(`[MultiSite] Gagal menulis index.html: ${err.message}`);
+          try {
+            fs.writeFileSync(path.join(root, 'index.html'), html, 'utf-8');
+          } catch (err) {
+            console.warn(`[MultiSite] Gagal menulis index.html: ${err.message}`);
+          }
         }
 
         console.log(`[MultiSite] Route non-main dipangkas untuk site "${SITE_SLUG}".`);

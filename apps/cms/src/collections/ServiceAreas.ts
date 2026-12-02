@@ -3,7 +3,7 @@ import { triggerCloudflareDeploy } from '../utilities/triggerDeployHook'
 import { buildSeoFields } from '../fields/seoFields'
 import { canManageAreas, getUserRole } from '../access/roles'
 import { siteField } from '../fields/siteField'
-import { activeSiteFilter, ensureSiteFromRequest } from '../utilities/activeSite'
+import { activeSiteFilter, ensureSiteFromRequest, scopedMutationAccess, scopedReadAccess } from '../utilities/activeSite'
 import { resolveSiteDeploy } from '../utilities/siteDeploy'
 
 export const ServiceAreas: CollectionConfig = {
@@ -31,13 +31,13 @@ export const ServiceAreas: CollectionConfig = {
     },
   },
   access: {
-    read: ({ req: { user } }) => {
+    read: scopedReadAccess(({ req: { user } }) => {
       if (user) return true;
       return { active: { equals: true } };
-    },
+    }),
     create: canManageAreas,
-    update: canManageAreas,
-    delete: canManageAreas,
+    update: scopedMutationAccess(canManageAreas),
+    delete: scopedMutationAccess(canManageAreas),
   },
   indexes: [
     { fields: ['site', 'slug'], unique: true },

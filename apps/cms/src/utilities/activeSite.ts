@@ -1,3 +1,5 @@
+import { APIError, type Access, type AccessArgs, type Where } from 'payload'
+
 /**
  * MULTI-SITE-004: konteks situs aktif untuk admin.
  *
@@ -5,6 +7,7 @@
  * komponen SiteSwitcher. Server membaca cookie yang sama untuk:
  * - `admin.baseFilter` pada koleksi yang punya relasi `site`
  * - default `site` saat membuat dokumen baru
+ * - pengamanan direct URL & relasi agar dokumen situs lain tidak bocor/teredit saat situs aktif dipilih
  */
 export const ACTIVE_SITE_COOKIE = 'kala_active_site_id'
 
@@ -54,6 +57,15 @@ export async function ensureSiteFromRequest(data: any, req: any) {
   return data
 }
 
+export function buildSiteConstraint(id: string, includeGlobal = false): Where {
+  if (includeGlobal) {
+    return {
+      or: [{ site: { equals: id } }, { site: { exists: false } }],
+    }
+  }
+  return { site: { equals: id } }
+}
+
 /**
  * Base filter untuk list view.
  * `includeGlobal` dipakai koleksi yang boleh punya dokumen tanpa site
@@ -65,11 +77,75 @@ export function activeSiteFilter(
   return ({ req }: { req: any }) => {
     const id = getActiveSiteId(req)
     if (!id) return null
-    if (options.includeGlobal) {
-      return {
-        or: [{ site: { equals: id } }, { site: { exists: false } }],
+    return buildSiteConstraint(id, Boolean(options.includeGlobal))
+  }
+}
+
+function combineAccessConstraint(base: boolean | Where, siteWhere: Where): boolean | Where {
+  if (!base) return false
+  if (base === true) return siteWhere
+  return { and: [base, siteWhere] }
+}
+
+/**
+ * SITE-CONTEXT-005 (Phase 5): batasi akses baca admin (`req.user` + cookie situs aktif)
+ * agar direct URL dan dropdown relasi tidak membuka dokumen situs lain.
+ * Request publik (`!req.user`) atau tanpa cookie (API bot, "Semua situs") tidak terpengaruh.
+ */
+export function scopedReadAccess(
+  baseRead: Access,
+  options: { includeGlobal?: boolean } = {}
+): Access {
+  return async (args: AccessArgs) => {
+    const baseResult = await baseRead(args)
+    if (!baseResult) return false
+
+    const req = args.req
+    if (!req?.user) return baseResult
+
+    const activeSiteId = getActiveSiteId(req)
+    if (!activeSiteId) return baseResult
+
+    return combineAccessConstraint(
+      baseResult as boolean | Where,
+      buildSiteConstraint(activeSiteId, Boolean(options.includeGlobal))
+    )
+  }
+}
+
+/**
+ * SITE-CONTEXT-005 (Phase 5): batasi update/delete dokumen saat cookie situs aktif dipilih.
+ * Menolak edit/hapus dokumen situs lain (403) dan menolak pemindahan dokumen lintas site
+ * selama filter situs aktif sedang aktif.
+ */
+export function scopedMutationAccess(
+  baseAccess: Access,
+  options: { includeGlobal?: boolean } = {}
+): Access {
+  return async (args: AccessArgs) => {
+    const baseResult = await baseAccess(args)
+    if (!baseResult) return false
+
+    const req = args.req
+    if (!req?.user) return baseResult
+
+    const activeSiteId = getActiveSiteId(req)
+    if (!activeSiteId) return baseResult
+
+    if (args.data && typeof args.data === 'object' && 'site' in args.data && args.data.site) {
+      const targetSite =
+        typeof args.data.site === 'object' ? (args.data.site as any).id : args.data.site
+      if (targetSite && String(targetSite) !== String(activeSiteId)) {
+        throw new APIError(
+          'Akses ditolak: dokumen tidak dapat dipindahkan ke situs lain saat filter situs aktif dipilih. Pilih "Semua situs" terlebih dahulu.',
+          403
+        )
       }
     }
-    return { site: { equals: id } }
+
+    return combineAccessConstraint(
+      baseResult as boolean | Where,
+      buildSiteConstraint(activeSiteId, Boolean(options.includeGlobal))
+    )
   }
 }

@@ -2,7 +2,7 @@ import type { CollectionConfig } from 'payload'
 import { triggerCloudflareDeploy } from '../utilities/triggerDeployHook'
 import { canManageFAQ, getUserRole } from '../access/roles'
 import { siteField } from '../fields/siteField'
-import { activeSiteFilter, ensureSiteFromRequest } from '../utilities/activeSite'
+import { activeSiteFilter, ensureSiteFromRequest, scopedMutationAccess, scopedReadAccess } from '../utilities/activeSite'
 import { resolveSiteDeploy } from '../utilities/siteDeploy'
 
 export const FAQ: CollectionConfig = {
@@ -23,13 +23,13 @@ export const FAQ: CollectionConfig = {
     },
   },
   access: {
-    read: ({ req: { user } }) => {
+    read: scopedReadAccess(({ req: { user } }) => {
       if (user) return true;
       return { active: { equals: true } };
-    },
+    }),
     create: canManageFAQ,
-    update: canManageFAQ,
-    delete: canManageFAQ,
+    update: scopedMutationAccess(canManageFAQ),
+    delete: scopedMutationAccess(canManageFAQ),
   },
   hooks: {
     beforeValidate: [

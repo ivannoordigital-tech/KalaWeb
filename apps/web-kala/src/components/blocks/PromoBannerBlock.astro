@@ -1,6 +1,7 @@
 ---
 import WhatsAppButton from '../WhatsAppButton.astro';
 import { fetchSiteSettings } from '../../lib/payload';
+import { getSiteConfig } from '../../lib/site';
 
 interface Props {
   block: {
@@ -20,8 +21,9 @@ interface Props {
 }
 
 const { block } = Astro.props;
-const cmsSettings = await fetchSiteSettings();
-const phone = cmsSettings?.whatsappNumber;
+const site = await getSiteConfig();
+const cmsSettings = await fetchSiteSettings(site.id || undefined);
+const phone = site.whatsapp.number || cmsSettings?.whatsappNumber;
 ---
 
 <section id="promo" class="py-14 md:py-20 bg-[#FFF9F4]">

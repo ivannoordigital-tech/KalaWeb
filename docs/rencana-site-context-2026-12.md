@@ -4,22 +4,22 @@
 Pilih situs A → semua daftar, konten, statistik, dan form baru hanya milik A.
 Untuk mengelola B, pilih B dulu di dropdown.
 
-**Status:** Phase 1 **selesai** (CMS + migration + kode web). Phase 2–5 belum.
+**Status:** Phase 1 **live di produksi**; Phase 2–5 **selesai di kode & migration** (menunggu apply migration + rebuild CMS + deploy web produksi).
 **Prasyarat:** Phase 1–4 multi-site (Sites, Pages, Media, Redirects, Deployments) sudah live.
 
 ---
 
 ## 1. Definisi selesai
 
-- [ ] Dropdown situs ada di semua halaman admin.
-- [ ] Semua koleksi konten punya relasi `site`.
-- [ ] `baseFilter` membaca cookie `kala_active_site_id`.
-- [ ] Dokumen baru otomatis masuk situs aktif.
-- [ ] Web build memfilter konten berdasarkan `SITE_SLUG`.
-- [ ] Dashboard menghitung statistik situs aktif.
-- [ ] Konten Beranda (hero/promo/banner) tersimpan per situs.
-- [ ] Publish hanya membangun site terkait.
-- [ ] Tidak ada data situs lain muncul di list/relasi saat situs aktif dipilih.
+- [x] Dropdown situs ada di semua halaman admin.
+- [x] Semua koleksi konten punya relasi `site`.
+- [x] `baseFilter` membaca cookie `kala_active_site_id`.
+- [x] Dokumen baru otomatis masuk situs aktif.
+- [x] Web build memfilter konten berdasarkan `SITE_SLUG`.
+- [x] Dashboard menghitung statistik situs aktif.
+- [x] Konten Beranda (hero/promo/banner) tersimpan per situs.
+- [x] Publish hanya membangun site terkait.
+- [x] Tidak ada data situs lain muncul di list/relasi/direct URL saat situs aktif dipilih.
 
 **Pengecualian global (fundamental):**
 - `Sites` — daftar situs
@@ -39,18 +39,18 @@ Untuk mengelola B, pilih B dulu di dropdown.
 | Media | ✅ | ✅ | — | — |
 | Redirects | ✅ | ✅ | — | ✅ |
 | Deployments | ✅ | ✅ | — | — |
-| Articles | ❌ | ❌ | ❌ | ❌ |
-| Services | ❌ | ❌ | ❌ | ❌ |
-| Testimonials | ❌ | ❌ | ❌ | ❌ |
-| FAQ | ❌ | ❌ | ❌ | ❌ |
-| ServiceAreas | ❌ | ❌ | ❌ | ❌ |
-| Midwives | ❌ | ❌ | ❌ | ❌ |
-| LandingPages | ❌ | ❌ | ❌ | legacy |
-| PageTemplates | ❌ | ❌ | ❌ | — |
-| BlockTemplates | ❌ | ❌ | ❌ | — |
-| HelpCenter | ❌ | ❌ | ❌ | — |
-| Konten Beranda (global) | ❌ | — | — | ✅ (main) |
-| Dashboard stats | ❌ | — | — | — |
+| Articles | ✅ | ✅ | ✅ | ✅ |
+| Services | ✅ | ✅ | ✅ | ✅ |
+| Testimonials | ✅ | ✅ | ✅ | ✅ |
+| FAQ | ✅ | ✅ | ✅ | ✅ |
+| ServiceAreas | ✅ | ✅ | ✅ | ✅ |
+| Midwives | ✅ | ✅ | ✅ | ✅ |
+| LandingPages | ✅ | ✅ | ✅ | ✅ |
+| PageTemplates | global | — | — | — |
+| BlockTemplates | global | — | — | — |
+| HelpCenter | global | — | — | — |
+| Konten Beranda (`SiteHomeSettings`) | ✅ (unique) | ✅ | ✅ | ✅ |
+| Dashboard stats | ✅ | — | — | — |
 
 ---
 
@@ -276,10 +276,11 @@ Kode web ada di branch `feat/multi-site` (belum di-deploy).
 **Acceptance:** pilih A → daftar artikel/layanan/testimoni/FAQ/area/bidan hanya A;
 create baru masuk A; build A hanya memuat konten A.
 
-### Phase 2 — Legacy landing pages (0,5–1 hari)
+### Phase 2 — Legacy landing pages (0,5–1 hari) — **SELESAI (kode & migration)**
 
-- [ ] LandingPages + versi
-- [ ] Migration + backfill
+- [x] LandingPages + versi (`site`, `_landing_pages_v.version_site_id`, unique `(site_id, slug)`, `baseFilter`, `beforeValidate`, deploy hook per site)
+- [x] Migration + backfill (`20261202_130000_scope_landing_pages_site`) — menunggu apply di produksi
+- [x] Web `fetchPayloadLandingPages(siteId)` + `sales/[slug].astro`
 - [x] PageTemplates tetap global
 - [x] BlockTemplates tetap global
 - [x] HelpCenter tetap global
@@ -287,29 +288,29 @@ create baru masuk A; build A hanya memuat konten A.
 **Acceptance:** landing page legacy tidak tercampur antar site; template/builder
 tetap bisa dipakai lintas site.
 
-### Phase 3 — Konten Beranda per site (3–5 hari)
+### Phase 3 — Konten Beranda per site (3–5 hari) — **SELESAI (kode & migration)**
 
-- [ ] Koleksi `SiteSettings` per site
-- [ ] Migrasi data global → `main`
-- [ ] Web membaca per site
-- [ ] Global lama dihapus/di-hide
-- [ ] Site non-main punya homepage opsional
+- [x] Koleksi `SiteHomeSettings` (`site-home-settings`) per site + relasi `site` unique
+- [x] Migration + backfill data global `site_settings` → `main` (`20261202_140000_add_site_home_settings`) — menunggu apply di produksi
+- [x] Web membaca per site (`payload.ts`, `index.astro`, `BaseLayout.astro`, `sales/[slug].astro`, `PromoBannerBlock`, `CoverageAreaBlock`, `sitemap-date-resolver.mjs`)
+- [x] Global lama `SiteSettings` disembunyikan di admin (`hidden: () => true`), endpoint lama tetap aktif untuk transisi
+- [x] Site non-main punya homepage opsional (jika ada Page `slug = home` yang terbit, `index.html` dipertahankan; jika tidak, redirect ke LP pertama)
 
 **Acceptance:** hero/promo/banner A tidak muncul di B.
 
-### Phase 4 — Dashboard (1 hari)
+### Phase 4 — Dashboard (1 hari) — **SELESAI (kode)**
 
-- [ ] Statistik per site
-- [ ] Nama situs aktif di dashboard
-- [ ] Deploy terakhir per site
+- [x] Statistik per site (baca cookie `kala_active_site_id`, filter `articles`, `pages`, `landing-pages`)
+- [x] Nama situs aktif & link domain situs di header dashboard
+- [x] Deploy terakhir per site (`deployments` difilter per site; status Cloudflare API khusus `main`/all)
 
 **Acceptance:** dashboard A hanya menghitung A.
 
-### Phase 5 — Pengamanan direct URL (1–2 hari, opsional)
+### Phase 5 — Pengamanan direct URL (1–2 hari, opsional) — **SELESAI (kode)**
 
-- [ ] Tolak edit dokumen site lain saat site aktif berbeda
-- [ ] Khusus request admin (cookie), bukan API publik
-- [ ] Pesan error jelas
+- [x] Tolak akses/edit/hapus dokumen site lain saat site aktif berbeda (`scopedReadAccess` & `scopedMutationAccess`)
+- [x] Khusus request admin (`req.user` + cookie `kala_active_site_id`), bukan API publik
+- [x] Pesan error jelas (403 saat pindah site saat filter aktif; 403/404 pada akses/mutasi lintas site)
 
 **Acceptance:** URL langsung ke dokumen B saat A aktif → 403/404.
 

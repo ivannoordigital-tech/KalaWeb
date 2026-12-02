@@ -402,26 +402,72 @@ export async function fetchPayloadMidwives(siteId?: string | number): Promise<Pa
   }
 }
 
+function normalizeSiteSettings(data: any): SiteSettingsData | null {
+  if (!data) return null;
+  const normalized: SiteSettingsData = {
+    ...data,
+    announcementBanner: data.announcementBanner || data.bannerGroup?.announcementBanner || '',
+    bannerStartDate: data.bannerStartDate || data.bannerGroup?.bannerStartDate,
+    bannerEndDate: data.bannerEndDate || data.bannerGroup?.bannerEndDate,
+  };
+  if (typeof normalized.socialProofText === 'string') {
+    normalized.socialProofText = normalized.socialProofText
+      .replace(/500\+\s*Bunda/gi, '1000+ Orang Tua')
+      .replace(/500\+/g, '1000+');
+  }
+  if (typeof normalized.heroBadgeText === 'string') {
+    normalized.heroBadgeText = normalized.heroBadgeText
+      .replace(/500\+\s*Bunda/gi, '1000+ Orang Tua')
+      .replace(/500\+/g, '1000+');
+  }
+  return normalized;
+}
+
 /**
- * Fetch global site settings from Payload CMS
+ * Fetch per-site homepage/contact settings from Payload CMS (`site-home-settings`).
+ * Fallback to legacy global `site-settings` ONLY for site `main` during transition.
  */
-export async function fetchSiteSettings(): Promise<SiteSettingsData | null> {
+export async function fetchSiteSettings(siteId?: string | number): Promise<SiteSettingsData | null> {
+  const siteSlug = String(
+    (typeof import.meta !== 'undefined' && import.meta.env?.SITE_SLUG) ||
+      process.env.SITE_SLUG ||
+      'main'
+  ).trim();
+
   try {
+    if (siteId) {
+      const res = await fetch(
+        `${PAYLOAD_URL}/api/site-home-settings?where[site][equals]=${encodeURIComponent(
+          String(siteId)
+        )}&depth=1&limit=1`,
+        {
+          headers: { 'Content-Type': 'application/json' },
+          signal: AbortSignal.timeout(4000),
+        }
+      );
+      if (res.ok) {
+        const body = await res.json();
+        const doc = body?.docs?.[0];
+        if (doc) {
+          return normalizeSiteSettings(doc);
+        }
+      } else if (res.status !== 404) {
+        throw new Error(`Payload error: ${res.statusText}`);
+      }
+    }
+
+    // Tidak ada fallback konten antar site. Hanya site `main` yang boleh fallback ke global lama.
+    if (siteSlug !== 'main') {
+      return null;
+    }
+
     const res = await fetch(`${PAYLOAD_URL}/api/globals/site-settings`, {
       headers: { 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(4000),
     });
     if (!res.ok) throw new Error(`Payload error: ${res.statusText}`);
     const data = await res.json();
-    if (data) {
-      if (typeof data.socialProofText === 'string') {
-        data.socialProofText = data.socialProofText.replace(/500\+\s*Bunda/gi, '1000+ Orang Tua').replace(/500\+/g, '1000+');
-      }
-      if (typeof data.heroBadgeText === 'string') {
-        data.heroBadgeText = data.heroBadgeText.replace(/500\+\s*Bunda/gi, '1000+ Orang Tua').replace(/500\+/g, '1000+');
-      }
-    }
-    return data;
+    return normalizeSiteSettings(data);
   } catch (err) {
     handleFetchError('site-settings', err as Error);
     return null;
@@ -465,14 +511,24 @@ export interface PayloadBlockTemplate {
 /**
  * Fetch active ads landing pages from Payload CMS
  */
-export async function fetchPayloadLandingPages(): Promise<PayloadLandingPage[]> {
+export async function fetchPayloadLandingPages(siteId?: string | number): Promise<PayloadLandingPage[]> {
+  const siteSlug = String(
+    (typeof import.meta !== 'undefined' && import.meta.env?.SITE_SLUG) ||
+      process.env.SITE_SLUG ||
+      'main'
+  ).trim();
   try {
-    // Koleksi legacy `landing-pages` belum punya relasi site. Landing page baru
-    // memakai `Pages` dengan pageType=landing (sudah difilter per site).
-    const res = await fetch(`${PAYLOAD_URL}/api/landing-pages?where[active][equals]=true&where[_status][equals]=published&depth=3&limit=100`, {
+    let res = await fetch(`${PAYLOAD_URL}/api/landing-pages?where[active][equals]=true&where[_status][equals]=published&depth=3&limit=100${siteQuery(siteId)}`, {
       headers: { 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(4000),
     });
+    // Masa transisi: jika CMS belum menjalankan migration Phase 2, query site mengembalikan 400.
+    if (res.status === 400 && siteId && siteSlug === 'main') {
+      res = await fetch(`${PAYLOAD_URL}/api/landing-pages?where[active][equals]=true&where[_status][equals]=published&depth=3&limit=100`, {
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(4000),
+      });
+    }
     if (!res.ok) throw new Error(`Payload error: ${res.statusText}`);
     const data = await res.json();
     return data.docs || [];

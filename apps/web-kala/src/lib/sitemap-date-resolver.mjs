@@ -86,21 +86,49 @@ export async function getDynamicDateMap() {
     console.warn('[Sitemap] Notice: could not scan pages dir:', err.message);
   }
 
-  // 3. Query CMS if reachable
+  // 3. Query CMS if reachable (difilter per site sesuai SITE_SLUG)
   const payloadUrl = process.env.PAYLOAD_URL || 'https://admin.kalababyspa.com';
+  const siteSlug = (process.env.SITE_SLUG || 'main').trim() || 'main';
+  let siteId = null;
 
   try {
-    const settingsRes = await fetch(`${payloadUrl}/api/globals/site-settings`, {
-      signal: AbortSignal.timeout(3000),
-    });
-    if (settingsRes.ok) {
-      const data = await settingsRes.json();
-      if (data?.updatedAt) {
-        const d = new Date(data.updatedAt);
-        if (!isNaN(d.getTime())) {
-          dateMap.set('/', d);
-          dateMap.set('', d);
-        }
+    const siteRes = await fetch(
+      `${payloadUrl}/api/sites?where[slug][equals]=${encodeURIComponent(siteSlug)}&depth=0&limit=1`,
+      { signal: AbortSignal.timeout(3000) }
+    );
+    if (siteRes.ok) {
+      const siteBody = await siteRes.json();
+      siteId = siteBody?.docs?.[0]?.id ?? null;
+    }
+  } catch (_) {}
+
+  const siteFilter = siteId ? `&where[site][equals]=${encodeURIComponent(String(siteId))}` : '';
+
+  try {
+    let settingsDoc = null;
+    if (siteId) {
+      const homeRes = await fetch(
+        `${payloadUrl}/api/site-home-settings?where[site][equals]=${encodeURIComponent(String(siteId))}&depth=0&limit=1`,
+        { signal: AbortSignal.timeout(3000) }
+      );
+      if (homeRes.ok) {
+        const homeBody = await homeRes.json();
+        settingsDoc = homeBody?.docs?.[0] || null;
+      }
+    }
+    if (!settingsDoc && siteSlug === 'main') {
+      const settingsRes = await fetch(`${payloadUrl}/api/globals/site-settings`, {
+        signal: AbortSignal.timeout(3000),
+      });
+      if (settingsRes.ok) {
+        settingsDoc = await settingsRes.json();
+      }
+    }
+    if (settingsDoc?.updatedAt) {
+      const d = new Date(settingsDoc.updatedAt);
+      if (!isNaN(d.getTime())) {
+        dateMap.set('/', d);
+        dateMap.set('', d);
       }
     }
   } catch (_) {}
@@ -115,7 +143,7 @@ export async function getDynamicDateMap() {
 
   for (const col of collections) {
     try {
-      const res = await fetch(`${payloadUrl}/api/${col.name}?limit=100&depth=0`, {
+      const res = await fetch(`${payloadUrl}/api/${col.name}?limit=100&depth=0${siteFilter}`, {
         signal: AbortSignal.timeout(3000),
       });
       if (res.ok) {

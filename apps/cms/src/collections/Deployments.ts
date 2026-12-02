@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { getUserRole } from '../access/roles'
-import { activeSiteFilter } from '../utilities/activeSite'
+import { activeSiteFilter, scopedMutationAccess, scopedReadAccess } from '../utilities/activeSite'
 
 /**
  * DEP-001 & DEP-002: Koleksi Riwayat Build & Deploy Cloudflare Pages
@@ -21,19 +21,19 @@ export const Deployments: CollectionConfig = {
     description: 'Catatan riwayat build Cloudflare Pages dan sinkronisasi konten publik.',
   },
   access: {
-    read: ({ req: { user } }) => Boolean(user),
+    read: scopedReadAccess(({ req: { user } }) => Boolean(user)),
     create: ({ req: { user } }) => {
       const role = getUserRole(user)
       return role === 'superadmin' || role === 'operator'
     },
-    update: ({ req: { user } }) => {
+    update: scopedMutationAccess(({ req: { user } }) => {
       const role = getUserRole(user)
       return role === 'superadmin' || role === 'operator'
-    },
-    delete: ({ req: { user } }) => {
+    }),
+    delete: scopedMutationAccess(({ req: { user } }) => {
       const role = getUserRole(user)
       return role === 'superadmin'
-    },
+    }),
   },
   fields: [
     {

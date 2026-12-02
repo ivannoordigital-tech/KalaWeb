@@ -8,7 +8,7 @@ import { allBlocks } from '../blocks'
 import { validatePageBuilderDoc } from '../utilities/pageBuilderValidators'
 import { validatePageLayoutHtml } from '../utilities/validateHtmlBlock'
 import { formatSlug } from '../utilities/formatSlug'
-import { activeSiteFilter, getActiveSiteId } from '../utilities/activeSite'
+import { activeSiteFilter, getActiveSiteId, scopedMutationAccess, scopedReadAccess } from '../utilities/activeSite'
 import { resolveSiteDeploy } from '../utilities/siteDeploy'
 
 const RESERVED_SLUGS = [
@@ -55,14 +55,14 @@ export const Pages: CollectionConfig = {
     // Pratinjau draft tersedia lewat PreviewFrame di dalam builder.
   },
   access: {
-    read: ({ req: { user } }) => {
+    read: scopedReadAccess(({ req: { user } }) => {
       // Hanya halaman published yang boleh diakses anonim.
       if (user) return true;
       return { _status: { equals: 'published' } };
-    },
+    }),
     create: canManagePagesAndLPs,
-    update: canManagePagesAndLPs,
-    delete: canManagePagesAndLPs,
+    update: scopedMutationAccess(canManagePagesAndLPs),
+    delete: scopedMutationAccess(canManagePagesAndLPs),
   },
   // MULTI-SITE-001: slug unik per situs, bukan global.
   indexes: [

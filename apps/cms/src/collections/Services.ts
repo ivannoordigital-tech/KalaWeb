@@ -4,7 +4,7 @@ import { validatePositiveInteger, validateOriginalPrice } from '../utilities/val
 import { buildSeoFields } from '../fields/seoFields'
 import { canManageServices, getUserRole } from '../access/roles'
 import { siteField } from '../fields/siteField'
-import { activeSiteFilter, ensureSiteFromRequest } from '../utilities/activeSite'
+import { activeSiteFilter, ensureSiteFromRequest, scopedMutationAccess, scopedReadAccess } from '../utilities/activeSite'
 import { resolveSiteDeploy } from '../utilities/siteDeploy'
 
 export const Services: CollectionConfig = {
@@ -33,13 +33,13 @@ export const Services: CollectionConfig = {
     },
   },
   access: {
-    read: ({ req: { user } }) => {
+    read: scopedReadAccess(({ req: { user } }) => {
       if (user) return true;
       return { active: { equals: true } };
-    },
+    }),
     create: canManageServices,
-    update: canManageServices,
-    delete: canManageServices,
+    update: scopedMutationAccess(canManageServices),
+    delete: scopedMutationAccess(canManageServices),
   },
   indexes: [
     { fields: ['site', 'slug'], unique: true },

@@ -77,10 +77,10 @@ const {
   hideFooter = false,
 } = Astro.props;
 
-// MULTI-SITE-002: konfigurasi situs berasal dari koleksi `Sites`.
-// `SiteSettings` global hanya dipakai untuk konten beranda site `main`.
+// MULTI-SITE-002 & SITE-CONTEXT-003: konfigurasi situs berasal dari `Sites`,
+// sedangkan konten beranda/banner berasal dari `SiteHomeSettings` per site.
 const site = await getSiteConfig();
-const cmsSettings = site.slug === 'main' ? await fetchSiteSettings() : null;
+const cmsSettings = await fetchSiteSettings(site.id || undefined);
 
 const siteAnalytics = getAnalyticsFromSite(site);
 const analyticsConfig =

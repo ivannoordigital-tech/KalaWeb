@@ -7,7 +7,7 @@ import { articleSeoAdapter, calculateSeoScore } from '../lib/seo-engine'
 import { canManageArticles, getUserRole } from '../access/roles'
 import { formatSlug } from '../utilities/formatSlug'
 import { siteField } from '../fields/siteField'
-import { activeSiteFilter, ensureSiteFromRequest } from '../utilities/activeSite'
+import { activeSiteFilter, ensureSiteFromRequest, scopedMutationAccess, scopedReadAccess } from '../utilities/activeSite'
 import { resolveSiteDeploy } from '../utilities/siteDeploy'
 
 export const Articles: CollectionConfig = {
@@ -35,14 +35,14 @@ export const Articles: CollectionConfig = {
     },
   },
   access: {
-    read: ({ req: { user } }) => {
+    read: scopedReadAccess(({ req: { user } }) => {
       // Dokumen draft tidak boleh terekspos ke publik/API anonim.
       if (user) return true;
       return { _status: { equals: 'published' } };
-    },
+    }),
     create: canManageArticles,
-    update: canManageArticles,
-    delete: canManageArticles,
+    update: scopedMutationAccess(canManageArticles),
+    delete: scopedMutationAccess(canManageArticles),
   },
   versions: {
     drafts: {

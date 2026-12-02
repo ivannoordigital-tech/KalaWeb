@@ -2,7 +2,7 @@ import type { CollectionConfig } from 'payload'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { getUserRole } from '../access/roles'
-import { activeSiteFilter } from '../utilities/activeSite'
+import { activeSiteFilter, scopedMutationAccess, scopedReadAccess } from '../utilities/activeSite'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -24,13 +24,13 @@ export const Media: CollectionConfig = {
     defaultColumns: ['alt', 'site', 'folder', 'filename', 'filesize', 'createdAt'],
   },
   access: {
-    read: () => true,
+    read: scopedReadAccess(() => true, { includeGlobal: true }),
     create: ({ req: { user } }) => Boolean(user),
-    update: ({ req: { user } }) => Boolean(user),
-    delete: ({ req: { user } }) => {
+    update: scopedMutationAccess(({ req: { user } }) => Boolean(user), { includeGlobal: true }),
+    delete: scopedMutationAccess(({ req: { user } }) => {
       const role = getUserRole(user)
       return role === 'superadmin' || role === 'operator'
-    },
+    }, { includeGlobal: true }),
   },
   upload: {
     staticDir: path.resolve(dirname, '../../public/media'),
