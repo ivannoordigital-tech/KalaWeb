@@ -4,7 +4,7 @@
 Pilih situs A → semua daftar, konten, statistik, dan form baru hanya milik A.
 Untuk mengelola B, pilih B dulu di dropdown.
 
-**Status:** Phase 1 **live di produksi**; Phase 2–5 **selesai di kode & migration** (menunggu apply migration + rebuild CMS + deploy web produksi).
+**Status:** Phase 1-5 **live di produksi** (CMS + migration + rebuild container). Web site `main` sudah di-deploy; site `ads` menunggu project Cloudflare `web-kala-ads`.
 **Prasyarat:** Phase 1–4 multi-site (Sites, Pages, Media, Redirects, Deployments) sudah live.
 
 ---
@@ -279,7 +279,7 @@ create baru masuk A; build A hanya memuat konten A.
 ### Phase 2 — Legacy landing pages (0,5–1 hari) — **SELESAI (kode & migration)**
 
 - [x] LandingPages + versi (`site`, `_landing_pages_v.version_site_id`, unique `(site_id, slug)`, `baseFilter`, `beforeValidate`, deploy hook per site)
-- [x] Migration + backfill (`20261202_130000_scope_landing_pages_site`) — menunggu apply di produksi
+- [x] Migration + backfill (`20261202_130000_scope_landing_pages_site`) - **sudah diterapkan di produksi** (batch 9)
 - [x] Web `fetchPayloadLandingPages(siteId)` + `sales/[slug].astro`
 - [x] PageTemplates tetap global
 - [x] BlockTemplates tetap global
@@ -291,7 +291,7 @@ tetap bisa dipakai lintas site.
 ### Phase 3 — Konten Beranda per site (3–5 hari) — **SELESAI (kode & migration)**
 
 - [x] Koleksi `SiteHomeSettings` (`site-home-settings`) per site + relasi `site` unique
-- [x] Migration + backfill data global `site_settings` → `main` (`20261202_140000_add_site_home_settings`) — menunggu apply di produksi
+- [x] Migration + backfill data global `site_settings` → `main` (`20261202_140000_add_site_home_settings`) - **sudah diterapkan di produksi** (batch 9, 1 dokumen `main`)
 - [x] Web membaca per site (`payload.ts`, `index.astro`, `BaseLayout.astro`, `sales/[slug].astro`, `PromoBannerBlock`, `CoverageAreaBlock`, `sitemap-date-resolver.mjs`)
 - [x] Global lama `SiteSettings` disembunyikan di admin (`hidden: () => true`), endpoint lama tetap aktif untuk transisi
 - [x] Site non-main punya homepage opsional (jika ada Page `slug = home` yang terbit, `index.html` dipertahankan; jika tidak, redirect ke LP pertama)

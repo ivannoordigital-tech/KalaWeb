@@ -1,6 +1,7 @@
 ---
 import FeaturedServices from '../FeaturedServices.astro';
 import { fetchSiteSettings } from '../../lib/payload';
+import { getSiteConfig } from '../../lib/site';
 
 interface Props {
   block: {
@@ -16,7 +17,8 @@ interface Props {
 }
 
 const { block } = Astro.props;
-const cmsSettings = await fetchSiteSettings();
+const site = await getSiteConfig();
+const cmsSettings = await fetchSiteSettings(site.id || undefined);
 ---
 
 <FeaturedServices
