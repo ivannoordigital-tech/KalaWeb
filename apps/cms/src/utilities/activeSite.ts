@@ -24,6 +24,37 @@ export function getActiveSiteId(req: any): string | null {
 }
 
 /**
+ * Isi `data.site` dari cookie situs aktif, fallback ke site `main`.
+ * Dipakai hook beforeValidate koleksi konten.
+ */
+export async function ensureSiteFromRequest(data: any, req: any) {
+  if (!data || data.site) return data
+
+  const active = getActiveSiteId(req)
+  if (active) {
+    data.site = active
+    return data
+  }
+
+  try {
+    const main = await req.payload.find({
+      collection: 'sites',
+      where: { slug: { equals: 'main' } },
+      limit: 1,
+      depth: 0,
+      overrideAccess: true,
+    })
+    if (main?.docs?.[0]) {
+      data.site = main.docs[0].id
+    }
+  } catch {
+    // Biarkan kosong; migration/backfill akan mengisi.
+  }
+
+  return data
+}
+
+/**
  * Base filter untuk list view.
  * `includeGlobal` dipakai koleksi yang boleh punya dokumen tanpa site
  * (media shared, redirect global).

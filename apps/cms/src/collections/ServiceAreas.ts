@@ -2,6 +2,9 @@ import type { CollectionConfig } from 'payload'
 import { triggerCloudflareDeploy } from '../utilities/triggerDeployHook'
 import { buildSeoFields } from '../fields/seoFields'
 import { canManageAreas, getUserRole } from '../access/roles'
+import { siteField } from '../fields/siteField'
+import { activeSiteFilter, ensureSiteFromRequest } from '../utilities/activeSite'
+import { resolveSiteDeploy } from '../utilities/siteDeploy'
 
 export const ServiceAreas: CollectionConfig = {
   slug: 'service-areas',
@@ -12,7 +15,8 @@ export const ServiceAreas: CollectionConfig = {
   admin: {
     group: 'Layanan & Klinik',
     useAsTitle: 'name',
-    defaultColumns: ['name', 'city', 'estimatedArrivalMinutes', 'active'],
+    baseFilter: activeSiteFilter(),
+    defaultColumns: ['name', 'site', 'city', 'estimatedArrivalMinutes', 'active'],
     hidden: ({ user }) => {
       const role = getUserRole(user);
       return role === 'author' || role === 'midwife_coordinator';
@@ -35,25 +39,38 @@ export const ServiceAreas: CollectionConfig = {
     update: canManageAreas,
     delete: canManageAreas,
   },
+  indexes: [
+    { fields: ['site', 'slug'], unique: true },
+  ],
   hooks: {
+    beforeValidate: [
+      async ({ data, req }) => {
+        await ensureSiteFromRequest(data, req);
+        return data;
+      },
+    ],
     afterChange: [
-      async ({ doc, previousDoc }) => {
+      async ({ doc, previousDoc, req }) => {
         if (doc.active || previousDoc?.active) {
+          const deployTarget = await resolveSiteDeploy(req, (doc as any).site);
           triggerCloudflareDeploy({
             resource: 'ServiceAreas',
             action: doc.active ? 'publish' : 'unpublish',
             slug: doc.slug,
+            ...deployTarget,
           });
         }
       },
     ],
     afterDelete: [
-      async ({ doc }) => {
-        triggerCloudflareDeploy({ resource: 'ServiceAreas', action: 'delete', slug: doc.slug });
+      async ({ doc, req }) => {
+        const deployTarget = await resolveSiteDeploy(req, (doc as any).site);
+        triggerCloudflareDeploy({ resource: 'ServiceAreas', action: 'delete', slug: doc.slug, ...deployTarget });
       },
     ],
   },
   fields: [
+    siteField,
     {
       name: 'name',
       type: 'text',
@@ -148,7 +165,7 @@ export const ServiceAreas: CollectionConfig = {
       name: 'slug',
       type: 'text',
       required: true,
-      unique: true,
+      unique: false,
       label: 'Slug URL (/area/[slug])',
       admin: {
         position: 'sidebar',

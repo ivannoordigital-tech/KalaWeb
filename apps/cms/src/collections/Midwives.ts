@@ -2,6 +2,9 @@ import type { CollectionConfig } from 'payload'
 import { triggerCloudflareDeploy } from '../utilities/triggerDeployHook'
 import { buildSeoFields } from '../fields/seoFields'
 import { canManageMidwives, getUserRole } from '../access/roles'
+import { siteField } from '../fields/siteField'
+import { activeSiteFilter, ensureSiteFromRequest } from '../utilities/activeSite'
+import { resolveSiteDeploy } from '../utilities/siteDeploy'
 
 export const Midwives: CollectionConfig = {
   slug: 'midwives',
@@ -12,7 +15,8 @@ export const Midwives: CollectionConfig = {
   admin: {
     group: 'Layanan & Klinik',
     useAsTitle: 'name',
-    defaultColumns: ['name', 'title', 'strNumber', 'experienceYears', 'active'],
+    baseFilter: activeSiteFilter(),
+    defaultColumns: ['name', 'site', 'title', 'strNumber', 'experienceYears', 'active'],
     hidden: ({ user }) => {
       const role = getUserRole(user);
       return role === 'author';
@@ -27,25 +31,39 @@ export const Midwives: CollectionConfig = {
     update: canManageMidwives,
     delete: canManageMidwives,
   },
+  indexes: [
+    { fields: ['site', 'slug'], unique: true },
+    { fields: ['site', 'strNumber'], unique: true },
+  ],
   hooks: {
+    beforeValidate: [
+      async ({ data, req }) => {
+        await ensureSiteFromRequest(data, req);
+        return data;
+      },
+    ],
     afterChange: [
-      async ({ doc, previousDoc }) => {
+      async ({ doc, previousDoc, req }) => {
         if (doc.active || previousDoc?.active) {
+          const deployTarget = await resolveSiteDeploy(req, (doc as any).site);
           triggerCloudflareDeploy({
             resource: 'Midwives',
             action: doc.active ? 'publish' : 'unpublish',
             slug: doc.slug,
+            ...deployTarget,
           });
         }
       },
     ],
     afterDelete: [
-      async () => {
-        triggerCloudflareDeploy({ resource: 'Midwives', action: 'delete' });
+      async ({ doc, req }) => {
+        const deployTarget = await resolveSiteDeploy(req, (doc as any).site);
+        triggerCloudflareDeploy({ resource: 'Midwives', action: 'delete', ...deployTarget });
       },
     ],
   },
   fields: [
+    siteField,
     {
       name: 'name',
       type: 'text',
@@ -70,7 +88,7 @@ export const Midwives: CollectionConfig = {
       name: 'strNumber',
       type: 'text',
       required: true,
-      unique: true,
+      unique: false,
       label: 'Nomor Surat Tanda Registrasi (STR) Kemenkes RI (Unik)',
       admin: {
         description: 'Bukti legalitas nakes resmi Kemenkes untuk membangun otoritas medis (E-E-A-T) di Google dan foreign key bot klinik.',
@@ -128,7 +146,7 @@ export const Midwives: CollectionConfig = {
       name: 'slug',
       type: 'text',
       required: true,
-      unique: true,
+      unique: false,
       label: 'Slug URL (/tim-bidan/[slug])',
       admin: {
         position: 'sidebar',

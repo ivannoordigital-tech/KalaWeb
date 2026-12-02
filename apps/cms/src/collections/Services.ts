@@ -3,6 +3,9 @@ import { triggerCloudflareDeploy } from '../utilities/triggerDeployHook'
 import { validatePositiveInteger, validateOriginalPrice } from '../utilities/validators'
 import { buildSeoFields } from '../fields/seoFields'
 import { canManageServices, getUserRole } from '../access/roles'
+import { siteField } from '../fields/siteField'
+import { activeSiteFilter, ensureSiteFromRequest } from '../utilities/activeSite'
+import { resolveSiteDeploy } from '../utilities/siteDeploy'
 
 export const Services: CollectionConfig = {
   slug: 'services',
@@ -14,7 +17,8 @@ export const Services: CollectionConfig = {
   admin: {
     group: 'Layanan & Klinik',
     useAsTitle: 'name',
-    defaultColumns: ['name', 'numericPrice', 'durationMinutes', 'recommended', 'active', 'order'],
+    baseFilter: activeSiteFilter(),
+    defaultColumns: ['name', 'site', 'numericPrice', 'durationMinutes', 'recommended', 'active', 'order'],
     hidden: ({ user }) => {
       const role = getUserRole(user);
       return role === 'author' || role === 'midwife_coordinator';
@@ -37,10 +41,15 @@ export const Services: CollectionConfig = {
     update: canManageServices,
     delete: canManageServices,
   },
+  indexes: [
+    { fields: ['site', 'slug'], unique: true },
+    { fields: ['site', 'refCode'], unique: true },
+  ],
   hooks: {
     beforeValidate: [
-      async ({ data, originalDoc }) => {
+      async ({ data, originalDoc, req }) => {
         if (!data) return data;
+        await ensureSiteFromRequest(data, req);
 
         // Auto-sync label harga dari numericPrice saat angka diisi atau berubah (FIX-009)
         if (data.numericPrice !== undefined && data.numericPrice !== null) {
@@ -82,23 +91,27 @@ export const Services: CollectionConfig = {
       },
     ],
     afterChange: [
-      async ({ doc, previousDoc }) => {
+      async ({ doc, previousDoc, req }) => {
         if (doc.active || previousDoc?.active) {
+          const deployTarget = await resolveSiteDeploy(req, (doc as any).site);
           triggerCloudflareDeploy({
             resource: 'Services',
             action: doc.active ? 'publish' : 'unpublish',
             slug: doc.slug,
+            ...deployTarget,
           });
         }
       },
     ],
     afterDelete: [
-      async ({ doc }) => {
-        triggerCloudflareDeploy({ resource: 'Services', action: 'delete', slug: doc.slug });
+      async ({ doc, req }) => {
+        const deployTarget = await resolveSiteDeploy(req, (doc as any).site);
+        triggerCloudflareDeploy({ resource: 'Services', action: 'delete', slug: doc.slug, ...deployTarget });
       },
     ],
   },
   fields: [
+    siteField,
     {
       name: 'name',
       type: 'text',
@@ -264,7 +277,7 @@ export const Services: CollectionConfig = {
       name: 'slug',
       type: 'text',
       required: true,
-      unique: true,
+      unique: false,
       label: 'Slug URL Halaman (/layanan/[slug])',
       admin: {
         position: 'sidebar',
@@ -295,7 +308,7 @@ export const Services: CollectionConfig = {
       name: 'refCode',
       type: 'text',
       required: true,
-      unique: true,
+      unique: false,
       label: 'Kode Ref Tracking WhatsApp (Unik)',
       admin: {
         position: 'sidebar',

@@ -1,6 +1,9 @@
 import type { CollectionConfig } from 'payload'
 import { triggerCloudflareDeploy } from '../utilities/triggerDeployHook'
 import { canManageFAQ, getUserRole } from '../access/roles'
+import { siteField } from '../fields/siteField'
+import { activeSiteFilter, ensureSiteFromRequest } from '../utilities/activeSite'
+import { resolveSiteDeploy } from '../utilities/siteDeploy'
 
 export const FAQ: CollectionConfig = {
   slug: 'faq',
@@ -12,7 +15,8 @@ export const FAQ: CollectionConfig = {
   admin: {
     group: 'Layanan & Klinik',
     useAsTitle: 'question',
-    defaultColumns: ['question', 'category', 'order', 'active'],
+    baseFilter: activeSiteFilter(),
+    defaultColumns: ['question', 'site', 'category', 'order', 'active'],
     hidden: ({ user }) => {
       const role = getUserRole(user);
       return role === 'author' || role === 'midwife_coordinator';
@@ -28,23 +32,33 @@ export const FAQ: CollectionConfig = {
     delete: canManageFAQ,
   },
   hooks: {
+    beforeValidate: [
+      async ({ data, req }) => {
+        await ensureSiteFromRequest(data, req);
+        return data;
+      },
+    ],
     afterChange: [
-      async ({ doc, previousDoc }) => {
+      async ({ doc, previousDoc, req }) => {
         if (doc.active || previousDoc?.active) {
+          const deployTarget = await resolveSiteDeploy(req, (doc as any).site);
           triggerCloudflareDeploy({
             resource: 'FAQ',
             action: doc.active ? 'publish' : 'unpublish',
+            ...deployTarget,
           });
         }
       },
     ],
     afterDelete: [
-      async () => {
-        triggerCloudflareDeploy({ resource: 'FAQ', action: 'delete' });
+      async ({ doc, req }) => {
+        const deployTarget = await resolveSiteDeploy(req, (doc as any).site);
+        triggerCloudflareDeploy({ resource: 'FAQ', action: 'delete', ...deployTarget });
       },
     ],
   },
   fields: [
+    siteField,
     {
       name: 'question',
       type: 'text',
