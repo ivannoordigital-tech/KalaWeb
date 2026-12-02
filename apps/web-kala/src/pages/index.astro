@@ -8,20 +8,23 @@ import CoverageArea from '../components/CoverageArea.astro';
 import WhatsAppButton from '../components/WhatsAppButton.astro';
 import BlockRenderer from '../components/blocks/BlockRenderer.astro';
 import { fetchSiteSettings, fetchPayloadFAQs, fetchHomepagePage, mediaUrl } from '../lib/payload';
+import { getSiteConfig } from '../lib/site';
 import { siteConfig } from '../config/site';
 
-const cmsSettings = await fetchSiteSettings();
+// MULTI-SITE-002: homepage mengikuti site yang sedang dibangun.
+const site = await getSiteConfig();
+const cmsSettings = site.slug === 'main' ? await fetchSiteSettings() : null;
 
 // Homepage dapat disusun lewat Page Builder CMS (halaman dengan slug "home").
 // Jika belum ada / masih kosong, seluruh section statis di bawah tetap dipakai.
-const cmsHomepage = await fetchHomepagePage();
+const cmsHomepage = await fetchHomepagePage(site.id || undefined);
 const homepageBlocks = Array.isArray(cmsHomepage?.layout) ? cmsHomepage.layout : [];
 const useBuilderHomepage = homepageBlocks.length > 0;
 const homepageTitle = cmsHomepage?.seo?.metaTitle || 'Baby Spa Homecare Surabaya & Sidoarjo';
 const homepageDescription =
   cmsHomepage?.description ||
   'Baby massage, pijat newborn, dan pijat nifas homecare di Surabaya & Sidoarjo oleh bidan profesional. Perawatan nyaman untuk Bunda dan si kecil langsung di rumah.';
-const homepageCanonical = cmsHomepage?.seo?.canonicalUrl || 'https://kalababyspa.com/';
+const homepageCanonical = cmsHomepage?.seo?.canonicalUrl || `${site.baseUrl}/`;
 const homepageOgImage = cmsHomepage?.seo?.ogImage?.url
   ? mediaUrl(cmsHomepage.seo.ogImage)
   : undefined;

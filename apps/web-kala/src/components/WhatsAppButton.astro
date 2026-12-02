@@ -9,6 +9,10 @@ interface Props {
   className?: string;
   showIcon?: boolean;
   phone?: string;
+  /** 'wa' = langsung WhatsApp; 'cta' = lewat endpoint /cta (atribusi + CAPI). */
+  hrefMode?: 'wa' | 'cta';
+  ctaUrl?: string;
+  ctaDivisi?: string;
 }
 
 const {
@@ -19,10 +23,20 @@ const {
   className = '',
   showIcon = true,
   phone = siteConfig.whatsappNumber,
+  hrefMode = 'wa',
+  ctaUrl = 'https://app.kalababyspa.online/cta',
+  ctaDivisi = 'iklan-utama',
 } = Astro.props;
 
 const defaultMessage = message || 'Halo Bu Bidan, saya mau reservasi homecare';
 const baseWaUrl = `https://wa.me/${phone}?text=${encodeURIComponent(defaultMessage)}`;
+const ctaHref =
+  hrefMode === 'cta' && ctaUrl
+    ? `${ctaUrl}${ctaUrl.includes('?') ? '&' : '?'}divisi=${encodeURIComponent(
+        ctaDivisi
+      )}&ref=${encodeURIComponent(refCode)}`
+    : '';
+const href = ctaHref || baseWaUrl;
 
 const variantStyles = {
   primary: 'bg-[#0E733D] hover:bg-[#0B582F] text-white font-bold py-3.5 px-6 rounded-full shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-0.5 inline-flex items-center justify-center gap-2.5 text-base',
@@ -38,9 +52,9 @@ const focusStyles = 'focus-visible:outline-none focus-visible:ring-2 focus-visib
 ---
 
 <a
-  href={baseWaUrl}
-  target="_blank"
-  rel="noopener noreferrer"
+  href={href}
+  target={hrefMode === 'cta' ? undefined : '_blank'}
+  rel={hrefMode === 'cta' ? undefined : 'noopener noreferrer'}
   class={`kala-wa-btn ${variantStyles[variant]} ${focusStyles} ${className}`}
   data-ref-code={refCode}
   data-base-msg={defaultMessage}

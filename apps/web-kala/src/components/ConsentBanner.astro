@@ -54,6 +54,9 @@
       if (typeof window !== 'undefined') {
         window.dataLayer = window.dataLayer || [];
         window.dataLayer.push({ event: 'consent_granted' });
+        // MULTI-SITE: sinyal untuk memuat script marketing yang ditahan
+        // (external-tracker.js) setelah user menyetujui.
+        window.dispatchEvent(new CustomEvent('kala:consent-granted'));
       }
     });
   })();

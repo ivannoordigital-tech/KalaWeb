@@ -3,10 +3,14 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import WhatsAppButton from '../components/WhatsAppButton.astro';
 import BlockRenderer from '../components/blocks/BlockRenderer.astro';
 import { fetchPayloadPages, mediaUrl, mediaAlt, type PayloadPage } from '../lib/payload';
+import { getSiteConfig } from '../lib/site';
 import { renderLexicalToHtml } from '../lib/lexical';
 
 export async function getStaticPaths() {
-  const cmsPages = await fetchPayloadPages();
+  const site = await getSiteConfig();
+  // Site iklan hanya memakai /sales/[slug]; halaman standar tidak dibuat.
+  if (site.slug !== 'main') return [];
+  const cmsPages = await fetchPayloadPages(site.id || undefined);
 
   const reservedSlugs = new Set([
     '',
@@ -49,15 +53,16 @@ interface Props {
 }
 
 const { page } = Astro.props;
+const site = await getSiteConfig();
 
 const breadcrumbs = [
   { name: 'Beranda', url: '/' },
   { name: page.title, url: `/${page.slug}` },
 ];
 
-const resolvedTitle = page.seo?.metaTitle || `${page.title} | Kala Moms and Baby Spa`;
-const resolvedDesc = page.description || 'Layanan perawatan ibu dan anak profesional langsung ke rumah oleh bidan ber-STR resmi di Surabaya dan Sidoarjo.';
-const resolvedCanonical = page.seo?.canonicalUrl || `https://kalababyspa.com/${page.slug}`;
+const resolvedTitle = page.seo?.metaTitle || `${page.title} | ${site.name}`;
+const resolvedDesc = page.description || site.seo.defaultDescription;
+const resolvedCanonical = page.seo?.canonicalUrl || `${site.baseUrl}/${page.slug}`;
 const resolvedOgImage = mediaUrl(page.seo?.ogImage?.url || page.heroImage?.url, '/images/hero-baby.jpg');
 
 const renderedHtml = renderLexicalToHtml(page.content);
@@ -70,7 +75,7 @@ const isFullWidth = page.pageLayout === 'full_width';
   description={resolvedDesc}
   canonical={resolvedCanonical}
   image={resolvedOgImage}
-  noindex={page.seo?.noIndex || false}
+  noindex={page.seo?.noIndex || site.seo.robots === 'noindex'}
   breadcrumbs={isCanvas ? undefined : breadcrumbs}
   pageLayout={page.pageLayout || 'default'}>
   {page.layout && page.layout.length > 0 ? (

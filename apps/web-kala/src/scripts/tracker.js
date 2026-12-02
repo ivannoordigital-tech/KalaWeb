@@ -157,6 +157,9 @@
     const refCode = btn.getAttribute('data-ref-code') || (lpContext?.refCode) || 'KALA-GEN';
     let baseMsg = btn.getAttribute('data-base-msg') || 'Halo Bu Bidan, saya mau reservasi homecare';
     const phone = btn.getAttribute('data-phone') || '6285794210526';
+    // MULTI-SITE-004: link /cta harus dibiarkan apa adanya. Endpoint /cta
+    // menangani AdClick, kode tracking, event Meta, dan redirect WhatsApp.
+    const isCtaLink = /\/cta(?:[?#]|$)/.test(btn.getAttribute('href') || '');
 
     try {
       const stored = loadStoredAttribution();
@@ -211,14 +214,9 @@
         variant: lpContext?.variant || undefined,
       });
 
-      // Native Direct Pixel Events (in addition to or fallback if GTM tag is unconfigured)
-      if (typeof window.fbq === 'function') {
-        window.fbq('track', 'Contact', {
-          content_name: 'WhatsApp Contact',
-          content_category: refCode,
-          variant: lpContext?.variant || undefined,
-        });
-      }
+      // Native Direct Pixel Events sengaja tidak dipakai untuk konversi.
+      // Meta CAPI/Contact ditangani sistem luar setelah /cta membuat kode
+      // tracking dan bot mencocokkan pesan WhatsApp.
 
       if (typeof window.ttq === 'object' && typeof window.ttq.track === 'function') {
         window.ttq.track('Contact', {
@@ -234,9 +232,12 @@
         });
       }
 
-      // Dynamically attach final wa.me url with clean human message
-      const finalUrl = `https://wa.me/${phone}?text=${encodeURIComponent(baseMsg)}`;
-      btn.setAttribute('href', finalUrl);
+      // Untuk tombol yang memang langsung ke WhatsApp, lampirkan pesan bersih.
+      // Link /cta tidak diubah agar atribusi & CAPI tetap berjalan.
+      if (!isCtaLink) {
+        const finalUrl = `https://wa.me/${phone}?text=${encodeURIComponent(baseMsg)}`;
+        btn.setAttribute('href', finalUrl);
+      }
     } catch (err) {
       console.debug('[KalaTracker] Click handler error:', err);
     }

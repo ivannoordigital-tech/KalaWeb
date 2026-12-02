@@ -7,12 +7,14 @@ import { fetchSiteSettings } from '../../lib/payload';
 import BlockRenderer from '../../components/blocks/BlockRenderer.astro';
 import { siteConfig } from '../../config/site';
 import { fetchPayloadLandingPages, fetchPayloadPages, type PayloadLandingPage } from '../../lib/payload';
+import { getSiteConfig, getAnalyticsFromSite } from '../../lib/site';
 import '../../styles/global.css';
 
 export async function getStaticPaths() {
+  const site = await getSiteConfig();
   const [cmsCampaigns, cmsPages] = await Promise.all([
     fetchPayloadLandingPages(),
-    fetchPayloadPages(),
+    fetchPayloadPages(site.id || undefined),
   ]);
 
   const landingFromPages: PayloadLandingPage[] = cmsPages
@@ -326,10 +328,13 @@ export async function getStaticPaths() {
     }
   }
 
-  // Ensure default fallback campaigns exist if not returned by CMS
-  for (const fb of fallbackCampaigns) {
-    if (!combinedCampaigns.some((c) => c.slug === fb.slug)) {
-      combinedCampaigns.push(fb);
+  // Fallback campaign hanya untuk site utama. Site iklan harus eksplisit
+  // punya halaman sendiri di CMS.
+  if (site.slug === 'main') {
+    for (const fb of fallbackCampaigns) {
+      if (!combinedCampaigns.some((c) => c.slug === fb.slug)) {
+        combinedCampaigns.push(fb);
+      }
     }
   }
 
@@ -359,26 +364,42 @@ interface Props {
 
 const { campaign } = Astro.props;
 const isCanvas = campaign.pageLayout === 'canvas';
-const cmsSettings = await fetchSiteSettings();
-const analyticsConfig = {
-  ...siteConfig.analytics,
-  ...(cmsSettings?.analytics || {}),
-};
-const gtmId = import.meta.env.PUBLIC_GTM_ID || 'GTM-XXXXXXX';
+const site = await getSiteConfig();
+// `SiteSettings` global hanya untuk kompatibilitas site utama.
+const cmsSettings = site.slug === 'main' ? await fetchSiteSettings() : null;
+const siteAnalytics = getAnalyticsFromSite(site);
+const analyticsConfig =
+  site.slug === 'main'
+    ? {
+        ...(cmsSettings?.analytics || {}),
+        ...Object.fromEntries(Object.entries(siteAnalytics).filter(([, v]) => Boolean(v))),
+      }
+    : siteAnalytics;
 const metaDescription = campaign.subheadline || `${campaign.title} - Layanan perawatan dan pijat bayi homecare profesional oleh bidan bersertifikat di Surabaya dan Sidoarjo.`;
+const externalTrackerSrc =
+  site.tracking.mode === 'external-tracker'
+    ? `${site.tracking.externalTrackerUrl}${
+        site.tracking.tenantHint
+          ? `${site.tracking.externalTrackerUrl.includes('?') ? '&' : '?'}tenant=${encodeURIComponent(
+              site.tracking.tenantHint
+            )}`
+          : ''
+      }`
+    : '';
+const areMarketingScriptsGated = site.tracking.consentMode === 'after-consent';
 
 const structuredData = {
   '@context': 'https://schema.org',
   '@graph': [
     {
       '@type': 'HealthAndBeautyBusiness',
-      '@id': `${siteConfig.url}/#business`,
-      name: siteConfig.name,
+      '@id': `${site.baseUrl}/#business`,
+      name: site.name,
       legalName: siteConfig.legalName,
-      url: siteConfig.url,
-      image: `${siteConfig.url}/images/logo-kala.webp`,
-      logo: `${siteConfig.url}/images/logo-kala.webp`,
-      telephone: `+${siteConfig.whatsappNumber}`,
+      url: site.baseUrl,
+      image: `${site.baseUrl}/images/logo-kala.webp`,
+      logo: `${site.baseUrl}/images/logo-kala.webp`,
+      telephone: `+${site.whatsapp.number || siteConfig.whatsappNumber}`,
       priceRange: siteConfig.priceRange,
       areaServed: ['Surabaya', 'Sidoarjo'],
       geo: {
@@ -391,10 +412,10 @@ const structuredData = {
     },
     {
       '@type': 'Service',
-      '@id': `${siteConfig.url}/#baby-spa-homecare`,
+      '@id': `${site.baseUrl}/#baby-spa-homecare`,
       name: 'Baby Spa & Homecare',
       serviceType: 'Baby massage, newborn care, kids massage, postpartum care',
-      provider: { '@id': `${siteConfig.url}/#business` },
+      provider: { '@id': `${site.baseUrl}/#business` },
       areaServed: ['Surabaya', 'Sidoarjo'],
       offers: {
         '@type': 'Offer',
@@ -416,7 +437,20 @@ const structuredData = {
     <title>{campaign.title}</title>
     <meta name="description" content={metaDescription} />
     <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
-    <link rel="canonical" href={`https://kalababyspa.com/sales/${campaign.slug}`} />
+    <link rel="canonical" href={`${site.baseUrl}/sales/${campaign.slug}`} />
+
+    <!-- Open Graph / Social preview -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={`${site.baseUrl}/sales/${campaign.slug}`} />
+    <meta property="og:title" content={campaign.title} />
+    <meta property="og:description" content={metaDescription} />
+    <meta property="og:image" content={`${site.baseUrl}/images/og-kala-homecare.png`} />
+    <meta property="og:site_name" content={site.name} />
+    <meta property="og:locale" content="id_ID" />
+    <meta property="twitter:card" content="summary_large_image" />
+    <meta property="twitter:title" content={campaign.title} />
+    <meta property="twitter:description" content={metaDescription} />
+    <meta property="twitter:image" content={`${site.baseUrl}/images/og-kala-homecare.png`} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
@@ -441,11 +475,49 @@ const structuredData = {
     {campaign.campaignBaseRef && <meta name="kala:campaign-base-ref" content={campaign.campaignBaseRef} />}
 
     <!-- Centralized Analytics & Pixels (GTM, Meta, TikTok, GA4, Clarity) -->
-    <AnalyticsScripts analytics={analyticsConfig} activePixels={campaign.activePixels} placement="head" />
+    <AnalyticsScripts
+      analytics={analyticsConfig}
+      activePixels={campaign.activePixels}
+      placement="head"
+      skipMetaPixel={site.tracking.metaPixelOwner === 'external-tracker'}
+    />
+
+    <!-- External Tracker (Meta + /cta) -->
+    {externalTrackerSrc && (
+      <script is:inline define:vars={{ externalTrackerSrc, areMarketingScriptsGated }}>
+        (function () {
+          if (!externalTrackerSrc) return;
+          function load() {
+            if (window.__kalaExtTrackerLoaded) return;
+            window.__kalaExtTrackerLoaded = true;
+            var s = document.createElement('script');
+            s.src = externalTrackerSrc;
+            s.defer = true;
+            document.head.appendChild(s);
+          }
+          if (!areMarketingScriptsGated) {
+            load();
+            return;
+          }
+          try {
+            if (localStorage.getItem('kala_privacy_consent') === 'granted') {
+              load();
+              return;
+            }
+          } catch (e) {}
+          window.addEventListener('kala:consent-granted', load, { once: true });
+        })();
+      </script>
+    )}
   </head>
   <body class="bg-[#FFF9F4] text-[#4B2E22] min-h-screen flex flex-col font-sans selection:bg-[#FFD9C4] pb-20 md:pb-0">
     <!-- Centralized Analytics Noscript (GTM) -->
-    <AnalyticsScripts analytics={analyticsConfig} activePixels={campaign.activePixels} placement="body" />
+    <AnalyticsScripts
+      analytics={analyticsConfig}
+      activePixels={campaign.activePixels}
+      placement="body"
+      skipMetaPixel={site.tracking.metaPixelOwner === 'external-tracker'}
+    />
     
     <!-- Minimalist Header -->
     {!isCanvas && (
@@ -505,6 +577,9 @@ const structuredData = {
                 message={`Promo [${campaign.refCode || 'HI-21'}]\nHalo Bu Bidan, saya mau pesan sesi ${campaign.headline}`}
                 text="Hubungi Bidan Kala Sekarang"
                 variant="hero"
+                hrefMode="cta"
+                ctaUrl={site.tracking.ctaBaseUrl}
+                ctaDivisi={site.tracking.ctaDivisi}
               />
               <p class="text-xs text-[#86675A] mt-3">
                 *Respon cepat setiap hari 08.00 - 17.00 WIB
@@ -634,6 +709,9 @@ const structuredData = {
               message={`Promo [${campaign.refCode || 'HI-21'}]\nHalo Bu Bidan, saya mau reservasi kunjungan ${campaign.headline}`}
               text="Jadwalkan Kunjungan Sekarang"
               variant="hero"
+              hrefMode="cta"
+              ctaUrl={site.tracking.ctaBaseUrl}
+              ctaDivisi={site.tracking.ctaDivisi}
             />
           </div>
         </section>
@@ -641,12 +719,20 @@ const structuredData = {
     )}
 
     <!-- Sticky Mobile CTA Bar -->
-    <MobileStickyBar phone={siteConfig.whatsappNumber} />
+    <MobileStickyBar
+  phone={site.whatsapp.number || siteConfig.whatsappNumber}
+  refCode="KALA-MOB-BAR"
+  hrefMode={site.tracking.mode === 'external-tracker' || site.tracking.ctaBaseUrl ? 'cta' : 'wa'}
+  ctaUrl={site.tracking.ctaBaseUrl}
+  ctaDivisi={site.tracking.ctaDivisi}
+/>
 
     <!-- Privacy Consent Banner -->
     <ConsentBanner />
 
     <!-- Tracker Script -->
-    <script src="../../scripts/tracker.js"></script>
+    {site.tracking.mode !== 'external-tracker' && (
+      <script src="../../scripts/tracker.js"></script>
+    )}
   </body>
 </html>

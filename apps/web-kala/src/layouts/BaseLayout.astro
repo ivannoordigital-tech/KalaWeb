@@ -6,6 +6,7 @@ import Footer from '../components/Footer.astro';
 import WhatsAppButton from '../components/WhatsAppButton.astro';
 import MobileStickyBar from '../components/MobileStickyBar.astro';
 import { fetchSiteSettings } from '../lib/payload';
+import { getSiteConfig, getAnalyticsFromSite } from '../lib/site';
 import AnalyticsScripts from '../components/AnalyticsScripts.astro';
 import { siteConfig } from '../config/site';
 import '../styles/global.css';
@@ -76,12 +77,27 @@ const {
   hideFooter = false,
 } = Astro.props;
 
-// Fetch dynamic global site settings at build time (falls back gracefully to siteConfig)
-const cmsSettings = await fetchSiteSettings();
+// MULTI-SITE-002: konfigurasi situs berasal dari koleksi `Sites`.
+// `SiteSettings` global hanya dipakai untuk konten beranda site `main`.
+const site = await getSiteConfig();
+const cmsSettings = site.slug === 'main' ? await fetchSiteSettings() : null;
+
+const siteAnalytics = getAnalyticsFromSite(site);
+const analyticsConfig =
+  site.slug === 'main'
+    ? {
+        ...(cmsSettings?.analytics || {}),
+        ...Object.fromEntries(Object.entries(siteAnalytics).filter(([, v]) => Boolean(v))),
+      }
+    : siteAnalytics;
+
 const siteSettings = {
   ...siteConfig,
-  whatsappNumber: cmsSettings?.whatsappNumber || siteConfig.whatsappNumber,
-  whatsappNumberFormatted: cmsSettings?.whatsappNumberFormatted || siteConfig.whatsappNumberFormatted,
+  name: site.name,
+  url: site.baseUrl,
+  whatsappNumber: site.whatsapp.number || cmsSettings?.whatsappNumber || siteConfig.whatsappNumber,
+  whatsappNumberFormatted:
+    site.whatsapp.formatted || cmsSettings?.whatsappNumberFormatted || siteConfig.whatsappNumberFormatted,
   instagram: cmsSettings?.instagram || siteConfig.instagram,
   operationalHours: cmsSettings?.operationalHours || siteConfig.operationalHours,
   socialProofText: cmsSettings?.socialProofText || siteConfig.socialProofText,
@@ -89,14 +105,24 @@ const siteSettings = {
   announcementBanner: cmsSettings?.announcementBanner || '',
   bannerStartDate: cmsSettings?.bannerStartDate,
   bannerEndDate: cmsSettings?.bannerEndDate,
-  coverageAreas: cmsSettings?.coverageAreas?.length ? cmsSettings.coverageAreas.map((c) => c.area) : siteConfig.coverageAreas,
-  analytics: {
-    ...siteConfig.analytics,
-    ...(cmsSettings?.analytics || {}),
-  },
+  coverageAreas: cmsSettings?.coverageAreas?.length
+    ? cmsSettings.coverageAreas.map((c) => c.area)
+    : siteConfig.coverageAreas,
+  analytics: analyticsConfig,
 };
 
-const gtmId = import.meta.env.PUBLIC_GTM_ID || 'GTM-XXXXXXX';
+const externalTrackerSrc =
+  site.tracking.mode === 'external-tracker'
+    ? `${site.tracking.externalTrackerUrl}${
+        site.tracking.tenantHint
+          ? `${site.tracking.externalTrackerUrl.includes('?') ? '&' : '?'}tenant=${encodeURIComponent(
+              site.tracking.tenantHint
+            )}`
+          : ''
+      }`
+    : '';
+const areMarketingScriptsGated = site.tracking.consentMode === 'after-consent';
+
 const isCanvas = pageLayout === 'canvas';
 const isFullWidth = pageLayout === 'full_width';
 const showNavbar = !isCanvas && !hideHeader;
@@ -149,7 +175,39 @@ const showMobileBar = !isCanvas;
     </noscript>
 
     <!-- Centralized Analytics & Pixels (GTM, Meta, TikTok, GA4, Clarity) -->
-    <AnalyticsScripts analytics={siteSettings.analytics} placement="head" />
+    <AnalyticsScripts
+      analytics={siteSettings.analytics}
+      placement="head"
+      skipMetaPixel={site.tracking.metaPixelOwner === 'external-tracker'}
+    />
+
+    <!-- External Tracker (Meta + /cta) — hanya untuk site dengan mode external-tracker -->
+    {externalTrackerSrc && (
+      <script is:inline define:vars={{ externalTrackerSrc, areMarketingScriptsGated }}>
+        (function () {
+          if (!externalTrackerSrc) return;
+          function load() {
+            if (window.__kalaExtTrackerLoaded) return;
+            window.__kalaExtTrackerLoaded = true;
+            var s = document.createElement('script');
+            s.src = externalTrackerSrc;
+            s.defer = true;
+            document.head.appendChild(s);
+          }
+          if (!areMarketingScriptsGated) {
+            load();
+            return;
+          }
+          try {
+            if (localStorage.getItem('kala_privacy_consent') === 'granted') {
+              load();
+              return;
+            }
+          } catch (e) {}
+          window.addEventListener('kala:consent-granted', load, { once: true });
+        })();
+      </script>
+    )}
 
     <!-- SEO Meta Tags & Open Graph -->
     <SEO
@@ -162,18 +220,21 @@ const showMobileBar = !isCanvas;
       modifiedTime={modifiedTime}
       author={author}
       keywords={keywords}
-      noindex={noindex}
+      noindex={noindex || site.seo.robots === 'noindex'}
+      site={site}
     />
 
-    <!-- JSON-LD Structured Data -->
-    <JsonLd
-      type={schemaType}
-      siteSettings={cmsSettings}
-      articleData={articleData}
-      serviceData={serviceData}
-      personData={personData}
-      breadcrumbs={breadcrumbs}
-    />
+    <!-- JSON-LD Structured Data (hanya untuk site utama; LP iklan punya schema sendiri) -->
+    {site.slug === 'main' && (
+      <JsonLd
+        type={schemaType}
+        siteSettings={cmsSettings}
+        articleData={articleData}
+        serviceData={serviceData}
+        personData={personData}
+        breadcrumbs={breadcrumbs}
+      />
+    )}
   </head>
   <body class={`bg-[#FFF9F4] text-[#4B2E22] min-h-screen flex flex-col font-sans selection:bg-[#FFD9C4] selection:text-[#4B2E22] ${isCanvas ? 'p-0 m-0' : 'pb-16 md:pb-0'}`}>
     {showNavbar && (
@@ -185,7 +246,11 @@ const showMobileBar = !isCanvas;
       </a>
     )}
     <!-- Centralized Analytics Noscript (GTM) -->
-    <AnalyticsScripts analytics={siteSettings.analytics} placement="body" />
+    <AnalyticsScripts
+      analytics={siteSettings.analytics}
+      placement="body"
+      skipMetaPixel={site.tracking.metaPixelOwner === 'external-tracker'}
+    />
 
     {showAnnouncement && (
       <aside class="bg-[#B3471E] text-white text-xs sm:text-sm font-semibold py-2 px-4 text-center">
@@ -218,7 +283,11 @@ const showMobileBar = !isCanvas;
     {showMobileBar && <MobileStickyBar phone={siteSettings.whatsappNumber} />}
 
 
-    <!-- Attribution and WhatsApp Click Script -->
-    <script src="../scripts/tracker.js"></script>
+    <!-- Attribution and WhatsApp Click Script.
+         Untuk mode external-tracker, tracker.js tidak dimuat agar tidak
+         mengubah href /cta menjadi wa.me. -->
+    {site.tracking.mode !== 'external-tracker' && (
+      <script src="../scripts/tracker.js"></script>
+    )}
   </body>
 </html>

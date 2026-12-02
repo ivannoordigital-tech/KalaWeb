@@ -6,12 +6,18 @@ interface Props {
   phone?: string;
   refCode?: string;
   priceNote?: string;
+  hrefMode?: 'wa' | 'cta';
+  ctaUrl?: string;
+  ctaDivisi?: string;
 }
 
 const {
   phone = siteConfig.whatsappNumber,
   refCode = 'KALA-MOB-BAR',
   priceNote = `Mulai ${siteConfig.promotion.price}`,
+  hrefMode = 'wa',
+  ctaUrl = 'https://app.kalababyspa.online/cta',
+  ctaDivisi = 'iklan-utama',
 } = Astro.props;
 ---
 
@@ -26,6 +32,9 @@ const {
       phone={phone}
       text="Konsultasi Sekarang"
       variant="primary"
+      hrefMode={hrefMode}
+      ctaUrl={ctaUrl}
+      ctaDivisi={ctaDivisi}
       className="w-full text-center text-sm py-3 px-6 min-h-[46px] shadow-sm flex items-center justify-center font-bold"
     />
   </div>

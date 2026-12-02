@@ -198,6 +198,7 @@ export interface PayloadPage {
   id?: string;
   title: string;
   slug: string;
+  site?: { id?: string | number; slug?: string; name?: string } | string | number;
   pageType?: 'standard' | 'landing';
   pageLayout?: 'default' | 'canvas' | 'full_width';
   refCode?: string;
@@ -425,15 +426,22 @@ export async function fetchSiteSettings(): Promise<SiteSettingsData | null> {
 /**
  * Fetch dynamic SEO redirects from Payload CMS
  */
-export async function fetchPayloadRedirects(): Promise<PayloadRedirect[]> {
+export async function fetchPayloadRedirects(siteId?: string | number): Promise<PayloadRedirect[]> {
   try {
-    const res = await fetch(`${PAYLOAD_URL}/api/redirects?where[active][equals]=true&limit=500`, {
+    const res = await fetch(`${PAYLOAD_URL}/api/redirects?where[active][equals]=true&depth=0&limit=500`, {
       headers: { 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(4000),
     });
     if (!res.ok) throw new Error(`Payload error: ${res.statusText}`);
     const data = await res.json();
-    return data.docs || [];
+    const docs: any[] = data.docs || [];
+    if (!siteId) return docs;
+    // Redirect global (site kosong) tetap dipakai; redirect site lain diabaikan.
+    return docs.filter((r) => {
+      if (!r.site) return true;
+      const id = typeof r.site === 'object' ? r.site.id : r.site;
+      return String(id) === String(siteId);
+    });
   } catch (err) {
     handleFetchError('redirects', err as Error);
     return [];
@@ -454,6 +462,8 @@ export interface PayloadBlockTemplate {
  */
 export async function fetchPayloadLandingPages(): Promise<PayloadLandingPage[]> {
   try {
+    // Koleksi legacy `landing-pages` belum punya relasi site. Landing page baru
+    // memakai `Pages` dengan pageType=landing (sudah difilter per site).
     const res = await fetch(`${PAYLOAD_URL}/api/landing-pages?where[active][equals]=true&where[_status][equals]=published&depth=3&limit=100`, {
       headers: { 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(4000),
@@ -470,9 +480,10 @@ export async function fetchPayloadLandingPages(): Promise<PayloadLandingPage[]> 
 /**
  * Fetch published custom pages from Payload CMS
  */
-export async function fetchPayloadPages(): Promise<PayloadPage[]> {
+export async function fetchPayloadPages(siteId?: string | number): Promise<PayloadPage[]> {
   try {
-    const res = await fetch(`${PAYLOAD_URL}/api/pages?where[_status][equals]=published&depth=3&limit=100`, {
+    const siteFilter = siteId ? `&where[site][equals]=${encodeURIComponent(String(siteId))}` : '';
+    const res = await fetch(`${PAYLOAD_URL}/api/pages?where[_status][equals]=published&depth=3&limit=100${siteFilter}`, {
       headers: { 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(4000),
     });
@@ -495,10 +506,11 @@ export const HOMEPAGE_SLUG = 'home';
  * Fetch halaman beranda yang disusun lewat Page Builder.
  * Mengembalikan null jika belum ada, sehingga frontend memakai desain statis lama.
  */
-export async function fetchHomepagePage(): Promise<PayloadPage | null> {
+export async function fetchHomepagePage(siteId?: string | number): Promise<PayloadPage | null> {
   try {
+    const siteFilter = siteId ? `&where[site][equals]=${encodeURIComponent(String(siteId))}` : '';
     const res = await fetch(
-      `${PAYLOAD_URL}/api/pages?where[slug][equals]=${HOMEPAGE_SLUG}&where[_status][equals]=published&depth=3&limit=1`,
+      `${PAYLOAD_URL}/api/pages?where[slug][equals]=${HOMEPAGE_SLUG}&where[_status][equals]=published&depth=3&limit=1${siteFilter}`,
       {
         headers: { 'Content-Type': 'application/json' },
         signal: AbortSignal.timeout(4000),

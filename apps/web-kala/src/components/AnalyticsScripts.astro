@@ -10,12 +10,15 @@ interface Props {
   };
   activePixels?: string[]; // e.g. ['meta', 'google', 'tiktok', 'ga4', 'clarity']
   placement?: 'head' | 'body';
+  /** MULTI-SITE: external-tracker memiliki PageView Meta; jangan muat pixel Meta di sini. */
+  skipMetaPixel?: boolean;
 }
 
 const {
   analytics,
   activePixels,
   placement = 'head',
+  skipMetaPixel = false,
 } = Astro.props;
 
 const gtmId = (analytics?.gtmId || '').trim();
@@ -27,7 +30,8 @@ const clarityProjectId = (analytics?.clarityProjectId || '').trim();
 
 // If activePixels is provided, respect it; otherwise enable all configured IDs
 const isGtmActive = Boolean(gtmId) && (!activePixels || activePixels.includes('google') || activePixels.includes('gtm'));
-const isMetaActive = Boolean(metaPixelId) && (!activePixels || activePixels.includes('meta'));
+const isMetaActive =
+  Boolean(metaPixelId) && !skipMetaPixel && (!activePixels || activePixels.includes('meta'));
 const isTiktokActive = Boolean(tiktokPixelId) && (!activePixels || activePixels.includes('tiktok'));
 const isGa4Active = Boolean(ga4MeasurementId) && (!activePixels || activePixels.includes('ga4') || activePixels.includes('google'));
 const isGadsActive = Boolean(gadsConversionId) && (!activePixels || activePixels.includes('google') || activePixels.includes('gads'));

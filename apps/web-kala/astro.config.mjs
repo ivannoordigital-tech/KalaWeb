@@ -7,6 +7,126 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getDynamicDateMap } from './src/lib/sitemap-date-resolver.mjs';
 
+// MULTI-SITE-002: domain dan robots dibaca dari CMS saat build.
+// `PUBLIC_SITE_URL` hanya fallback.
+const SITE_SLUG = process.env.SITE_SLUG || 'main';
+const PAYLOAD_URL = process.env.PAYLOAD_URL || 'https://admin.kalababyspa.com';
+const isProdBuild = process.env.NODE_ENV === 'production';
+
+let siteBaseUrl = (process.env.PUBLIC_SITE_URL || '').replace(/\/+$/, '');
+let siteId = null;
+let siteNoindex = SITE_SLUG !== 'main';
+let siteSitemapEnabled = SITE_SLUG === 'main';
+
+try {
+  const res = await fetch(
+    `${PAYLOAD_URL}/api/sites?where[slug][equals]=${encodeURIComponent(SITE_SLUG)}&depth=0&limit=1`,
+    { signal: AbortSignal.timeout(6000) }
+  );
+  if (res.ok) {
+    const data = await res.json();
+    const doc = data?.docs?.[0];
+    if (doc) {
+      if (SITE_SLUG !== 'main' && doc.status !== 'active') {
+        throw new Error(
+          `[MultiSite] Site "${SITE_SLUG}" berstatus "${doc.status}". Aktifkan dulu di CMS.`
+        );
+      }
+      siteId = doc.id ?? null;
+      const domains = Array.isArray(doc.domains) ? doc.domains : [];
+      const primary = domains.find((d) => d.isPrimary) || domains[0];
+      if (primary?.host) siteBaseUrl = `https://${primary.host}`;
+      siteNoindex = doc.seo?.robots === 'noindex';
+      siteSitemapEnabled = doc.seo?.sitemapEnabled !== false && !siteNoindex;
+    } else if (isProdBuild && SITE_SLUG !== 'main') {
+      throw new Error(
+        `[MultiSite] Site "${SITE_SLUG}" tidak ditemukan di CMS. Tambahkan dulu di koleksi Sites.`
+      );
+    }
+  }
+} catch (err) {
+  console.warn(`[MultiSite] Gagal memuat konfigurasi site "${SITE_SLUG}": ${err.message}`);
+  if (isProdBuild && SITE_SLUG !== 'main') {
+    throw new Error(
+      `[MultiSite] Site "${SITE_SLUG}" tidak dapat dimuat dari CMS. Build dihentikan agar konfigurasi domain tidak salah.`
+    );
+  }
+}
+
+if (!siteBaseUrl) {
+  siteBaseUrl = SITE_SLUG === 'main' ? 'https://kalababyspa.com' : 'http://localhost:4321';
+}
+
+/**
+ * MULTI-SITE-002b: untuk site non-main, buang route yang bukan milik site iklan.
+ * Build tetap menghasilkan semua route (Astro static tidak mendukung exclude
+ * per route), lalu hasilnya dipangkas sebelum diunggah ke Cloudflare Pages.
+ */
+function pruneNonMainRoutesIntegration() {
+  return {
+    name: 'multi-site-prune-non-main',
+    hooks: {
+      'astro:build:done': async ({ dir }) => {
+        if (SITE_SLUG === 'main') return;
+        const root = fileURLToPath(dir);
+        const removePaths = [
+          'area',
+          'bidan',
+          'blog',
+          'layanan',
+          'preview',
+          'tentang-kami',
+          'tim-bidan',
+          'segera-hadir',
+          'syarat-ketentuan',
+          'rss.xml',
+          'sitemap-0.xml',
+          'sitemap-index.xml',
+          'llms.txt',
+          '404.html',
+        ];
+        for (const rel of removePaths) {
+          try {
+            fs.rmSync(path.join(root, rel), { recursive: true, force: true });
+          } catch (err) {
+            console.warn(`[MultiSite] Gagal menghapus ${rel}: ${err.message}`);
+          }
+        }
+
+        // Index minimal: arahkan ke landing page pertama milik site ini.
+        let target = '';
+        try {
+          if (siteId) {
+            const res = await fetch(
+              `${PAYLOAD_URL}/api/pages?where[site][equals]=${encodeURIComponent(
+                String(siteId)
+              )}&where[pageType][equals]=landing&where[_status][equals]=published&limit=1&sort=createdAt`,
+              { signal: AbortSignal.timeout(6000) }
+            );
+            if (res.ok) {
+              const data = await res.json();
+              const doc = data?.docs?.[0];
+              if (doc?.slug) target = `/sales/${doc.slug}/`;
+            }
+          }
+        } catch {}
+
+        const html = target
+          ? `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><meta http-equiv="refresh" content="0;url=${target}"><link rel="canonical" href="${siteBaseUrl}${target}"><title>Kala</title></head><body><p>Mengalihkan ke <a href="${target}">halaman penawaran</a>...</p></body></html>`
+          : `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><title>Kala</title></head><body><p>Halaman belum tersedia.</p></body></html>`;
+
+        try {
+          fs.writeFileSync(path.join(root, 'index.html'), html, 'utf-8');
+        } catch (err) {
+          console.warn(`[MultiSite] Gagal menulis index.html: ${err.message}`);
+        }
+
+        console.log(`[MultiSite] Route non-main dipangkas untuk site "${SITE_SLUG}".`);
+      },
+    },
+  };
+}
+
 function payloadRedirectsIntegration() {
   return {
     name: 'payload-redirects',
@@ -14,7 +134,7 @@ function payloadRedirectsIntegration() {
       'astro:build:done': async ({ dir }) => {
         try {
           const { fetchPayloadRedirects } = await import('./src/lib/payload.ts');
-          const redirects = await fetchPayloadRedirects();
+          const redirects = await fetchPayloadRedirects(siteId || undefined);
           if (redirects && redirects.length > 0) {
             const outPath = path.join(fileURLToPath(dir), '_redirects');
             let content = '';
@@ -40,7 +160,7 @@ function payloadRedirectsIntegration() {
 
 // https://astro.build/config
 export default defineConfig({
-  site: 'https://kalababyspa.com',
+  site: siteBaseUrl,
   output: 'static',
   adapter: cloudflare({
     imageService: 'compile',
@@ -53,7 +173,7 @@ export default defineConfig({
     tailwind({
       applyBaseStyles: false,
     }),
-    sitemap({
+    ...(siteSitemapEnabled ? [sitemap({
       filter: (page) => {
         const pathname = new URL(page).pathname.replace(/\/$/, '');
         return (
@@ -111,7 +231,8 @@ export default defineConfig({
         }
         return item;
       },
-    }),
+    })] : []),
+    pruneNonMainRoutesIntegration(),
     payloadRedirectsIntegration(),
   ],
   image: {
