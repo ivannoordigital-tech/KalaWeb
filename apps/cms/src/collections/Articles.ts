@@ -515,6 +515,60 @@ export const Articles: CollectionConfig = {
         position: 'sidebar',
       },
     },
+    // [AG] Target panduan untuk halaman Loyalty Program (/loyalty/:phone)
+    {
+      name: 'showInLoyaltyGuidance',
+      type: 'checkbox',
+      defaultValue: false,
+      label: '[AG] Tampilkan di Panduan Kartu Loyalty',
+      admin: {
+        position: 'sidebar',
+        description: 'Opt-in: hanya artikel edukasi yang dicentang yang tampil di halaman loyalty customer.',
+      },
+    },
+    {
+      name: 'minAgeMonths',
+      type: 'number',
+      min: 0,
+      max: 180,
+      label: '[AG] Usia Minimal Bayi/Anak (Bulan)',
+      admin: {
+        position: 'sidebar',
+        condition: (data) => Boolean(data?.showInLoyaltyGuidance),
+      },
+    },
+    {
+      name: 'maxAgeMonths',
+      type: 'number',
+      min: 0,
+      max: 180,
+      label: '[AG] Usia Maksimal Bayi/Anak (Bulan)',
+      admin: {
+        position: 'sidebar',
+        condition: (data) => Boolean(data?.showInLoyaltyGuidance),
+      },
+      validate: (val: unknown, { siblingData }: { siblingData?: Record<string, unknown> }) => {
+        if (val != null && siblingData?.minAgeMonths != null && Number(val) < Number(siblingData.minAgeMonths)) {
+          return 'Usia maksimal harus >= usia minimal.'
+        }
+        return true
+      },
+    },
+    {
+      name: 'targetMomStage',
+      type: 'select',
+      options: [
+        { label: 'Semua Tahap Ibu', value: 'any' },
+        { label: 'Ibu Hamil', value: 'pregnant' },
+        { label: 'Ibu Nifas / Postpartum', value: 'postpartum' },
+        { label: 'Ibu Menyusui / Laktasi', value: 'lactating' },
+      ],
+      label: '[AG] Target Tahap Ibu (Opsional)',
+      admin: {
+        position: 'sidebar',
+        condition: (data) => Boolean(data?.showInLoyaltyGuidance),
+      },
+    },
     seoScoreField,
     seoAuditFields,
   ],
