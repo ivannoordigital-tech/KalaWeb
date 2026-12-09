@@ -240,6 +240,8 @@ export const Articles: CollectionConfig = {
               type: 'richText',
               label: 'Isi Konten Artikel Lengkap',
               admin: {
+                disableListColumn: true,
+                disableListFilter: true,
                 description: 'Editor teks lengkap artikel. Tekan "/" untuk menyisipkan subjudul (H2/H3), daftar poin, kutipan, atau gambar.',
               },
             },
@@ -249,6 +251,8 @@ export const Articles: CollectionConfig = {
               required: true,
               label: 'Ringkasan Deskripsi Artikel',
               admin: {
+                disableListColumn: true,
+                disableListFilter: true,
                 description: 'Ringkasan isi artikel (1–2 paragraf) untuk pembuka dan cuplikan kartu blog.',
                 placeholder: 'Tulis ringkasan singkat artikel di sini...',
               },
@@ -259,6 +263,8 @@ export const Articles: CollectionConfig = {
               relationTo: 'media',
               label: 'Foto Sampul Utama (Hero Image)',
               admin: {
+                disableListColumn: true,
+                disableListFilter: true,
                 description: 'Unggah foto resmi bidan / perawatan bayi (format WebP/JPG/PNG).',
               },
             },
@@ -268,6 +274,8 @@ export const Articles: CollectionConfig = {
               required: true,
               label: 'Alt Text Foto Sampul (Wajib untuk Aksesibilitas & SEO)',
               admin: {
+                disableListColumn: true,
+                disableListFilter: true,
                 description: 'Deskripsikan isi visual gambar secara jelas. Contoh: Bidan sedang mengedukasi teknik pijat ILU pada bayi.',
                 placeholder: 'Deskripsikan isi gambar...',
               },
@@ -411,6 +419,8 @@ export const Articles: CollectionConfig = {
               type: 'textarea',
               label: 'Catatan Peninjau Medis (Internal)',
               admin: {
+                disableListColumn: true,
+                disableListFilter: true,
                 description: 'Catatan verifikasi klinis internal dari bidan peninjau (tidak tampil di publik).',
               },
             },
@@ -419,6 +429,8 @@ export const Articles: CollectionConfig = {
               type: 'text',
               label: 'URL Gambar Sampul Fallback (Opsional)',
               admin: {
+                disableListColumn: true,
+                disableListFilter: true,
                 description: 'URL gambar cadangan jika tidak mengunggah file media (misal: /images/blog/bayi-kolik.svg).',
               },
             },
@@ -427,6 +439,8 @@ export const Articles: CollectionConfig = {
               type: 'array',
               label: 'Target Kata Kunci Tambahan',
               admin: {
+                disableListColumn: true,
+                disableListFilter: true,
                 description: 'Daftar variasi kata kunci sekunder untuk pengayaan semantik konten.',
               },
               fields: [

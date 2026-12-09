@@ -31,6 +31,8 @@ export const seoAuditFields: Field = {
   admin: {
     position: 'sidebar',
     hidden: true, // Disembunyikan dari form isian karena sudah ada visual panel interaktif
+    disableListColumn: true, // AG-003: Diwakili oleh seoScore di list view
+    disableListFilter: true,
     description: 'Data skor kesehatan SEO dan daftar masalah yang dihasilkan otomatis oleh mesin audit.',
   },
   fields: [

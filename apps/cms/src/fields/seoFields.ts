@@ -40,6 +40,7 @@ export function buildSeoFields(options: SeoFieldOptions = {}): Field {
         name: 'seoPanelLive',
         type: 'ui',
         admin: {
+          disableListColumn: true,
           components: {
             Field: '/components/admin/SeoPanelField#SeoPanelField',
           },
@@ -50,6 +51,8 @@ export function buildSeoFields(options: SeoFieldOptions = {}): Field {
         type: 'text',
         label: 'Judul di Google (Meta Title)',
         admin: {
+          disableListColumn: true,
+          disableListFilter: true,
           description: `Panjang ideal: ${SEO_THRESHOLDS.TITLE_MIN_OPTIMAL}–${SEO_THRESHOLDS.TITLE_MAX_OPTIMAL} karakter. ${titleHint}`,
           placeholder: 'Contoh: Pijat Bayi Homecare Surabaya & Sidoarjo | Bidan Kala',
         },
@@ -65,6 +68,8 @@ export function buildSeoFields(options: SeoFieldOptions = {}): Field {
         type: 'textarea',
         label: 'Deskripsi di Google (Meta Description)',
         admin: {
+          disableListColumn: true,
+          disableListFilter: true,
           description: `Panjang ideal: ${SEO_THRESHOLDS.DESC_MIN_OPTIMAL}–${SEO_THRESHOLDS.DESC_MAX_OPTIMAL} karakter. ${descHint}`,
           placeholder: 'Deskripsi ringkas yang menarik perhatian orang tua saat melihat di Google...',
         },
@@ -80,6 +85,7 @@ export function buildSeoFields(options: SeoFieldOptions = {}): Field {
         type: 'text',
         label: 'Kata Kunci Utama (Focus Keyword)',
         admin: {
+          disableListColumn: true,
           description: 'Satu frasa kata kunci utama target pencarian halaman ini. Contoh: pijat bayi homecare surabaya',
           placeholder: 'pijat bayi homecare surabaya',
         },
@@ -90,6 +96,8 @@ export function buildSeoFields(options: SeoFieldOptions = {}): Field {
         relationTo: 'media',
         label: 'Gambar Saat Dibagikan (OG Image)',
         admin: {
+          disableListColumn: true,
+          disableListFilter: true,
           description: 'Ukuran ideal: 1200×630 pixel. Jika kosong, sistem otomatis memakai foto sampul halaman atau logo resmi.',
         },
       },
@@ -98,6 +106,8 @@ export function buildSeoFields(options: SeoFieldOptions = {}): Field {
         type: 'text',
         label: 'Canonical URL (Opsional)',
         admin: {
+          disableListColumn: true,
+          disableListFilter: true,
           description: 'Biarkan kosong untuk URL otomatis halaman ini. Isi hanya jika konten halaman ini menduplikasi halaman lain.',
           placeholder: 'https://kalababyspa.com/...',
           condition: (_data: any, _siblingData: any, { user }: any) => isTechnicalRole(user),
@@ -109,6 +119,7 @@ export function buildSeoFields(options: SeoFieldOptions = {}): Field {
         defaultValue: false,
         label: 'Sembunyikan dari Google (No-Index)',
         admin: {
+          disableListColumn: true,
           description: '⚠️ HATI-HATI: Jangan centang ini kecuali halaman ini adalah landing page iklan rahasia yang tidak boleh diindeks Google.',
         },
       },
@@ -118,6 +129,8 @@ export function buildSeoFields(options: SeoFieldOptions = {}): Field {
         defaultValue: false,
         label: 'Tandai sebagai Pembaruan Substantif',
         admin: {
+          disableListColumn: true,
+          disableListFilter: true,
           description: 'Centang jika pembaruan ini mengubah fakta medis/harga penting agar tanggal lastmod diperbarui untuk Google.',
           condition: (_data: any, _siblingData: any, { user }: any) => isTechnicalRole(user),
         },

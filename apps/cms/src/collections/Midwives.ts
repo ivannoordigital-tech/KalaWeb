@@ -101,6 +101,8 @@ export const Midwives: CollectionConfig = {
       relationTo: 'media',
       label: 'Foto Profil Profesional Bidan',
       admin: {
+        disableListColumn: true,
+        disableListFilter: true,
         description: 'Unggah foto profil seragam bidan (resolusi tajam, rasio 1:1 atau 3:4).',
       },
     },
@@ -118,6 +120,8 @@ export const Midwives: CollectionConfig = {
       type: 'array',
       label: 'Keahlian Klinis & Sertifikasi',
       admin: {
+        disableListColumn: true,
+        disableListFilter: true,
         description: 'Daftar kompetensi khusus yang dimiliki bidan.',
       },
       fields: [
@@ -138,6 +142,8 @@ export const Midwives: CollectionConfig = {
       required: true,
       label: 'Profil Singkat & Komitmen Pendampingan',
       admin: {
+        disableListColumn: true,
+        disableListFilter: true,
         description: 'Komitmen pelayanan hangat tanpa mom-shaming kepada Bunda dan si kecil.',
       },
     },

@@ -96,6 +96,8 @@ export const BlockTemplates: CollectionConfig = {
       type: 'textarea',
       label: 'Keterangan Fungsi Template (Opsional)',
       admin: {
+        disableListColumn: true,
+        disableListFilter: true,
         placeholder: 'Template ini cocok untuk kampanye kilat weekend yang butuh galeri foto dan langsung tombol booking WhatsApp.',
       },
     },
@@ -106,6 +108,8 @@ export const BlockTemplates: CollectionConfig = {
       required: true,
       label: '🧱 Susunan Blok di dalam Template Ini',
       admin: {
+        disableListColumn: true,
+        disableListFilter: true,
         description: 'Susun blok-blok yang ingin Anda jadikan template master (misal: Galeri + Testimoni + CTA). Blok yang Anda simpan di sini akan bisa disisipkan ke halaman mana pun.',
       },
       blocks: templateBlocks,

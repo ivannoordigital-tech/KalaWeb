@@ -75,6 +75,8 @@ export const PageTemplates: CollectionConfig = {
       type: 'textarea',
       label: 'Keterangan Penggunaan Template',
       admin: {
+        disableListColumn: true,
+        disableListFilter: true,
         description: 'Kapan tim marketing harus memakai template halaman ini? Panduan singkat bagi tim iklan.',
       },
     },
@@ -84,6 +86,8 @@ export const PageTemplates: CollectionConfig = {
       required: true,
       label: '🧱 Susunan Blok Halaman Lengkap',
       admin: {
+        disableListColumn: true,
+        disableListFilter: true,
         description: 'Rangkaian blok lengkap dari Hero, Masalah, Solusi, Paket Harga, Testimoni, FAQ, hingga CTA.',
       },
       blocks: allBlocks,

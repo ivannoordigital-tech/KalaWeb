@@ -228,6 +228,8 @@ export const Pages: CollectionConfig = {
               type: 'textarea',
               label: 'Ringkasan Deskripsi Halaman (Opsional)',
               admin: {
+                disableListColumn: true,
+                disableListFilter: true,
                 description: 'Penjelasan singkat isi halaman untuk pembuka dan cuplikan mesin pencari.',
               },
             },
@@ -237,6 +239,8 @@ export const Pages: CollectionConfig = {
               relationTo: 'media',
               label: 'Foto / Banner Utama Halaman (Opsional)',
               admin: {
+                disableListColumn: true,
+                disableListFilter: true,
                 description: 'Unggah foto banner atas halaman (format WebP/JPG/PNG).',
               },
             },
@@ -246,6 +250,8 @@ export const Pages: CollectionConfig = {
               type: 'richText',
               label: 'Isi Dokumen / Konten Teks Bebas',
               admin: {
+                disableListColumn: true,
+                disableListFilter: true,
                 description:
                   'Gunakan untuk halaman informasi umum yang membutuhkan format teks bebas (paragraf, poin daftar, dan subjudul). Jika blok di bawah diisi, susunan blok akan diprioritaskan.',
               },
@@ -261,6 +267,8 @@ export const Pages: CollectionConfig = {
                 { label: 'Formulir Blok Klasik', value: 'form' },
               ],
               admin: {
+                disableListColumn: true,
+                disableListFilter: true,
                 description:
                   'Builder Visual menyusun halaman dengan pratinjau langsung. Pilih Formulir Blok Klasik jika ingin mengedit lewat form Payload biasa.',
               },
@@ -269,6 +277,7 @@ export const Pages: CollectionConfig = {
               name: 'builder',
               type: 'ui',
               admin: {
+                disableListColumn: true,
                 components: {
                   Field: '/components/admin/builder/BuilderField#BuilderField',
                 },
@@ -280,6 +289,8 @@ export const Pages: CollectionConfig = {
               type: 'blocks',
               label: 'Susunan Blok Halaman (Page Builder Visual)',
               admin: {
+                disableListColumn: true,
+                disableListFilter: true,
                 condition: (data) => data?.editorMode === 'form',
                 description:
                   'Mode formulir klasik. Untuk pengalaman drag-and-drop dengan pratinjau langsung, gunakan Builder Visual.',

@@ -103,6 +103,7 @@ export const Testimonials: CollectionConfig = {
       relationTo: 'services',
       label: 'Tautkan ke Paket Layanan Resmi (Opsional)',
       admin: {
+        disableListColumn: true,
         description: 'Jika ditautkan, testimoni ini akan otomatis tampil di halaman detail layanan tersebut.',
       },
     },
@@ -112,6 +113,7 @@ export const Testimonials: CollectionConfig = {
       relationTo: 'service-areas',
       label: 'Tautkan ke Wilayah Layanan Resmi (Opsional)',
       admin: {
+        disableListColumn: true,
         description: 'Jika ditautkan, testimoni ini akan otomatis tampil di halaman area wilayah tersebut.',
       },
     },
@@ -121,6 +123,8 @@ export const Testimonials: CollectionConfig = {
       required: true,
       label: 'Isi Cerita & Ulasan Pengalaman Bunda',
       admin: {
+        disableListColumn: true,
+        disableListFilter: true,
         description: 'Cerita nyata pengalaman mendapatkan pelayanan homecare dari Bidan Kala.',
       },
     },
@@ -130,6 +134,8 @@ export const Testimonials: CollectionConfig = {
       relationTo: 'media',
       label: 'Foto Momen Perawatan (Opsional)',
       admin: {
+        disableListColumn: true,
+        disableListFilter: true,
         description: 'Pastikan telah mendapatkan izin tayang tertulis dari orang tua sebelum mengunggah foto bayi.',
       },
     },

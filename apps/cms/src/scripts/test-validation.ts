@@ -386,8 +386,8 @@ assert(
   `Terdaftar: ${registeredSlugs.join(', ')}`,
 );
 assert(
-  'allBlocks berisi 29 blok (13 lama + 14 baru + Section + TemplateRef)',
-  registeredSlugs.length === 29,
+  'allBlocks berisi 32 blok (29 builder + 3 homepage blocks)',
+  registeredSlugs.length === 32,
   `Jumlah aktual: ${registeredSlugs.length}`,
 );
 assert(

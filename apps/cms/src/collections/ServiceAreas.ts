@@ -98,6 +98,8 @@ export const ServiceAreas: CollectionConfig = {
       required: true,
       label: 'Deskripsi Unik Wilayah (Local SEO Surabaya & Sidoarjo)',
       admin: {
+        disableListColumn: true,
+        disableListFilter: true,
         description: 'Tuliskan ulasan spesifik mengenai karakter wilayah, perumahan, dan aksesibilitas bidan. Hindari teks generik agar tidak dianggap thin-content oleh Google.',
         placeholder: 'Layanan homecare bidan menjangkau kawasan perumahan Surabaya Barat (CitraLand, Graha Famili, Pakuwon Indah, Wiyung)...',
       },
@@ -107,6 +109,8 @@ export const ServiceAreas: CollectionConfig = {
       type: 'array',
       label: 'Kecamatan / Landmark Utama yang Dijangkau',
       admin: {
+        disableListColumn: true,
+        disableListFilter: true,
         description: 'Daftar perumahan besar, jalan protokol, atau kecamatan yang tercakup.',
       },
       fields: [
@@ -138,6 +142,7 @@ export const ServiceAreas: CollectionConfig = {
       hasMany: true,
       label: 'Paket Layanan yang Tersedia di Wilayah Ini (Relasi Resmi)',
       admin: {
+        disableListColumn: true,
         description: 'Pilih layanan aktif dari data resmi. Mencegah nama layanan fiktif atau salah ketik.',
       },
     },
@@ -146,6 +151,8 @@ export const ServiceAreas: CollectionConfig = {
       type: 'array',
       label: 'Layanan yang Tersedia di Wilayah Ini (Teks Cadangan)',
       admin: {
+        disableListColumn: true,
+        disableListFilter: true,
         description: 'Paket perawatan yang dapat dipanggil ke wilayah ini (fallback jika relasi belum dipilih).',
       },
       fields: [

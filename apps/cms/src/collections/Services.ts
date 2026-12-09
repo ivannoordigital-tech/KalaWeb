@@ -206,6 +206,8 @@ export const Services: CollectionConfig = {
       defaultValue: false,
       label: '⚠️ Konfirmasi Perubahan Harga > 30%',
       admin: {
+        disableListColumn: true,
+        disableListFilter: true,
         description: 'Centang kotak ini jika Anda memang berniat mengubah harga lebih dari 30% dari harga sebelumnya.',
       },
     },
@@ -214,6 +216,8 @@ export const Services: CollectionConfig = {
       type: 'textarea',
       label: 'Deskripsi Singkat (Ringkasan Kartu)',
       admin: {
+        disableListColumn: true,
+        disableListFilter: true,
         description: 'Teks ringkas 1-2 kalimat untuk kartu di beranda. Contoh: Perawatan komplit relaksasi pasca-persalinan untuk Bunda dan stimulasi si kecil.',
       },
     },
@@ -223,6 +227,8 @@ export const Services: CollectionConfig = {
       required: true,
       label: 'Deskripsi Lengkap Manfaat Layanan',
       admin: {
+        disableListColumn: true,
+        disableListFilter: true,
         description: 'Jelaskan manfaat klinis dan keunggulan tindakan ini secara mendalam untuk calon Bunda.',
       },
     },
@@ -231,6 +237,8 @@ export const Services: CollectionConfig = {
       type: 'array',
       label: 'Apa Saja yang Termasuk dalam Layanan Ini?',
       admin: {
+        disableListColumn: true,
+        disableListFilter: true,
         description: 'Daftar rincian tindakan (misal: Pijat oksitosin, Pijat relaksasi bayi, Totok wajah ibu).',
       },
       fields: [
@@ -251,6 +259,8 @@ export const Services: CollectionConfig = {
       relationTo: 'media',
       label: 'Foto Ilustrasi Layanan',
       admin: {
+        disableListColumn: true,
+        disableListFilter: true,
         description: 'Unggah foto resmi tindakan bidan (format WebP/JPG/PNG).',
       },
     },

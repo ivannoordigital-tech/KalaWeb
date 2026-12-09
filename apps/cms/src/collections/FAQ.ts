@@ -75,6 +75,8 @@ export const FAQ: CollectionConfig = {
       required: true,
       label: 'Jawaban Penjelasan Medis / Operasional',
       admin: {
+        disableListColumn: true,
+        disableListFilter: true,
         description: 'Jawaban berbasis ilmu kebidanan yang menenangkan dan mudah dipahami.',
       },
     },
@@ -98,6 +100,7 @@ export const FAQ: CollectionConfig = {
       hasMany: true,
       label: 'Terkait Layanan Tertentu (Opsional)',
       admin: {
+        disableListColumn: true,
         description: 'Jika dipilih, FAQ ini akan otomatis tampil di halaman detail layanan tersebut.',
       },
     },
@@ -108,6 +111,7 @@ export const FAQ: CollectionConfig = {
       hasMany: true,
       label: 'Terkait Wilayah Tertentu (Opsional)',
       admin: {
+        disableListColumn: true,
         description: 'Jika dipilih, FAQ ini akan otomatis tampil di halaman wilayah tersebut.',
       },
     },
