@@ -58,7 +58,7 @@ export function mediaAlt(
 const isDev = typeof import.meta !== 'undefined' && Boolean(import.meta.env?.DEV);
 // Fallback is allowed in local development OR when explicitly permitted via ALLOW_FALLBACK=true.
 // In production builds (Cloudflare Pages), if CMS is unreachable, the build fails to keep previous deployment live.
-const allowFallback = isDev || (typeof import.meta !== 'undefined' && import.meta.env?.ALLOW_FALLBACK === 'true') || process.env.ALLOW_FALLBACK === 'true';
+export const allowFallback = isDev || (typeof import.meta !== 'undefined' && import.meta.env?.ALLOW_FALLBACK === 'true') || process.env.ALLOW_FALLBACK === 'true';
 
 function handleFetchError(resource: string, err: Error): void {
   if (!allowFallback) {
@@ -74,6 +74,7 @@ export interface PayloadArticle {
   id: string;
   title: string;
   slug: string;
+  fullSlug?: string;
   description: string;
   pubDate: string;
   updatedDate: string;
@@ -90,6 +91,13 @@ export interface PayloadArticle {
   medicalReviewer: string;
   content: any;
   status: 'draft' | 'published';
+  internalLinking?: {
+    isPillarArticle?: boolean;
+    parentPillar?: string | PayloadArticle | null;
+    relatedServices?: Array<string | PayloadService>;
+    relatedArticles?: Array<string | PayloadArticle>;
+    relatedAreas?: Array<string | PayloadServiceArea>;
+  };
   seo?: {
     metaTitle?: string;
     ogImage?: { url: string; alt?: string };

@@ -3,6 +3,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getCollection } from 'astro:content';
 import { fetchPayloadArticles, mediaUrl } from '../../lib/payload';
 import { getSiteConfig } from '../../lib/site';
+import { buildArticleTreeMetadata } from '../../lib/blog';
 
 interface BlogCard {
   slug: string;
@@ -17,6 +18,7 @@ interface BlogCard {
 
 const site = await getSiteConfig();
 const cmsArticles = await fetchPayloadArticles(site.id || undefined);
+const treeMetaMap = buildArticleTreeMetadata(cmsArticles);
 
 // Fallback Markdown hanya dipakai selama transisi / saat CMS belum berisi artikel.
 // Di production, kegagalan fetch CMS akan menggagalkan build (fail-safe).
@@ -25,16 +27,19 @@ const markdownPosts = await getCollection('blog', ({ data }) => !data.draft);
 const cmsSlugs = new Set(cmsArticles.map((article) => article.slug));
 
 const posts: BlogCard[] = [
-  ...cmsArticles.map((article) => ({
-    slug: article.slug,
-    title: article.title,
-    description: article.description,
-    category: article.category,
-    pubDate: new Date(article.pubDate),
-    author: article.author,
-    heroImage: mediaUrl(article.heroImage, article.heroImageUrlFallback),
-    heroImageAlt: article.heroImageAlt,
-  })),
+  ...cmsArticles.map((article) => {
+    const meta = treeMetaMap.get(String(article.id));
+    return {
+      slug: meta?.fullSlug || article.fullSlug || article.slug,
+      title: article.title,
+      description: article.description,
+      category: article.category,
+      pubDate: new Date(article.pubDate),
+      author: article.author,
+      heroImage: mediaUrl(article.heroImage, article.heroImageUrlFallback),
+      heroImageAlt: article.heroImageAlt,
+    };
+  }),
   // Artikel Markdown yang belum ada di CMS tetap tampil agar tidak hilang
   // selama masa transisi.
   ...markdownPosts

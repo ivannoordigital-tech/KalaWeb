@@ -3,6 +3,8 @@ import BaseLayout from './BaseLayout.astro';
 import WhatsAppButton from '../components/WhatsAppButton.astro';
 import { mediaUrl } from '../lib/payload';
 
+import type { ArticleAncestor, ArticleChildSummary, RelatedServiceLink } from '../lib/blog';
+
 interface Props {
   entry: {
     slug: string;
@@ -19,6 +21,12 @@ interface Props {
       keywords?: string[];
       medicalReviewer?: string;
       draft?: boolean;
+      fullSlug?: string;
+      isPillarArticle?: boolean;
+      ancestors?: ArticleAncestor[];
+      children?: ArticleChildSummary[];
+      relatedArticles?: ArticleChildSummary[];
+      relatedServices?: RelatedServiceLink[];
       seo?: {
         metaTitle?: string;
         ogImage?: { url?: string; alt?: string } | string;
@@ -61,10 +69,18 @@ const formattedUpdateDate = new Intl.DateTimeFormat('id-ID', {
   year: 'numeric',
 }).format(data.updatedDate);
 
+const resolvedFullSlug = data.fullSlug || slug;
+const ancestors = data.ancestors || [];
+const childArticles = data.children || [];
+const relatedArticles = data.relatedArticles || [];
+const relatedServices = data.relatedServices || [];
+
+// AG-002: Breadcrumb bertingkat (mendukung nested post + BreadcrumbList JSON-LD)
 const breadcrumbs = [
   { name: 'Beranda', url: '/' },
   { name: 'Blog Edukasi', url: '/blog' },
-  { name: data.title, url: `/blog/${slug}` },
+  ...ancestors.map((a) => ({ name: a.title, url: `/blog/${a.fullSlug}` })),
+  { name: data.title, url: `/blog/${resolvedFullSlug}` },
 ];
 
 const resolvedOgImage = typeof data.seo?.ogImage === 'object' && data.seo?.ogImage !== null
@@ -73,7 +89,7 @@ const resolvedOgImage = typeof data.seo?.ogImage === 'object' && data.seo?.ogIma
     ? data.seo.ogImage
     : data.heroImage;
 
-const resolvedCanonical = data.seo?.canonicalUrl || `https://kalababyspa.com/blog/${slug}`;
+const resolvedCanonical = data.seo?.canonicalUrl || `https://kalababyspa.com/blog/${resolvedFullSlug}`;
 const finalOgImage = mediaUrl(resolvedOgImage, '/images/og-kala-homecare.png');
 const articleHeroImage = mediaUrl(data.heroImage);
 ---
@@ -112,11 +128,19 @@ const articleHeroImage = mediaUrl(data.heroImage);
         </aside>
       )}
 
-      <!-- Breadcrumb Navigation -->
+      <!-- Breadcrumb Navigation (AG-002: Nested Post Hierarchy) -->
       <nav class="flex items-center gap-2 text-xs text-[#86675A] mb-8 overflow-x-auto whitespace-nowrap" aria-label="Breadcrumb">
         <a href="/" class="hover:text-[#B3471E] transition-colors">Beranda</a>
         <span>›</span>
         <a href="/blog" class="hover:text-[#B3471E] transition-colors">Blog Edukasi</a>
+        {ancestors.map((ancestor) => (
+          <>
+            <span>›</span>
+            <a href={`/blog/${ancestor.fullSlug}`} class="hover:text-[#B3471E] transition-colors truncate max-w-[180px]">
+              {ancestor.title}
+            </a>
+          </>
+        ))}
         <span>›</span>
         <span class="text-[#4B2E22] font-semibold truncate max-w-xs">{data.title}</span>
       </nav>
@@ -199,7 +223,52 @@ const articleHeroImage = mediaUrl(data.heroImage);
         </div>
       </div>
 
-      <!-- Related Services & Internal Linking (Track B5) -->
+      <!-- AG-002: Sub-Artikel dalam Topik Ini (Child Posts untuk Topic Cluster SEO) -->
+      {childArticles.length > 0 && (
+        <section class="mt-12 p-6 sm:p-8 rounded-3xl bg-white border-2 border-[#F6DCCD] shadow-sm">
+          <span class="text-[11px] font-bold tracking-wider text-[#B3471E] uppercase bg-[#FFEFE5] px-3 py-1 rounded-full border border-[#F6DCCD] inline-block mb-3">
+            Panduan Lanjutan Topik Ini
+          </span>
+          <h2 class="font-brand font-bold text-lg sm:text-xl text-[#4B2E22] mb-4">
+            Baca Pembahasan Lebih Mendalam
+          </h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {childArticles.map((child) => (
+              <a
+                href={`/blog/${child.fullSlug}`}
+                class="block p-4 rounded-2xl bg-[#FFF9F4] border border-[#F6DCCD] hover:border-[#B3471E] transition-all group"
+              >
+                <h3 class="font-brand font-bold text-sm sm:text-base text-[#4B2E22] group-hover:text-[#B3471E] mb-1.5">
+                  {child.title}
+                </h3>
+                <p class="text-xs text-[#86675A] line-clamp-2">{child.description}</p>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <!-- AG-002: Artikel Terkait ("Baca Juga") dari CMS -->
+      {relatedArticles.length > 0 && (
+        <section class="mt-8 p-6 rounded-3xl bg-white border border-[#F6DCCD] shadow-sm">
+          <h3 class="font-brand font-bold text-base sm:text-lg text-[#4B2E22] mb-4">
+            📖 Baca Juga Artikel Terkait
+          </h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {relatedArticles.map((rel) => (
+              <a
+                href={`/blog/${rel.fullSlug}`}
+                class="flex items-start gap-2.5 p-3.5 rounded-2xl bg-[#FAF6F0] border border-[#E5DAC6] hover:border-[#B3471E] transition-all"
+              >
+                <span class="text-[#B3471E] text-sm mt-0.5">→</span>
+                <span class="text-xs sm:text-sm font-semibold text-[#4B2E22]">{rel.title}</span>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <!-- Related Services & Internal Linking (Track B5 & AG-002) -->
       <div class="mt-8 p-6 rounded-3xl bg-white border border-[#F6DCCD] shadow-sm">
         <h3 class="font-brand font-bold text-base sm:text-lg text-[#4B2E22] mb-2 flex items-center gap-2">
           <span>🌿</span> Layanan Homecare Terkait di Surabaya & Sidoarjo
@@ -208,15 +277,25 @@ const articleHeroImage = mediaUrl(data.heroImage);
           Tindakan langsung ditangani bidan ber-STR di kenyamanan rumah Bunda tanpa antre:
         </p>
         <div class="flex flex-wrap gap-2.5">
-          <a href="/layanan/baby-newborn" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-full bg-[#FFEFE5] text-[#B3471E] border border-[#F6DCCD] hover:bg-[#B3471E] hover:text-white transition-all">
-            👶 Pijat Ceria Newborn
-          </a>
-          <a href="/layanan/bundle-duo" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-full bg-[#FFEFE5] text-[#B3471E] border border-[#F6DCCD] hover:bg-[#B3471E] hover:text-white transition-all">
-            🤱 Kala Bundle Duo (Mom & Baby)
-          </a>
-          <a href="/layanan/bundle-selapan" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-full bg-[#FFEFE5] text-[#B3471E] border border-[#F6DCCD] hover:bg-[#B3471E] hover:text-white transition-all">
-            ✂️ Paket Cukur & Selapanan
-          </a>
+          {relatedServices.length > 0 ? (
+            relatedServices.map((srv) => (
+              <a href={`/layanan/${srv.slug}`} class="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-full bg-[#FFEFE5] text-[#B3471E] border border-[#F6DCCD] hover:bg-[#B3471E] hover:text-white transition-all">
+                ✨ {srv.name}
+              </a>
+            ))
+          ) : (
+            <>
+              <a href="/layanan/baby-newborn" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-full bg-[#FFEFE5] text-[#B3471E] border border-[#F6DCCD] hover:bg-[#B3471E] hover:text-white transition-all">
+                👶 Pijat Ceria Newborn
+              </a>
+              <a href="/layanan/bundle-duo" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-full bg-[#FFEFE5] text-[#B3471E] border border-[#F6DCCD] hover:bg-[#B3471E] hover:text-white transition-all">
+                🤱 Kala Bundle Duo (Mom & Baby)
+              </a>
+              <a href="/layanan/bundle-selapan" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-full bg-[#FFEFE5] text-[#B3471E] border border-[#F6DCCD] hover:bg-[#B3471E] hover:text-white transition-all">
+                ✂️ Paket Cukur & Selapanan
+              </a>
+            </>
+          )}
           <a href="/layanan" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-full bg-[#FAF6F0] text-[#4B2E22] border border-[#E5DAC6] hover:bg-[#E5DAC6] transition-all">
             Lihat Semua 13+ Layanan →
           </a>

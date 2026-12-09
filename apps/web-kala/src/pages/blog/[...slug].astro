@@ -4,7 +4,7 @@ import BlogPostLayout from '../../layouts/BlogPostLayout.astro';
 import { fetchPayloadArticles } from '../../lib/payload';
 import { getSiteConfig } from '../../lib/site';
 import { renderLexicalToHtml } from '../../lib/lexical';
-import { toBlogEntry } from '../../lib/blog';
+import { buildArticleTreeMetadata, toBlogEntry } from '../../lib/blog';
 
 export async function getStaticPaths() {
   const site = await getSiteConfig();
@@ -15,31 +15,38 @@ export async function getStaticPaths() {
       : Promise.resolve([]),
   ]);
 
+  // AG-002: Bangun peta hierarki nested post dari seluruh artikel CMS
+  const treeMetaMap = buildArticleTreeMetadata(cmsArticles);
   const cmsSlugs = new Set(cmsArticles.map((article) => article.slug));
   const markdownBySlug = new Map(markdownPosts.map((post) => [post.slug, post]));
 
   return [
-    ...cmsArticles.map((article) => ({
-      params: { slug: article.slug },
-      props: {
-        source: 'cms' as const,
-        article,
-        // Fallback Markdown bila artikel CMS belum punya konten.
-        post: markdownBySlug.get(article.slug) || null,
-      },
-    })),
+    ...cmsArticles.map((article) => {
+      const treeMeta = treeMetaMap.get(String(article.id));
+      const fullSlug = treeMeta?.fullSlug || article.fullSlug || article.slug;
+      return {
+        params: { slug: fullSlug },
+        props: {
+          source: 'cms' as const,
+          article,
+          treeMeta,
+          // Fallback Markdown bila artikel CMS belum punya konten.
+          post: markdownBySlug.get(article.slug) || null,
+        },
+      };
+    }),
     // Artikel Markdown yang belum dimigrasikan tetap dibangun agar tidak hilang
     // selama masa transisi.
     ...markdownPosts
       .filter((post) => !cmsSlugs.has(post.slug))
       .map((post) => ({
         params: { slug: post.slug },
-        props: { source: 'markdown' as const, article: null, post },
+        props: { source: 'markdown' as const, article: null, treeMeta: undefined, post },
       })),
   ];
 }
 
-const { source, article, post } = Astro.props;
+const { source, article, treeMeta, post } = Astro.props;
 
 const useMarkdownFallback = source === 'markdown' || (source === 'cms' && !article?.content);
 
@@ -48,7 +55,7 @@ if (useMarkdownFallback && post) {
   MarkdownContent = (await render(post)).Content;
 }
 
-const entry = article ? toBlogEntry(article) : post;
+const entry = article ? toBlogEntry(article, treeMeta) : post;
 const contentHtml = article?.content ? renderLexicalToHtml(article.content) : undefined;
 ---
 

@@ -6,7 +6,7 @@ import AnalyticsScripts from '../../components/AnalyticsScripts.astro';
 import { fetchSiteSettings } from '../../lib/payload';
 import BlockRenderer from '../../components/blocks/BlockRenderer.astro';
 import { siteConfig } from '../../config/site';
-import { fetchPayloadLandingPages, fetchPayloadPages, type PayloadLandingPage } from '../../lib/payload';
+import { allowFallback, fetchPayloadLandingPages, fetchPayloadPages, type PayloadLandingPage } from '../../lib/payload';
 import { getSiteConfig, getAnalyticsFromSite } from '../../lib/site';
 import '../../styles/global.css';
 
@@ -328,9 +328,8 @@ export async function getStaticPaths() {
     }
   }
 
-  // Fallback campaign hanya untuk site utama. Site iklan harus eksplisit
-  // punya halaman sendiri di CMS.
-  if (site.slug === 'main') {
+  // AG-001: Fallback campaign hanya aktif di mode dev / ALLOW_FALLBACK=true pada site utama; production 100% dari CMS
+  if (allowFallback && site.slug === 'main') {
     for (const fb of fallbackCampaigns) {
       if (!combinedCampaigns.some((c) => c.slug === fb.slug)) {
         combinedCampaigns.push(fb);

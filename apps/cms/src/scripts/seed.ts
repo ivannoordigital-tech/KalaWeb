@@ -611,13 +611,155 @@ export async function seed() {
   }
 
   // 6. Seed Custom Pages (Unified: Theme & Canvas Sales Pages)
+  // AG-001: Helper Lexical JSON sederhana untuk halaman statis yang dimigrasi ke CMS
+  const lexicalParagraph = (text: string) => ({
+    type: 'paragraph',
+    version: 1,
+    children: [{ type: 'text', version: 1, text, format: 0, detail: 0, mode: 'normal', style: '' }],
+    direction: 'ltr',
+    format: '',
+    indent: 0,
+  })
+  const lexicalHeading = (tag: 'h2' | 'h3', text: string) => ({
+    type: 'heading',
+    tag,
+    version: 1,
+    children: [{ type: 'text', version: 1, text, format: 0, detail: 0, mode: 'normal', style: '' }],
+    direction: 'ltr',
+    format: '',
+    indent: 0,
+  })
+  const lexicalList = (items: string[]) => ({
+    type: 'list',
+    listType: 'bullet',
+    tag: 'ul',
+    start: 1,
+    version: 1,
+    direction: 'ltr',
+    format: '',
+    indent: 0,
+    children: items.map((item, idx) => ({
+      type: 'listitem',
+      version: 1,
+      value: idx + 1,
+      direction: 'ltr',
+      format: '',
+      indent: 0,
+      children: [{ type: 'text', version: 1, text: item, format: 0, detail: 0, mode: 'normal', style: '' }],
+    })),
+  })
+  const makeLexicalDoc = (children: any[]) => ({
+    root: {
+      type: 'root',
+      version: 1,
+      direction: 'ltr',
+      format: '',
+      indent: 0,
+      children,
+    },
+  })
+
   const initialPages = [
     {
       title: 'Syarat dan Ketentuan Layanan',
       slug: 'syarat-ketentuan',
       description: 'Ketentuan pemesanan, reservasi homecare, higienitas medis, dan pembatalan kunjungan bidan Kala Moms and Baby Spa.',
+      content: makeLexicalDoc([
+        lexicalHeading('h2', '1. Pemesanan & Konfirmasi Jadwal'),
+        lexicalParagraph('Reservasi layanan homecare Kala Moms and Baby Spa dilakukan melalui WhatsApp resmi dengan kuota terbatas maksimal 5 sesi per hari demi menjaga kualitas pendampingan bidan.'),
+        lexicalHeading('h2', '2. Kebijakan Penjadwalan Ulang & Pembatalan'),
+        lexicalParagraph('Perubahan jadwal kunjungan dapat dilakukan maksimal 3 jam sebelum waktu kedatangan bidan agar tim kami dapat mengatur rute kunjungan keluarga lain.'),
+        lexicalHeading('h2', '3. Standar Keselamatan & Higienitas Medis'),
+        lexicalParagraph('Seluruh tindakan dilakukan oleh bidan ber-STR aktif menggunakan perlak steril sekali pakai dan minyak pijat food-grade yang aman untuk kulit bayi.'),
+      ]),
       showWhatsAppCta: true,
       whatsappCustomMessage: 'Halo Bidan Kala, saya mau tanya mengenai syarat dan ketentuan pemesanan',
+      pageType: 'standard' as const,
+      pageLayout: 'default' as const,
+      _status: 'published',
+    },
+    {
+      title: 'Tentang Kami',
+      slug: 'tentang-kami',
+      description: 'Mengenal Kala Moms and Baby Spa: Layanan homecare ibu dan bayi berstandar medis oleh bidan profesional ber-STR resmi di Surabaya dan Sidoarjo dengan prinsip zero mom-shaming.',
+      showWhatsAppCta: true,
+      whatsappCustomMessage: 'Halo Bu Bidan, saya membaca halaman Tentang Kami dan ingin konsultasi jadwal homecare',
+      pageType: 'standard' as const,
+      pageLayout: 'full_width' as const,
+      layout: [
+        {
+          blockType: 'hero',
+          badge: 'Filosofi & Nilai Layanan Kala',
+          headline: 'Tumbuh Berkembang Bersama Kala — Bidan Sahabat Bunda',
+          subheadline: 'Kala lahir dari pemahaman mendalam bahwa masa pasca-persalinan dan merawat bayi baru lahir adalah fase yang luar biasa indah, namun sekaligus rentan rasa cemas, lelah fisik, dan keraguan bagi orang tua baru.',
+          primaryCtaText: 'Hubungi Bidan Kala Sekarang',
+          primaryCtaMessage: 'Halo Bu Bidan, saya membaca halaman Tentang Kami dan ingin konsultasi jadwal homecare',
+          secondaryCtaText: 'Lihat Profil Tim Bidan →',
+          secondaryCtaHref: '/tim-bidan',
+          bgStyle: 'warm',
+        },
+        {
+          blockType: 'solutions',
+          title: 'Tiga Komitmen Utama Kala Homecare',
+          subtitle: 'Setiap kunjungan ke rumah Bunda dilandasi oleh standar etika profesi kebidanan dan kehangatan manusiawi.',
+          items: [
+            {
+              title: '01. 100% Bidan Bersertifikat',
+              description: 'Bukan sekadar terapis pijat umum. Semua tenaga yang datang ke rumah Bunda adalah lulusan kebidanan berizin resmi, menguasai ilmu anatomi bayi, tanda bahaya neonatal, dan fisiologi laktasi. ✓ Verifikasi Kemenkes RI',
+            },
+            {
+              title: '02. Zero Mom-Shaming',
+              description: 'Kami percaya tidak ada Bunda yang sempurna, yang ada hanyalah Bunda yang selalu berusaha memberikan yang terbaik. Kami hadir untuk memvalidasi rasa lelah, bukan menghakimi pilihan menyusui atau pola asuh. ✓ Ruang Aman & Nyaman',
+            },
+            {
+              title: '03. Higienitas Medis Ketat',
+              description: 'Kulit bayi baru lahir sangat sensitif. Kala menggunakan linen steril sekali pakai, sterilisasi alat sebelum tindakan, dan minyak murni food-grade tanpa pewangi sintetik yang aman jika tertelan. ✓ Minyak Food-Grade Alami',
+            },
+          ],
+        },
+        {
+          blockType: 'cta',
+          badge: 'Homecare Surabaya & Sidoarjo',
+          headline: 'Siap Merasakan Perawatan Hangat Bersama Bidan Kala?',
+          description: 'Konsultasikan kebutuhan Bunda dan si kecil hari ini. Tim kami melayani area Surabaya dan Sidoarjo setiap hari.',
+          buttonText: 'Hubungi Bidan Kala Sekarang',
+          buttonMessage: 'Halo Bu Bidan, saya membaca halaman Tentang Kami dan ingin konsultasi jadwal homecare',
+          footnote: 'Kunjungi juga halaman /tim-bidan untuk melihat profil lengkap bidan ber-STR kami.',
+        },
+      ],
+      _status: 'published',
+    },
+    {
+      title: 'Kebijakan Privasi & Perlindungan Data',
+      slug: 'kebijakan-privasi',
+      description: 'Kebijakan privasi resmi Kala Moms and Baby Spa. Transparansi perlindungan data kesehatan keluarga, penggunaan analitik website, dan komunikasi aman via WhatsApp.',
+      content: makeLexicalDoc([
+        lexicalParagraph('Selamat datang di situs resmi Kala Moms and Baby Spa ("Kala", "kami"). Kami sangat menghargai dan menjunjung tinggi privasi Bunda, buah hati, dan keluarga tercinta. Dokumen Kebijakan Privasi ini menjelaskan bagaimana kami mengumpulkan, menggunakan, menyimpan, dan melindungi informasi pribadi Anda saat mengakses website maupun saat berkomunikasi melalui kanal reservasi kami.'),
+        lexicalHeading('h2', '1. Informasi yang Kami Kumpulkan'),
+        lexicalParagraph('Kami membatasi pengumpulan data hanya pada hal-hal yang relevan untuk kebutuhan konsultasi kebidanan dan kenyamanan operasional homecare:'),
+        lexicalList([
+          'Data Teknis & Analitik Anonim: Data agregat seperti jenis perangkat, browser, halaman yang diakses, serta parameter kampanye (UTM) untuk mengukur performa situs.',
+          'Data Komunikasi & Reservasi (via WhatsApp): Nomor telepon, nama sapaan Bunda, nama/usia si kecil, serta alamat kunjungan di Surabaya atau Sidoarjo untuk penjadwalan bidan.',
+          'Informasi Riwayat Kesehatan Fisiologis: Riwayat singkat proses persalinan (normal/SC), keluhan bayi, atau kondisi laktasi dicatat secara tertutup demi keselamatan tindakan kebidanan.',
+        ]),
+        lexicalHeading('h2', '2. Penggunaan Kode Referensi dan Pelacakan Iklan'),
+        lexicalParagraph('Untuk memahami efektivitas konten edukasi kami, sistem mencatat asal halaman atau promo yang Anda akses. Kami tidak menempelkan pelacak pihak ketiga yang menjual data Anda ke jaringan iklan pihak luar.'),
+        lexicalHeading('h2', '3. Perlindungan & Kerahasiaan Data Medis'),
+        lexicalList([
+          'Data riwayat kesehatan dan alamat rumah Anda tidak akan pernah dijual, disewakan, atau dibagikan kepada pihak ketiga untuk tujuan pemasaran komersial.',
+          'Foto atau video dokumentasi tindakan bayi hanya dapat diambil dan ditayangkan bila telah memperoleh persetujuan tertulis eksplisit dari orang tua.',
+        ]),
+        lexicalHeading('h2', '4. Hak Anda atas Data Pribadi'),
+        lexicalList([
+          'Mengetahui data kontak apa saja yang tersimpan di sistem administrasi kami.',
+          'Meminta pembaruan atau koreksi data riwayat kunjungan rumah.',
+          'Meminta penghapusan nomor telepon dan riwayat obrolan dari kontak reservasi kami setelah layanan selesai.',
+        ]),
+        lexicalHeading('h2', '5. Kontak & Pertanyaan Privasi'),
+        lexicalParagraph('Bila Bunda memiliki pertanyaan, masukan, atau permohonan terkait privasi data, silakan menghubungi tim manajemen Kala melalui WhatsApp resmi atau Instagram @kala.babyspa (Area Operasional: Surabaya & Sidoarjo, Jawa Timur).'),
+      ]),
+      showWhatsAppCta: true,
+      whatsappCustomMessage: 'Halo Bu Bidan, saya mau tanya seputar kebijakan layanan Kala',
       pageType: 'standard' as const,
       pageLayout: 'default' as const,
       _status: 'published',
@@ -683,6 +825,84 @@ export async function seed() {
           refCode: pg.refCode,
           layout: (pg as any).layout || existing.docs[0].layout,
         },
+      })
+    }
+  }
+
+  // AG-001: 6b. Seed ServiceAreas (Area Jangkauan Homecare termasuk Surabaya Utara)
+  const initialServiceAreas = [
+    {
+      name: 'Surabaya Timur',
+      slug: 'surabaya-timur',
+      city: 'Surabaya' as const,
+      uniqueDescription: 'Area padat residensial keluarga muda Surabaya Timur meliputi Rungkut, Gunung Anyar, Sukolilo, Mulyorejo, dan sekitarnya. Terhubung cepat via jalur MERR (Middle East Ring Road) dan OERR.',
+      landmarks: [{ name: 'Galaxy Mall & MERR' }, { name: 'Rungkut Asri & Pandugo' }, { name: 'Klampis & Manyar' }, { name: 'Pakuwon City Laguna' }],
+      estimatedArrivalMinutes: '20-35 menit',
+      availableServices: [{ serviceName: 'Kala Bundle Duo (Mom & Baby)' }, { serviceName: 'Pijat Ceria Newborn' }, { serviceName: 'Pijat Laktasi & Oksitosin' }, { serviceName: 'Cukur Rambut & Pijat Selapanan' }],
+      active: true,
+    },
+    {
+      name: 'Surabaya Barat',
+      slug: 'surabaya-barat',
+      city: 'Surabaya' as const,
+      uniqueDescription: 'Kawasan pemukiman modern Surabaya Barat mencakup Wiyung, CitraLand, Graha Family, Sambikerep, HR Muhammad, hingga Pakuwon Mall. Tim bidan kami siap berkunjung tanpa Bunda perlu terjebak kemacetan Mayjen Sungkono.',
+      landmarks: [{ name: 'Pakuwon Mall & Supermall' }, { name: 'CitraLand Fresh Market' }, { name: 'Graha Family & Dian Istana' }, { name: 'Wiyung Royal Residence' }],
+      estimatedArrivalMinutes: '25-45 menit',
+      availableServices: [{ serviceName: 'Kala Bundle Duo' }, { serviceName: 'Pijat Ceria Newborn' }, { serviceName: 'Pijat Kolik & Kembung' }, { serviceName: 'Perawatan Tali Pusat & Mandi Bayi' }],
+      active: true,
+    },
+    {
+      name: 'Surabaya Selatan',
+      slug: 'surabaya-selatan',
+      city: 'Surabaya' as const,
+      uniqueDescription: 'Mencakup area Wonokromo, Ketintang, Gayungan, Pagesangan, Jemursari, hingga Kutisari. Akses cepat dekat jalur frontage Ahmad Yani memudahkan jadwal kunjungan homecare tepat waktu.',
+      landmarks: [{ name: 'Royal Plaza & Ahmad Yani' }, { name: 'Jemursari & Margorejo' }, { name: 'Ketintang & Gayungan' }, { name: 'Kutisari & Prapen' }],
+      estimatedArrivalMinutes: '25-40 menit',
+      availableServices: [{ serviceName: 'Kala Bundle Duo' }, { serviceName: 'Pijat Ceria Newborn' }, { serviceName: 'Pijat Nifas & Laktasi' }, { serviceName: 'Kala Bundle Selapan Full' }],
+      active: true,
+    },
+    {
+      name: 'Surabaya Pusat',
+      slug: 'surabaya-pusat',
+      city: 'Surabaya' as const,
+      uniqueDescription: 'Menjangkau kawasan jantung kota: Tegalsari, Gubeng, Genteng, Bubutan, dan sekitarnya. Cocok bagi Bunda bekerja maupun keluarga urban yang mengutamakan privasi dan kenyamanan homecare profesional.',
+      landmarks: [{ name: 'Tunjungan Plaza' }, { name: 'Stasiun Gubeng & Kertajaya' }, { name: 'Embong Malang & Basuki Rahmat' }, { name: 'Kusuma Bangsa' }],
+      estimatedArrivalMinutes: '25-40 menit',
+      availableServices: [{ serviceName: 'Kala Bundle Duo' }, { serviceName: 'Pijat Bayi Stimulasi' }, { serviceName: 'Pijat Laktasi' }, { name: 'Paket Newborn Care' }],
+      active: true,
+    },
+    {
+      name: 'Surabaya Utara',
+      slug: 'surabaya-utara',
+      city: 'Surabaya' as const,
+      uniqueDescription: 'Layanan homecare bidan menjangkau Tambaksari, Kenjeran, Semampir, Pabean Cantian, hingga kawasan perbatasan Jembatan Suramadu dengan protokol higienis tinggi.',
+      landmarks: [{ name: 'Kapas Krampung' }, { name: 'Kenjeran Park' }, { name: 'Perak Barat & Timur' }, { name: 'Plaza Marina / Kertajaya Indah' }],
+      estimatedArrivalMinutes: '30-50 menit',
+      availableServices: [{ serviceName: 'Pijat Ceria Newborn' }, { serviceName: 'Kala Bundle Duo' }, { serviceName: 'Cukur Rambut Bayi Steril' }, { serviceName: 'Perawatan Payudara Bengkak' }],
+      active: true,
+    },
+    {
+      name: 'Sidoarjo Kota & Sekitarnya',
+      slug: 'sidoarjo',
+      city: 'Sidoarjo' as const,
+      uniqueDescription: 'Menjangkau area Waru, Sedati, Aloha, Buduran, Gedangan, Candi, Sukodono, hingga Sidoarjo Kota. Akses mudah dari perbatasan Surabaya Selatan dengan waktu tempuh terukur dan bebas ribet keluar rumah.',
+      landmarks: [{ name: 'Bundaran Waru & Aloha' }, { name: 'Taman Pinang Indah' }, { name: 'Kahuripan Nirwana' }, { name: 'Juanda & Sedati' }],
+      estimatedArrivalMinutes: '25-45 menit',
+      availableServices: [{ serviceName: 'Kala Bundle Duo' }, { serviceName: 'Pijat Ceria Newborn' }, { serviceName: 'Kala Bundle Selapan Full' }, { serviceName: 'Pijat Terapi Kolik' }],
+      active: true,
+    },
+  ]
+
+  for (const area of initialServiceAreas) {
+    const existing = await payload.find({
+      collection: 'service-areas',
+      where: { slug: { equals: area.slug } },
+    })
+    if (existing.totalDocs === 0) {
+      console.log(`Seeding service area: ${area.name}`)
+      await (payload.create as any)({
+        collection: 'service-areas',
+        data: area,
       })
     }
   }

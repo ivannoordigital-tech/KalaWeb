@@ -2,7 +2,7 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import WhatsAppButton from '../../components/WhatsAppButton.astro';
 import { siteConfig } from '../../config/site';
-import { fetchPayloadServiceAreas, type PayloadServiceArea } from '../../lib/payload';
+import { allowFallback, fetchPayloadServiceAreas, type PayloadServiceArea } from '../../lib/payload';
 import { getSiteConfig } from '../../lib/site';
 
 export async function getStaticPaths() {
@@ -72,7 +72,13 @@ export async function getStaticPaths() {
     },
   ];
 
-  const areaList = cmsAreas.length > 0 ? cmsAreas : site.slug === 'main' ? fallbackAreas : [];
+  // AG-001: Di production gunakan 100% data CMS; di mode fallback (dev) pada site utama, gabungkan per-slug
+  const areaList = allowFallback && site.slug === 'main'
+    ? [
+        ...cmsAreas,
+        ...fallbackAreas.filter((fb) => !cmsAreas.some((c) => c.slug === fb.slug)),
+      ]
+    : cmsAreas;
 
   return areaList.map((area) => ({
     params: { slug: area.slug || area.id },

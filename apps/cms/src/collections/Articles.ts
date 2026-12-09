@@ -26,10 +26,11 @@ export const Articles: CollectionConfig = {
       return role === 'midwife_coordinator'
     },
     preview: (doc) => {
-      // PRV-001 & PRV-002: Pratinjau draft dan publik artikel edukasi
-      if (doc?.slug) {
+      // PRV-001 & PRV-002 & AG-002: Pratinjau draft dan publik artikel edukasi (mendukung nested fullSlug)
+      const targetPath = doc?.fullSlug || doc?.slug
+      if (targetPath) {
         const baseUrl = process.env.PREVIEW_BASE_URL || (process.env.NODE_ENV === 'production' ? 'https://kalababyspa.com' : 'http://localhost:4321')
-        return `${baseUrl}/preview/blog/${doc.slug}/`
+        return `${baseUrl}/preview/blog/${targetPath}/`
       }
       return null
     },
@@ -97,6 +98,39 @@ export const Articles: CollectionConfig = {
           req.payload.logger.warn({ warnings }, '[Article Validation Warnings]')
         }
 
+        // AG-002: Hitung nested fullSlug dari rantai Artikel Induk (parentPillar) + cegah circular loop
+        const currentSlug = String(data.slug || originalDoc?.slug || '').trim()
+        if (currentSlug) {
+          const parentRef = data.internalLinking?.parentPillar !== undefined
+            ? data.internalLinking.parentPillar
+            : originalDoc?.internalLinking?.parentPillar
+          const segments: string[] = [currentSlug]
+          const visited = new Set<string>()
+          if (originalDoc?.id) visited.add(String(originalDoc.id))
+
+          let nextParentId = typeof parentRef === 'object' && parentRef !== null ? parentRef.id : parentRef
+          let depthGuard = 0
+          while (nextParentId && depthGuard < 10) {
+            const parentKey = String(nextParentId)
+            if (visited.has(parentKey)) {
+              throw new APIError('Konflik Hierarki Artikel: Terdeteksi referensi melingkar (circular reference) pada Artikel Induk.', 400)
+            }
+            visited.add(parentKey)
+            const parentDoc: any = await req.payload.findByID({
+              collection: 'articles',
+              id: nextParentId,
+              depth: 0,
+              req,
+            }).catch(() => null)
+            if (!parentDoc?.slug) break
+            segments.unshift(String(parentDoc.slug).trim())
+            const grandParent = parentDoc.internalLinking?.parentPillar
+            nextParentId = typeof grandParent === 'object' && grandParent !== null ? grandParent.id : grandParent
+            depthGuard++
+          }
+          data.fullSlug = segments.join('/')
+        }
+
         try {
           const normalized = articleSeoAdapter(data)
           const audit = calculateSeoScore(normalized)
@@ -129,22 +163,47 @@ export const Articles: CollectionConfig = {
           triggerCloudflareDeploy({ resource: 'Articles', action: 'publish', slug: doc.slug, ...deployTarget })
         }
 
-        // DAT-007: Otomatis buat pengalihan URL 301 saat slug berubah
-        if (previousDoc?.slug && doc.slug && previousDoc.slug !== doc.slug) {
+        // DAT-007 & AG-002: Otomatis buat pengalihan URL 301 saat slug atau parent berubah + cascade ke artikel anak
+        const prevPath = previousDoc?.fullSlug || previousDoc?.slug
+        const nextPath = doc.fullSlug || doc.slug
+        if (prevPath && nextPath && prevPath !== nextPath) {
           try {
             await req.payload.create({
               collection: 'redirects',
               data: {
-                from: `/blog/${previousDoc.slug}`,
-                to: `/blog/${doc.slug}`,
+                from: `/blog/${prevPath}`,
+                to: `/blog/${nextPath}`,
                 type: '301',
                 active: true,
                 ...((doc as any).site ? { site: (doc as any).site } : {}),
+                notes: 'Auto-redirect perubahan slug/hierarki nested post (AG-002)',
               },
+              req,
             })
-            req.payload.logger.info(`[Auto-Redirect] Dibuat redirect /blog/${previousDoc.slug} -> /blog/${doc.slug}`)
+            req.payload.logger.info(`[Auto-Redirect] Dibuat redirect /blog/${prevPath} -> /blog/${nextPath}`)
           } catch (e: any) {
             req.payload.logger.warn(`[Auto-Redirect] Gagal membuat redirect: ${e.message}`)
+          }
+
+          // Cascade pembaruan fullSlug ke seluruh artikel anak langsung
+          try {
+            const children = await req.payload.find({
+              collection: 'articles',
+              where: { 'internalLinking.parentPillar': { equals: doc.id } },
+              depth: 0,
+              limit: 100,
+              req,
+            })
+            for (const child of children.docs) {
+              await req.payload.update({
+                collection: 'articles',
+                id: child.id,
+                data: { slug: child.slug },
+                req,
+              })
+            }
+          } catch (e: any) {
+            req.payload.logger.warn(`[AG-002 Cascade] Gagal memperbarui fullSlug artikel anak: ${e.message}`)
           }
         }
       },
@@ -250,10 +309,10 @@ export const Articles: CollectionConfig = {
                   type: 'relationship',
                   relationTo: 'articles',
                   hasMany: false,
-                  label: 'Artikel Induk Topik',
+                  label: 'Artikel Induk (Nested Parent)',
+                  filterOptions: ({ id }) => (id ? { id: { not_equals: id } } : true),
                   admin: {
-                    condition: (data, siblingData) => !siblingData?.isPillarArticle,
-                    description: 'Pilih artikel pilar yang menjadi induk dari artikel pendukung ini.',
+                    description: 'AG-002: Pilih artikel induk untuk membuat struktur bertingkat (nested post / topic cluster). URL otomatis menjadi /blog/[slug-induk]/[slug-artikel].',
                   },
                 },
                 {
@@ -412,6 +471,18 @@ export const Articles: CollectionConfig = {
         position: 'sidebar',
         description: 'Alamat URL artikel (otomatis terisi dari judul jika kosong).',
         placeholder: 'cara-mengatasi-bayi-kolik',
+      },
+    },
+    {
+      name: 'fullSlug',
+      type: 'text',
+      unique: true,
+      index: true,
+      label: 'URL Nested Otomatis (/blog/[fullSlug])',
+      admin: {
+        position: 'sidebar',
+        readOnly: true,
+        description: 'AG-002: Terbentuk otomatis dari Artikel Induk + Slug untuk struktur URL SEO bertingkat.',
       },
     },
     {

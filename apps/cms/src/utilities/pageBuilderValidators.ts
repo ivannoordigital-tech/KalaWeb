@@ -22,8 +22,6 @@ export const RESERVED_PAGE_SLUGS = [
   'lp',
   'sales',
   'segera-hadir',
-  'tentang-kami',
-  'kebijakan-privasi',
   'tim-bidan',
   '404',
   'rss.xml',

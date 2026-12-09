@@ -241,7 +241,7 @@ export interface Article {
      */
     isPillarArticle?: boolean | null;
     /**
-     * Pilih artikel pilar yang menjadi induk dari artikel pendukung ini.
+     * AG-002: Pilih artikel induk untuk membuat struktur bertingkat (nested post / topic cluster). URL otomatis menjadi /blog/[slug-induk]/[slug-artikel].
      */
     parentPillar?: (number | null) | Article;
     /**
@@ -308,6 +308,10 @@ export interface Article {
    * Alamat URL artikel (otomatis terisi dari judul jika kosong).
    */
   slug: string;
+  /**
+   * AG-002: Terbentuk otomatis dari Artikel Induk + Slug untuk struktur URL SEO bertingkat.
+   */
+  fullSlug?: string | null;
   category: 'bayi' | 'ibu-menyusui' | 'layanan' | 'kehamilan';
   /**
    * Skor kesehatan SEO (0 - 100) yang dihitung otomatis saat dokumen disimpan.
@@ -7747,6 +7751,7 @@ export interface ArticlesSelect<T extends boolean = true> {
   updatedDate?: T;
   site?: T;
   slug?: T;
+  fullSlug?: T;
   category?: T;
   seoScore?: T;
   seoAudit?:

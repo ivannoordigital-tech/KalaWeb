@@ -2,7 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import WhatsAppButton from '../components/WhatsAppButton.astro';
 import BlockRenderer from '../components/blocks/BlockRenderer.astro';
-import { fetchPayloadPages, mediaUrl, mediaAlt, type PayloadPage } from '../lib/payload';
+import { allowFallback, fetchPayloadPages, mediaUrl, mediaAlt, type PayloadPage } from '../lib/payload';
 import { getSiteConfig } from '../lib/site';
 import { renderLexicalToHtml } from '../lib/lexical';
 
@@ -18,8 +18,6 @@ export async function getStaticPaths() {
     'home',
     '404',
     'segera-hadir',
-    'tentang-kami',
-    'kebijakan-privasi',
     'tim-bidan',
     'layanan',
     'area',
@@ -37,9 +35,29 @@ export async function getStaticPaths() {
       showWhatsAppCta: true,
       whatsappCustomMessage: 'Halo Bu Bidan, saya ingin berkonsultasi mengenai ketentuan layanan',
     },
+    {
+      title: 'Tentang Kami',
+      slug: 'tentang-kami',
+      description: 'Mengenal Kala Moms and Baby Spa: Layanan homecare ibu dan bayi berstandar medis oleh bidan profesional ber-STR resmi di Surabaya dan Sidoarjo dengan prinsip zero mom-shaming.',
+      showWhatsAppCta: true,
+      whatsappCustomMessage: 'Halo Bu Bidan, saya membaca halaman Tentang Kami dan ingin konsultasi jadwal homecare',
+    },
+    {
+      title: 'Kebijakan Privasi & Perlindungan Data',
+      slug: 'kebijakan-privasi',
+      description: 'Kebijakan privasi resmi Kala Moms and Baby Spa. Transparansi perlindungan data kesehatan keluarga, penggunaan analitik website, dan komunikasi aman via WhatsApp.',
+      showWhatsAppCta: true,
+      whatsappCustomMessage: 'Halo Bu Bidan, saya mau tanya seputar kebijakan layanan Kala',
+    },
   ];
 
-  const rawList = cmsPages.length > 0 ? cmsPages : fallbackPages;
+  // AG-001: Di production gunakan 100% data CMS; fallback hanya untuk dev/ALLOW_FALLBACK
+  const rawList = allowFallback
+    ? [
+        ...cmsPages,
+        ...fallbackPages.filter((fb) => !cmsPages.some((c) => c.slug === fb.slug)),
+      ]
+    : cmsPages;
   const validPages = rawList.filter((p) => p.slug && !reservedSlugs.has(p.slug) && (p as any).pageType !== 'landing' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(p.slug) && p.slug !== 'babyMassage');
 
   return validPages.map((page) => ({
