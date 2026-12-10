@@ -216,3 +216,85 @@ Bot WA memanggil CMS via internal Docker URL:
 | **Ops Admin** | Jadwal Bidan, Verifikasi Order WA | Grup WA Operasional |
 | **Bidan Koordinator** | Validasi Konten Medis & STR | WA Medis |
 | **Marketing Lead** | Kampanye Ads, GTM, Meta Pixel | WA Marketing |
+
+---
+
+## 8. Audit Cepat Keamanan, Preview & Deploy (T0.7 — 10 Des 2026)
+
+| Item Audit | Hasil Pemeriksaan Repo & `.env.example` | Tindak Lanjut |
+| :--- | :--- | :--- |
+| **Secret di Git** | Hanya `apps/cms/.env.example` dan `apps/web-kala/.env.example` yang ter-track (`git ls-files "*.env*"`); tidak ada `.env` produksi di repo. | Tetap rotasi `PAYLOAD_SECRET`, `PREVIEW_SECRET`, `CMS_BOT_API_KEY`, dan password DB pada jadwal maintenance. |
+| **Preview Token & URL** | `PREVIEW_BASE_URL` dan `PREVIEW_SECRET` terdokumentasi di `apps/cms/.env.example` dan `apps/web-kala/.env.example`; `endpoints/preview.ts` mewajibkan `PREVIEW_SECRET` dan memakai `PREVIEW_BASE_URL`. | Pastikan `PREVIEW_BASE_URL` dan `PREVIEW_SECRET` identik antara CMS dan Cloudflare Pages production. |
+| **Unpublish & Delete Deploy** | `Articles`, `Pages`, `LandingPages`, `Services`, `ServiceAreas`, `Midwives`, `Testimonials`, `FAQ`, `Redirects`, `BlockTemplates`, dan `SiteHomeSettings` seluruhnya memanggil `triggerCloudflareDeploy` di `afterChange` (termasuk `unpublish`) dan `afterDelete`. | Terverifikasi di kode; uji E2E unpublish setelah deploy berikutnya. |
+| **Single Source Artikel** | `ARTICLES_CMS_ONLY` ditambahkan di `apps/web-kala/.env.example` (default `false` untuk transisi). | Jalankan `npm run import:articles --workspace=cms-kala` di CMS, lalu set `ARTICLES_CMS_ONLY=true` di Cloudflare Pages production. |
+
+---
+
+## 9. Konsolidasi Landing & Media (T4.1–T4.6 — 10 Des 2026)
+
+### 9.1 Satu sumber landing page
+
+`LandingPages` legacy sudah dipensiunkan. Semua halaman promosi sekarang hidup di koleksi **Pages** dengan `pageType = landing` dan URL `/sales/[slug]`.
+
+| Langkah | Perintah | Catatan |
+| :--- | :--- | :--- |
+| Simulasi migrasi | `npm run migrate:landing:dry --workspace=cms-kala` | Read-only. Jika DB tidak aktif, memakai data sampel dan **bukan** verifikasi data nyata. |
+| Eksekusi migrasi | `npm run migrate:landing --workspace=cms-kala` | Idempotent, matching `(site, slug)`. Tidak menimpa halaman non-landing. |
+| Verifikasi pasca-migrasi | `npm run migrate:landing:verify --workspace=cms-kala` | Gagal (exit 1) jika ada slug legacy yang belum ada atau duplikat. |
+| Regression kontrak | `npm run test:landing-consolidation --workspace=cms-kala` | 45 assertion: mapping blok, status, site, Media, flag. |
+
+Catatan operasional:
+
+- Script migrasi menyalakan `LANDING_PAGES_LEGACY=true` untuk prosesnya sendiri, jadi tetap bisa membaca arsip meskipun produksi sudah mematikan legacy.
+- Tabel `landing_pages` **tidak dihapus**. Tabel disimpan sebagai arsip minimal 1 rilis; migrasi destruktif dilakukan terpisah setelah rollback tidak lagi dibutuhkan.
+- Jangan menjalankan migrasi langsung ke produksi. Urutan: staging → site `ads` → `main`.
+
+### 9.2 Feature flag & rollback
+
+Hanya ada **satu** flag: `LANDING_PAGES_LEGACY`.
+
+| Nilai | Efek |
+| :--- | :--- |
+| `false` (default) | Koleksi `landing-pages` tidak terdaftar di CMS; `/sales/*` hanya membaca Pages. |
+| `true` | Koleksi legacy terdaftar kembali; `/sales/*` memberi prioritas pada data legacy (rollback darurat). |
+
+Rollback darurat:
+
+1. Set `LANDING_PAGES_LEGACY=true` di environment **cms-kala** dan **web-kala** (nilainya harus sama).
+2. Deploy ulang CMS + web.
+3. Jalankan smoke test `/sales/bayi-kolik`, `/sales/pijat-newborn`, `/sales/reservasi-online`.
+4. Setelah pulih, kembalikan ke `false` dan jalankan `migrate:landing:verify`.
+
+### 9.3 Media: alt, folder, crop, WebP
+
+- `Media.alt` wajib dan minimal 3 karakter (divalidasi di server, bukan hanya UI).
+- Folder media: `baby-newborn`, `moms-lactation`, `midwives-clinic`, `documents`, `banners-promo`, `general`.
+- Crop + focal point aktif; upload baru otomatis dikonversi ke WebP (`quality 85`), thumbnail `400×300` WebP.
+
+Audit:
+
+| Perintah | Cakupan |
+| :--- | :--- |
+| `npm run audit:media --workspace=cms-kala` | Semua media (bukan hanya 50), alt gambar, URL 404. |
+| `npm run audit:media:pages --workspace=cms-kala` | Audit halaman hasil build (hingga 50): `<img>` tanpa alt + aset 404. Tidak butuh DB. Tambahkan `--with-media` untuk sekaligus mengaudit pustaka media. |
+| `npm run test:media` | Audit `dist/` tanpa network: URL media relatif bocor, aset lokal hilang, alt kosong. |
+
+Pixel pelacakan 1×1 (Meta/GA/TikTok) otomatis dikecualikan dari kewajiban alt.
+
+### 9.4 Visual regression `/sales/*`
+
+```bash
+npm run build --workspace=web-kala
+npm run test:visual:sales          # Playwright test runner (Chrome sistem)
+npm run screenshot:sales           # screenshot manual desktop + mobile
+```
+
+`test:visual:sales` memeriksa semua rute `/sales/*` yang ada di `dist/`: status < 400, H1 terlihat, tidak ada horizontal overflow, tidak ada error JavaScript, dan semua `<img>` konten punya `alt`. Screenshot dilampirkan ke test report.
+
+### 9.5 Gate Fase 4
+
+- [ ] `migrate:landing:verify` exit 0 (semua slug legacy ada tepat satu di Pages).
+- [ ] `test:media` lulus (0 alt kosong, 0 aset hilang).
+- [ ] `audit:media:pages` lulus pada 50 halaman teratas.
+- [ ] `test:visual:sales` lulus desktop + mobile.
+- [ ] Dashboard CMS tidak menampilkan menu Landing Page legacy.

@@ -19,12 +19,30 @@ interface BlogCard {
 const site = await getSiteConfig();
 const cmsArticles = await fetchPayloadArticles(site.id || undefined);
 const treeMetaMap = buildArticleTreeMetadata(cmsArticles);
+const articlesCmsOnly =
+  process.env.ARTICLES_CMS_ONLY === 'true' || import.meta.env.ARTICLES_CMS_ONLY === 'true';
 
-// Fallback Markdown hanya dipakai selama transisi / saat CMS belum berisi artikel.
-// Di production, kegagalan fetch CMS akan menggagalkan build (fail-safe).
-const markdownPosts = await getCollection('blog', ({ data }) => !data.draft);
+if (articlesCmsOnly && cmsArticles.length === 0 && (!site.slug || site.slug === 'main')) {
+  throw new Error(
+    `[ARTICLES_CMS_ONLY] Tidak ada artikel terbit di CMS untuk situs "${site.slug || 'main'}". ` +
+      'Pastikan artikel sudah diimpor (npm run import:articles) dan berstatus published.'
+  );
+}
+
+// Fallback Markdown hanya dipakai saat ARTICLES_CMS_ONLY !== 'true' selama transisi.
+const markdownPosts = articlesCmsOnly
+  ? []
+  : await getCollection('blog', ({ data }) => !data.draft);
 
 const cmsSlugs = new Set(cmsArticles.map((article) => article.slug));
+const fallbackMarkdownPosts = markdownPosts.filter((post) => !cmsSlugs.has(post.slug));
+
+if (fallbackMarkdownPosts.length > 0) {
+  console.warn(
+    `[blog/index] Menggunakan fallback Markdown untuk ${fallbackMarkdownPosts.length} artikel: ` +
+      fallbackMarkdownPosts.map((p) => p.slug).join(', ')
+  );
+}
 
 const posts: BlogCard[] = [
   ...cmsArticles.map((article) => {
@@ -40,20 +58,16 @@ const posts: BlogCard[] = [
       heroImageAlt: article.heroImageAlt,
     };
   }),
-  // Artikel Markdown yang belum ada di CMS tetap tampil agar tidak hilang
-  // selama masa transisi.
-  ...markdownPosts
-    .filter((post) => !cmsSlugs.has(post.slug))
-    .map((post) => ({
-      slug: post.slug,
-      title: post.data.title,
-      description: post.data.description,
-      category: post.data.category,
-      pubDate: post.data.pubDate,
-      author: post.data.author,
-      heroImage: mediaUrl(post.data.heroImage),
-      heroImageAlt: post.data.heroImageAlt,
-    })),
+  ...fallbackMarkdownPosts.map((post) => ({
+    slug: post.slug,
+    title: post.data.title,
+    description: post.data.description,
+    category: post.data.category,
+    pubDate: post.data.pubDate,
+    author: post.data.author,
+    heroImage: mediaUrl(post.data.heroImage),
+    heroImageAlt: post.data.heroImageAlt,
+  })),
 ];
 
 const sortedPosts = posts.sort((a, b) => b.pubDate.valueOf() - a.pubDate.valueOf());

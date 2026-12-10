@@ -16,6 +16,9 @@ export const Midwives: CollectionConfig = {
     group: 'Layanan & Klinik',
     useAsTitle: 'name',
     baseFilter: activeSiteFilter(),
+    components: {
+      beforeList: ['/components/admin/SiteContextBanner#SiteContextBanner'],
+    },
     defaultColumns: ['name', 'site', 'title', 'strNumber', 'experienceYears', 'active'],
     hidden: ({ user }) => {
       const role = getUserRole(user);

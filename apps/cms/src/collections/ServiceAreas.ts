@@ -16,18 +16,18 @@ export const ServiceAreas: CollectionConfig = {
     group: 'Layanan & Klinik',
     useAsTitle: 'name',
     baseFilter: activeSiteFilter(),
+    components: {
+      beforeList: ['/components/admin/SiteContextBanner#SiteContextBanner'],
+    },
     defaultColumns: ['name', 'site', 'city', 'estimatedArrivalMinutes', 'active'],
     hidden: ({ user }) => {
       const role = getUserRole(user);
       return role === 'author' || role === 'midwife_coordinator';
     },
     preview: (doc) => {
-      // PRV-002: Pratinjau jangkauan wilayah homecare
-      if (doc?.slug) {
-        const baseUrl = process.env.PREVIEW_BASE_URL || (process.env.NODE_ENV === 'production' ? 'https://kalababyspa.com' : 'http://localhost:4321');
-        return `${baseUrl}/preview/area/${doc.slug}/`;
-      }
-      return null;
+      if (!doc?.id) return null;
+      const cmsUrl = process.env.NEXT_PUBLIC_SERVER_URL || 'https://admin.kalababyspa.com';
+      return `${cmsUrl}/api/preview-redirect?collection=service-areas&id=${doc.id}`;
     },
   },
   access: {

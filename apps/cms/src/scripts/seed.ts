@@ -587,27 +587,31 @@ export async function seed() {
     },
   ]
 
-  for (const lp of initialLandingPages) {
-    const existing = await payload.find({
-      collection: 'landing-pages',
-      where: { slug: { equals: lp.slug } },
-    })
-    if (existing.totalDocs === 0) {
-      console.log(`Seeding landing page: ${lp.title}`)
-      await (payload.create as any)({
+  if ((payload.collections as any)?.['landing-pages']) {
+    for (const lp of initialLandingPages) {
+      const existing = await (payload.find as any)({
         collection: 'landing-pages',
-        data: lp,
+        where: { slug: { equals: lp.slug } },
       })
-    } else if ((lp as any).layout && existing.docs[0]) {
-      console.log(`Updating landing page with layout: ${lp.title}`)
-      await (payload.update as any)({
-        collection: 'landing-pages',
-        id: existing.docs[0].id,
-        data: {
-          layout: (lp as any).layout,
-        },
-      })
+      if (existing.totalDocs === 0) {
+        console.log(`Seeding landing page: ${lp.title}`)
+        await (payload.create as any)({
+          collection: 'landing-pages',
+          data: lp,
+        })
+      } else if ((lp as any).layout && existing.docs[0]) {
+        console.log(`Updating landing page with layout: ${lp.title}`)
+        await (payload.update as any)({
+          collection: 'landing-pages',
+          id: existing.docs[0].id,
+          data: {
+            layout: (lp as any).layout,
+          },
+        })
+      }
     }
+  } else {
+    console.log('ℹ️ Koleksi landing-pages legacy nonaktif; seed landing dilewati (Pages tetap di-seed).')
   }
 
   // 6. Seed Custom Pages (Unified: Theme & Canvas Sales Pages)

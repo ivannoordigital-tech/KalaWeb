@@ -1,90 +1,24 @@
 ---
+export const prerender = false;
+
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import WhatsAppButton from '../../../components/WhatsAppButton.astro';
 import { siteConfig } from '../../../config/site';
-import { fetchPayloadServiceAreas, type PayloadServiceArea } from '../../../lib/payload';
-import { getSiteConfig } from '../../../lib/site';
+import { type PayloadServiceArea } from '../../../lib/payload';
+import { loadPreviewDraftOrError } from '../../../lib/preview';
 
-export async function getStaticPaths() {
-  const site = await getSiteConfig();
-  const cmsAreas = await fetchPayloadServiceAreas(site.id || undefined);
-
-  const fallbackAreas: PayloadServiceArea[] = [
-    {
-      id: 'surabaya-timur',
-      name: 'Surabaya Timur',
-      slug: 'surabaya-timur',
-      city: 'Surabaya',
-      uniqueDescription: 'Area padat residensial keluarga muda Surabaya Timur meliputi Rungkut, Gunung Anyar, Sukolilo, Mulyorejo, dan sekitarnya.',
-      landmarks: [{ name: 'Galaxy Mall & MERR' }, { name: 'Rungkut Asri & Pandugo' }],
-      estimatedArrivalMinutes: '20-35 menit',
-      availableServices: [{ serviceName: 'Kala Bundle Duo (Mom & Baby)' }, { serviceName: 'Pijat Ceria Newborn' }],
-    },
-    {
-      id: 'surabaya-barat',
-      name: 'Surabaya Barat',
-      slug: 'surabaya-barat',
-      city: 'Surabaya',
-      uniqueDescription: 'Kawasan pemukiman modern Surabaya Barat mencakup Wiyung, CitraLand, Graha Family, Sambikerep, HR Muhammad, hingga Pakuwon Mall.',
-      landmarks: [{ name: 'Pakuwon Mall & Supermall' }, { name: 'CitraLand Fresh Market' }],
-      estimatedArrivalMinutes: '25-45 menit',
-      availableServices: [{ serviceName: 'Kala Bundle Duo' }, { serviceName: 'Pijat Ceria Newborn' }],
-    },
-    {
-      id: 'surabaya-selatan',
-      name: 'Surabaya Selatan',
-      slug: 'surabaya-selatan',
-      city: 'Surabaya',
-      uniqueDescription: 'Mencakup area Wonokromo, Ketintang, Gayungan, Pagesangan, Jemursari, hingga Kutisari.',
-      landmarks: [{ name: 'Royal Plaza & Ahmad Yani' }, { name: 'Jemursari & Margorejo' }],
-      estimatedArrivalMinutes: '25-40 menit',
-      availableServices: [{ serviceName: 'Kala Bundle Duo' }, { serviceName: 'Pijat Ceria Newborn' }],
-    },
-    {
-      id: 'surabaya-pusat',
-      name: 'Surabaya Pusat',
-      slug: 'surabaya-pusat',
-      city: 'Surabaya',
-      uniqueDescription: 'Menjangkau kawasan jantung kota: Tegalsari, Gubeng, Genteng, Bubutan, dan sekitarnya.',
-      landmarks: [{ name: 'Tunjungan Plaza' }, { name: 'Stasiun Gubeng & Kertajaya' }],
-      estimatedArrivalMinutes: '25-40 menit',
-      availableServices: [{ serviceName: 'Kala Bundle Duo' }, { serviceName: 'Pijat Bayi Stimulasi' }],
-    },
-    {
-      id: 'surabaya-utara',
-      name: 'Surabaya Utara',
-      slug: 'surabaya-utara',
-      city: 'Surabaya',
-      uniqueDescription: 'Layanan homecare bidan menjangkau Tambaksari, Kenjeran, Semampir, Pabean Cantian, hingga jembatan Suramadu.',
-      landmarks: [{ name: 'Kapas Krampung' }, { name: 'Kenjeran Park' }],
-      estimatedArrivalMinutes: '30-50 menit',
-      availableServices: [{ serviceName: 'Pijat Ceria Newborn' }, { serviceName: 'Kala Bundle Duo' }],
-    },
-    {
-      id: 'sidoarjo-kota',
-      name: 'Sidoarjo Kota & Waru',
-      slug: 'sidoarjo-kota',
-      city: 'Sidoarjo',
-      uniqueDescription: 'Layanan homecare menjangkau Waru, Sedati, Buduran, Candi, hingga perumahan Kahuripan Nirwana.',
-      landmarks: [{ name: 'Bunderan Waru & Aloha' }, { name: 'Alun-alun Sidoarjo' }],
-      estimatedArrivalMinutes: '20-40 menit',
-      availableServices: [{ serviceName: 'Kala Bundle Duo' }, { serviceName: 'Pijat Ceria Newborn' }],
-    },
-  ];
-
-  const areaList = cmsAreas.length > 0 ? cmsAreas : fallbackAreas;
-
-  return areaList.map((area) => ({
-    params: { slug: area.slug || area.id },
-    props: { area },
-  }));
+const token = Astro.url.searchParams.get('token');
+const runtimeEnv = (Astro.locals as any)?.runtime?.env || import.meta.env;
+const previewResult = await loadPreviewDraftOrError(token, runtimeEnv);
+if (previewResult.errorResponse) {
+  return previewResult.errorResponse;
 }
 
-interface Props {
-  area: PayloadServiceArea;
-}
+Astro.response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
 
-const { area } = Astro.props;
+const area = previewResult.doc as PayloadServiceArea;
 const PAYLOAD_URL = import.meta.env.PAYLOAD_URL || 'https://admin.kalababyspa.com';
 const editorHref = `${PAYLOAD_URL}/admin/collections/service-areas`;
 ---

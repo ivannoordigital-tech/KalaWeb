@@ -21,6 +21,11 @@
     "test:contract": "node apps/automation/test/contract.test.mjs",
     "test:articles": "node scripts/verify-articles.mjs",
     "test:landing": "node scripts/verify-landing-pages.mjs",
+    "test:landing-consolidation": "npm run test:landing-consolidation --workspace=cms-kala",
+    "test:visual:sales": "playwright test tests/e2e/sales-visual.spec.ts",
+    "screenshot:sales": "node apps/web-kala/scripts/visual-regression-sales.mjs",
+    "audit:media": "npm run audit:media --workspace=cms-kala",
+    "audit:media:pages": "npm run audit:media:pages --workspace=cms-kala",
     "test:htmlblock-layout": "tsx apps/web-kala/src/lib/htmlBlockLayout.test.ts",
     "test:html-safety": "npm run test:html-safety --workspace=cms-kala",
     "check:landing-css": "node scripts/check-landing-css.mjs",
@@ -41,6 +46,7 @@
     "seed:landing-ads:dry": "npm run seed:landing-ads:dry --workspace=cms-kala",
     "seed:landing-ads:force": "npm run seed:landing-ads:force --workspace=cms-kala",
     "migrate:landing:dry": "cross-env DRY_RUN=true NODE_OPTIONS=--no-deprecation tsx --env-file=apps/cms/.env apps/cms/src/scripts/migrate-landing-pages.ts",
+    "migrate:landing:verify": "cross-env NODE_OPTIONS=--no-deprecation tsx --env-file=apps/cms/.env apps/cms/src/scripts/migrate-landing-pages.ts --verify",
     "preview": "npm run preview --workspace=web-kala"
   },
   "devDependencies": {

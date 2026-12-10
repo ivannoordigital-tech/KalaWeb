@@ -65,9 +65,39 @@ export const PageTemplates: CollectionConfig = {
         { label: 'Ibu Menyusui & Laktasi', value: 'laktasi' },
         { label: 'Tradisi & Selapanan', value: 'selapanan' },
         { label: 'Promo Spesial / Seasonal', value: 'promo' },
+        { label: 'Halaman Informasi Umum', value: 'informasi' },
       ],
       admin: {
         position: 'sidebar',
+      },
+    },
+    {
+      name: 'defaultPageType',
+      type: 'select',
+      label: 'Tipe Halaman Default',
+      defaultValue: 'landing',
+      options: [
+        { label: 'Halaman Informasi Umum (standard)', value: 'standard' },
+        { label: 'Halaman Penawaran / Iklan (landing)', value: 'landing' },
+      ],
+      admin: {
+        position: 'sidebar',
+        description: 'Tipe halaman otomatis saat membuat halaman dari template ini.',
+      },
+    },
+    {
+      name: 'defaultPageLayout',
+      type: 'select',
+      label: 'Preset Tata Letak Default',
+      defaultValue: 'canvas',
+      options: [
+        { label: 'Standar Website (dengan navbar & footer)', value: 'default' },
+        { label: 'Kanvas Bersih (tanpa navbar & footer)', value: 'canvas' },
+        { label: 'Lebar Penuh Layar', value: 'full_width' },
+      ],
+      admin: {
+        position: 'sidebar',
+        description: 'Preset layout otomatis saat membuat halaman dari template ini.',
       },
     },
     {

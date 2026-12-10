@@ -3,7 +3,35 @@ import { SignJWT, jwtVerify } from 'jose';
 import { getUserRole } from '../access/roles';
 
 // Role `preview` sengaja TIDAK ada di sini: akun mesin tidak boleh membuat token preview.
-const ALLOWED_ROLES = ['superadmin', 'operator', 'marketing', 'seo'];
+const ALLOWED_ROLES = ['superadmin', 'operator', 'marketing', 'seo', 'author'];
+const PREVIEWABLE_COLLECTIONS = [
+  'pages',
+  'landing-pages',
+  'articles',
+  'services',
+  'service-areas',
+] as const;
+type PreviewableCollection = (typeof PREVIEWABLE_COLLECTIONS)[number];
+
+function isPreviewableCollection(value: string | null | undefined): value is PreviewableCollection {
+  return Boolean(value && (PREVIEWABLE_COLLECTIONS as readonly string[]).includes(value));
+}
+
+function buildPreviewPath(collection: PreviewableCollection, doc: any): string {
+  if (collection === 'landing-pages' || (collection === 'pages' && doc.pageType === 'landing')) {
+    return `/editor-view/sales/${doc.slug}`;
+  }
+  if (collection === 'articles') {
+    return `/preview/blog/${doc.fullSlug || doc.slug}`;
+  }
+  if (collection === 'services') {
+    return `/preview/layanan/${doc.slug}`;
+  }
+  if (collection === 'service-areas') {
+    return `/preview/area/${doc.slug}`;
+  }
+  return `/editor-view/${doc.slug}`;
+}
 
 /**
  * Helper to generate signed preview token and redirect URL
@@ -27,19 +55,22 @@ async function generatePreviewData(req: any) {
   }
 
   const url = new URL(req.url, 'http://localhost:3000');
-  const collection = url.searchParams.get('collection') as 'landing-pages' | 'pages';
+  const collection = url.searchParams.get('collection');
   const id = url.searchParams.get('id');
 
   if (!collection || !id) {
     return { error: 'Bad Request: Parameter collection dan id wajib disertakan.', status: 400 };
   }
 
-  if (collection !== 'landing-pages' && collection !== 'pages') {
-    return { error: 'Bad Request: Koleksi hanya boleh landing-pages atau pages.', status: 400 };
+  if (!isPreviewableCollection(collection)) {
+    return {
+      error: `Bad Request: Koleksi harus salah satu dari: ${PREVIEWABLE_COLLECTIONS.join(', ')}.`,
+      status: 400,
+    };
   }
 
   try {
-    const doc = await req.payload.findByID({
+    const doc = await (req.payload.findByID as any)({
       collection,
       id,
       draft: true,
@@ -71,10 +102,8 @@ async function generatePreviewData(req: any) {
       .sign(key);
 
     const baseUrl = process.env.PREVIEW_BASE_URL || 'http://localhost:4321';
-    const isLandingPage =
-      collection === 'landing-pages' || (collection === 'pages' && doc.pageType === 'landing');
-    const prefix = isLandingPage ? '/editor-view/sales' : '/editor-view';
-    const previewUrl = `${baseUrl}${prefix}/${doc.slug}?token=${token}`;
+    const previewPath = buildPreviewPath(collection, doc);
+    const previewUrl = `${baseUrl}${previewPath}?token=${token}`;
 
     return { previewUrl, token, doc };
   } catch (err) {
@@ -160,12 +189,12 @@ export const previewEndpoints: Endpoint[] = [
       const collection = payload.collection;
       const id = payload.sub;
 
-      if (!id || (collection !== 'pages' && collection !== 'landing-pages')) {
+      if (!id || !isPreviewableCollection(collection)) {
         return json({ error: 'Token pratinjau tidak lengkap.' }, 400);
       }
 
       try {
-        const doc = await req.payload.findByID({
+        const doc = await (req.payload.findByID as any)({
           collection,
           id,
           draft: true,

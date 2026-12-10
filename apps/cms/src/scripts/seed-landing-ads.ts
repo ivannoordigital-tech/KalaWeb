@@ -103,12 +103,24 @@ async function main() {
     return block
   })
 
+  const siteRes = await payload.find({
+    collection: 'sites',
+    where: { slug: { in: ['ads', 'main'] } },
+    limit: 5,
+    depth: 0,
+    overrideAccess: true,
+  })
+  const adsSite = siteRes.docs.find((s: any) => s.slug === 'ads') || siteRes.docs[0]
+  if (!adsSite?.id) {
+    throw new Error('[seed-landing-ads] Site "ads" atau "main" tidak ditemukan.')
+  }
+
   const pageData = {
     title: 'Kala Baby Spa – Promo Treatment Pertama',
     slug,
+    site: adsSite.id,
     pageType: 'landing' as const,
     pageLayout: 'canvas' as const,
-    editorMode: 'builder' as const,
     refCode,
     variant: 'A' as const,
     activePixels: ['meta'] as ('meta' | 'google' | 'tiktok')[],

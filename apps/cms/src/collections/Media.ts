@@ -21,6 +21,9 @@ export const Media: CollectionConfig = {
     group: 'Konten & Blog',
     useAsTitle: 'alt',
     baseFilter: activeSiteFilter({ includeGlobal: true }),
+    components: {
+      beforeList: ['/components/admin/SiteContextBanner#SiteContextBanner'],
+    },
     defaultColumns: ['alt', 'site', 'folder', 'filename', 'filesize', 'createdAt'],
   },
   access: {
@@ -88,6 +91,10 @@ export const Media: CollectionConfig = {
       type: 'text',
       required: true,
       label: 'Teks Alternatif (Alt Text — Wajib Aksesibilitas & SEO)',
+      validate: (value: unknown) => {
+        if (typeof value === 'string' && value.trim().length >= 3) return true
+        return 'Alt text wajib diisi minimal 3 karakter agar gambar terbaca pembaca layar dan Google Images.'
+      },
       admin: {
         description:
           'Wajib diisi untuk aksesibilitas pembaca layar dan perayap Google Images. Jelaskan apa yang terlihat di gambar.',

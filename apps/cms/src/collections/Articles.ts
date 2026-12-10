@@ -4,7 +4,7 @@ import { triggerCloudflareDeploy } from '../utilities/triggerDeployHook'
 import { buildSeoFields } from '../fields/seoFields'
 import { seoScoreField, seoAuditFields } from '../fields/seoAuditFields'
 import { articleSeoAdapter, calculateSeoScore } from '../lib/seo-engine'
-import { canManageArticles, getUserRole } from '../access/roles'
+import { canManageArticles, getUserRole, isTechnicalRole } from '../access/roles'
 import { formatSlug } from '../utilities/formatSlug'
 import { siteField } from '../fields/siteField'
 import { activeSiteFilter, ensureSiteFromRequest, scopedMutationAccess, scopedReadAccess } from '../utilities/activeSite'
@@ -20,19 +20,18 @@ export const Articles: CollectionConfig = {
     group: 'Konten & Blog',
     useAsTitle: 'title',
     baseFilter: activeSiteFilter(),
+    components: {
+      beforeList: ['/components/admin/SiteContextBanner#SiteContextBanner'],
+    },
     defaultColumns: ['title', 'site', 'category', 'seoScore', 'pubDate', '_status'],
     hidden: ({ user }) => {
       const role = getUserRole(user)
       return role === 'midwife_coordinator'
     },
     preview: (doc) => {
-      // PRV-001 & PRV-002 & AG-002: Pratinjau draft dan publik artikel edukasi (mendukung nested fullSlug)
-      const targetPath = doc?.fullSlug || doc?.slug
-      if (targetPath) {
-        const baseUrl = process.env.PREVIEW_BASE_URL || (process.env.NODE_ENV === 'production' ? 'https://kalababyspa.com' : 'http://localhost:4321')
-        return `${baseUrl}/preview/blog/${targetPath}/`
-      }
-      return null
+      if (!doc?.id) return null
+      const cmsUrl = process.env.NEXT_PUBLIC_SERVER_URL || 'https://admin.kalababyspa.com'
+      return `${cmsUrl}/api/preview-redirect?collection=articles&id=${doc.id}`
     },
   },
   access: {
@@ -309,7 +308,8 @@ export const Articles: CollectionConfig = {
                   defaultValue: false,
                   label: 'Jadikan Sebagai "Artikel Pilar Induk" (Pillar Post)',
                   admin: {
-                    description: 'Centang jika artikel ini adalah panduan komprehensif utama (pillar of content) untuk satu topik besar.',
+                    condition: (_data, _sibling, { user }) => isTechnicalRole(user),
+                    description: 'Centang jika artikel ini panduan utama (pillar) untuk satu topik besar.',
                   },
                 },
                 {
@@ -320,7 +320,8 @@ export const Articles: CollectionConfig = {
                   label: 'Artikel Induk (Nested Parent)',
                   filterOptions: ({ id }) => (id ? { id: { not_equals: id } } : true),
                   admin: {
-                    description: 'AG-002: Pilih artikel induk untuk membuat struktur bertingkat (nested post / topic cluster). URL otomatis menjadi /blog/[slug-induk]/[slug-artikel].',
+                    condition: (_data, _sibling, { user }) => isTechnicalRole(user),
+                    description: 'Pilih artikel induk untuk URL bertingkat (/blog/[induk]/[artikel]).',
                   },
                 },
                 {
@@ -496,7 +497,8 @@ export const Articles: CollectionConfig = {
       admin: {
         position: 'sidebar',
         readOnly: true,
-        description: 'AG-002: Terbentuk otomatis dari Artikel Induk + Slug untuk struktur URL SEO bertingkat.',
+        condition: (_data, _sibling, { user }) => isTechnicalRole(user),
+        description: 'Terbentuk otomatis dari Artikel Induk + Slug (/blog/[fullSlug]).',
       },
     },
     {
@@ -513,6 +515,13 @@ export const Articles: CollectionConfig = {
       label: 'Kategori Artikel',
       admin: {
         position: 'sidebar',
+        components: {
+          afterInput: [
+            '/components/admin/PublishChecklistPanel#PublishChecklistPanel',
+            '/components/admin/WhyLivePanel#WhyLivePanel',
+            '/components/admin/OneClickRollbackButton#OneClickRollbackButton',
+          ],
+        },
       },
     },
     // [AG] Target panduan untuk halaman Loyalty Program (/loyalty/:phone)

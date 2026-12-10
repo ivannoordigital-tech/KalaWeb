@@ -37,6 +37,8 @@ export interface TriggerOptions {
   baseUrl?: string;
   /** Nama project Cloudflare Pages site. */
   projectName?: string;
+  /** Lewati debounce 60s (untuk retry manual / rollback 1 klik). */
+  immediate?: boolean;
 }
 
 export interface DeployStatus {
@@ -58,6 +60,7 @@ export const currentDeployStatus: DeployStatus = {
 // Cache API Cloudflare selama 10 detik agar tidak membebani rate limit
 let lastApiPollTime = 0;
 const API_POLL_CACHE_MS = 10000;
+const notifiedFailedDeploymentIds = new Set<string>();
 
 export async function fetchRealCloudflareDeployStatus(
   payloadInstance?: any,
@@ -123,6 +126,15 @@ export async function fetchRealCloudflareDeployStatus(
     currentDeployStatus.targetUrl = deployment.url || currentDeployStatus.targetUrl;
     currentDeployStatus.lastCompletedAt = deployment.modified_on || currentDeployStatus.lastCompletedAt;
     currentDeployStatus.source = 'cloudflare_api';
+
+    if (mappedStatus === 'failed' && deployment.id && !notifiedFailedDeploymentIds.has(deployment.id)) {
+      notifiedFailedDeploymentIds.add(deployment.id);
+      await sendNotificationAlert(
+        `[KalaWeb Build GAGAL di Cloudflare]`,
+        `Deployment <code>${deployment.id}</code> gagal pada tahap <code>${stageName}</code>. Situs live tetap aman (deployment sebelumnya dipertahankan).`,
+        'error'
+      );
+    }
 
     // Sinkronkan ke koleksi Deployments di database
     if (p && typeof p.update === 'function') {
@@ -278,7 +290,7 @@ export function triggerCloudflareDeploy(options: TriggerOptions, payloadInstance
   const lastTrigger = lastTriggerBySite.get(siteKey) || 0;
   const timeSinceLast = now - lastTrigger;
 
-  if (timeSinceLast < DEBOUNCE_DELAY_MS) {
+  if (!options.immediate && timeSinceLast < DEBOUNCE_DELAY_MS) {
     console.log(`[Deploy Hook] Debounced trigger (site: ${siteKey}): ${reason}. Build lain baru saja diminta ${Math.round(timeSinceLast / 1000)} detik lalu. Menjadwalkan antrean berikutnya.`);
 
     const existingTimer = debounceBySite.get(siteKey);
@@ -395,6 +407,9 @@ async function executeDeployWithRetry(
           setTimeout(() => {
             fetchRealCloudflareDeployStatus(p, deploymentDocId).catch(() => {});
           }, 5000);
+          setTimeout(() => {
+            fetchRealCloudflareDeployStatus(p, deploymentDocId).catch(() => {});
+          }, 45000);
         }
         return;
       }

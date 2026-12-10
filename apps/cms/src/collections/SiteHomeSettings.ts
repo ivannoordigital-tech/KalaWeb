@@ -21,6 +21,9 @@ export const SiteHomeSettings: CollectionConfig = {
     group: 'Halaman Website',
     useAsTitle: 'title',
     baseFilter: activeSiteFilter(),
+    components: {
+      beforeList: ['/components/admin/SiteContextBanner#SiteContextBanner'],
+    },
     defaultColumns: ['title', 'site', 'whatsappNumber', 'updatedAt'],
     description:
       'Isi beranda situs aktif (hero, promo, banner atas, teks beranda, dan kontak). Pengaturan domain, pixel utama, SEO, dan deploy setiap situs ada di menu Pengaturan Situs.',

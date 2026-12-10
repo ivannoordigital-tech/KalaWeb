@@ -39,6 +39,7 @@ Thumbs.db
 # Backup harian landing (timestamp ISO) - jangan commit
 backups/pages/*T*.json
 backups/page-templates/*T*.json
+backups/screenshots/
 # Playwright artifacts
 test-results/
 playwright-report/

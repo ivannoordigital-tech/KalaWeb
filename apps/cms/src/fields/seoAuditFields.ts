@@ -1,6 +1,6 @@
-import type { Field } from 'payload'
+import type { Field, NumberField } from 'payload'
 
-export const seoScoreField: Field = {
+export const seoScoreField: NumberField = {
   name: 'seoScore',
   type: 'number',
   label: 'Skor SEO',

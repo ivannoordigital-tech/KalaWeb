@@ -538,8 +538,6 @@ export const BuilderField: React.FC = () => {
           layout={layout}
           onFocusSection={(id) => setSelectedSectionId(id)}
           onOpenFormMode={() => {
-            setModified(true);
-            dispatchFields({ type: 'UPDATE', path: 'editorMode', value: 'form' });
             setIsOpen(false);
             setShowCloseConfirm(false);
           }}

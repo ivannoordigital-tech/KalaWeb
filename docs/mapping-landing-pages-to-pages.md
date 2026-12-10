@@ -65,17 +65,18 @@ Dokumen yang sudah memiliki `layout` (seperti `reservasi-online`) akan menyalin 
 
 ## 4. Strategi Route & Feature Flag
 
-Route `/sales/[slug].astro` diperbarui dengan arsitektur satu sumber kebenaran:
+Route `/sales/[slug].astro` sekarang hanya punya satu sumber default:
 1. **Sumber Utama:** `fetchPayloadPages()` dengan filter `pageType === 'landing'`.
-2. **Prioritas:** Slug yang ditemukan di `Pages` selalu menang.
-3. **Fallback Transisi:** Jika suatu slug ada di `landing-pages` lama tetapi belum ada di `Pages`, sistem tetap merendernya (zero downtime).
-4. **Feature Flag:** `USE_PAGES_FOR_SALES` (default: `true`). Jika diset `false`, sistem kembali ke urutan legacy untuk keperluan rollback darurat.
+2. **Default produksi:** `LANDING_PAGES_LEGACY=false` → koleksi legacy tidak dibaca sama sekali.
+3. **Rollback darurat:** `LANDING_PAGES_LEGACY=true` → koleksi legacy didaftarkan kembali dan diberi prioritas; slug yang belum ada di legacy diisi dari `Pages`.
+4. **Tidak ada flag kedua.** `USE_PAGES_FOR_SALES` sudah dihapus agar rollback hanya punya satu saklar.
 
 ---
 
 ## 5. Prosedur Deprekasi `LandingPages`
 
-1. Koleksi `LandingPages` tetap tersembunyi dari menu admin (`hidden: () => true`).
-2. Ditambahkan deskripsi peringatan bahwa koleksi ini adalah arsip legacy yang telah dimigrasikan.
-3. Dashboard CMS menduplikasi pencegahan: dokumen dengan slug yang sudah ada di `Pages` tidak akan ditampilkan dua kali di dashboard.
-4. Tabel database tetap dipertahankan selama masa transisi 30 hari untuk jaminan rollback.
+1. Secara default koleksi `LandingPages` **tidak didaftarkan** di `payload.config.ts` (tidak ada menu, tidak ada API route).
+2. Untuk migrasi/rollback, set `LANDING_PAGES_LEGACY=true` di CMS dan web; nilainya harus sama.
+3. Script `migrate:landing` menyalakan flag tersebut hanya untuk prosesnya sendiri saat membaca arsip.
+4. Tabel `landing_pages` dipertahankan sebagai arsip minimal 1 rilis; tidak ada migrasi drop tabel pada fase ini.
+5. Verifikasi pasca-migrasi: `npm run migrate:landing:verify --workspace=cms-kala` (butuh database aktif).

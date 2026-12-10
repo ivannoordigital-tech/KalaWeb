@@ -71,7 +71,6 @@ export interface Config {
     media: Media;
     pages: Page;
     'site-home-settings': SiteHomeSetting;
-    'landing-pages': LandingPage;
     'page-templates': PageTemplate;
     'block-templates': BlockTemplate;
     services: Service;
@@ -96,7 +95,6 @@ export interface Config {
     media: MediaSelect<false> | MediaSelect<true>;
     pages: PagesSelect<false> | PagesSelect<true>;
     'site-home-settings': SiteHomeSettingsSelect<false> | SiteHomeSettingsSelect<true>;
-    'landing-pages': LandingPagesSelect<false> | LandingPagesSelect<true>;
     'page-templates': PageTemplatesSelect<false> | PageTemplatesSelect<true>;
     'block-templates': BlockTemplatesSelect<false> | BlockTemplatesSelect<true>;
     services: ServicesSelect<false> | ServicesSelect<true>;
@@ -224,7 +222,7 @@ export interface Article {
      */
     canonicalUrl?: string | null;
     /**
-     * ⚠️ HATI-HATI: Jangan centang ini kecuali halaman ini adalah landing page iklan rahasia yang tidak boleh diindeks Google.
+     * ⚠️ Jangan centang kecuali halaman ini landing page iklan yang tidak boleh diindeks Google.
      */
     noIndex?: boolean | null;
     /**
@@ -237,11 +235,11 @@ export interface Article {
    */
   internalLinking?: {
     /**
-     * Centang jika artikel ini adalah panduan komprehensif utama (pillar of content) untuk satu topik besar.
+     * Centang jika artikel ini panduan utama (pillar) untuk satu topik besar.
      */
     isPillarArticle?: boolean | null;
     /**
-     * AG-002: Pilih artikel induk untuk membuat struktur bertingkat (nested post / topic cluster). URL otomatis menjadi /blog/[slug-induk]/[slug-artikel].
+     * Pilih artikel induk untuk URL bertingkat (/blog/[induk]/[artikel]).
      */
     parentPillar?: (number | null) | Article;
     /**
@@ -301,18 +299,25 @@ export interface Article {
    */
   updatedDate: string;
   /**
-   * Situs pemilik dokumen ini. Kosong = otomatis mengikuti situs aktif di admin, lalu fallback main.
+   * Situs pemilik dokumen. Otomatis mengikuti situs aktif saat dibuat.
    */
-  site?: (number | null) | Site;
+  site: number | Site;
   /**
    * Alamat URL artikel (otomatis terisi dari judul jika kosong).
    */
   slug: string;
   /**
-   * AG-002: Terbentuk otomatis dari Artikel Induk + Slug untuk struktur URL SEO bertingkat.
+   * Terbentuk otomatis dari Artikel Induk + Slug (/blog/[fullSlug]).
    */
   fullSlug?: string | null;
   category: 'bayi' | 'ibu-menyusui' | 'layanan' | 'kehamilan';
+  /**
+   * Opt-in: hanya artikel edukasi yang dicentang yang tampil di halaman loyalty customer.
+   */
+  showInLoyaltyGuidance?: boolean | null;
+  minAgeMonths?: number | null;
+  maxAgeMonths?: number | null;
+  targetMomStage?: ('any' | 'pregnant' | 'postpartum' | 'lactating') | null;
   /**
    * Skor kesehatan SEO (0 - 100) yang dihitung otomatis saat dokumen disimpan.
    */
@@ -499,9 +504,9 @@ export interface Site {
 export interface Service {
   id: number;
   /**
-   * Situs pemilik dokumen ini. Kosong = otomatis mengikuti situs aktif di admin, lalu fallback main.
+   * Situs pemilik dokumen. Otomatis mengikuti situs aktif saat dibuat.
    */
-  site?: (number | null) | Site;
+  site: number | Site;
   /**
    * Nama paket perawatan homecare. Contoh: Kala Bundle Duo (Mom & Baby Ceria)
    */
@@ -608,7 +613,7 @@ export interface Service {
      */
     canonicalUrl?: string | null;
     /**
-     * ⚠️ HATI-HATI: Jangan centang ini kecuali halaman ini adalah landing page iklan rahasia yang tidak boleh diindeks Google.
+     * ⚠️ Jangan centang kecuali halaman ini landing page iklan yang tidak boleh diindeks Google.
      */
     noIndex?: boolean | null;
     /**
@@ -626,9 +631,9 @@ export interface Service {
 export interface ServiceArea {
   id: number;
   /**
-   * Situs pemilik dokumen ini. Kosong = otomatis mengikuti situs aktif di admin, lalu fallback main.
+   * Situs pemilik dokumen. Otomatis mengikuti situs aktif saat dibuat.
    */
-  site?: (number | null) | Site;
+  site: number | Site;
   /**
    * Contoh: Surabaya Barat, Waru Sidoarjo, Rungkut & Surabaya Timur
    */
@@ -694,7 +699,7 @@ export interface ServiceArea {
      */
     canonicalUrl?: string | null;
     /**
-     * ⚠️ HATI-HATI: Jangan centang ini kecuali halaman ini adalah landing page iklan rahasia yang tidak boleh diindeks Google.
+     * ⚠️ Jangan centang kecuali halaman ini landing page iklan yang tidak boleh diindeks Google.
      */
     noIndex?: boolean | null;
     /**
@@ -712,9 +717,9 @@ export interface ServiceArea {
 export interface Midwife {
   id: number;
   /**
-   * Situs pemilik dokumen ini. Kosong = otomatis mengikuti situs aktif di admin, lalu fallback main.
+   * Situs pemilik dokumen. Otomatis mengikuti situs aktif saat dibuat.
    */
-  site?: (number | null) | Site;
+  site: number | Site;
   /**
    * Contoh: Bidan Annisa Rahmawati
    */
@@ -781,7 +786,7 @@ export interface Midwife {
      */
     canonicalUrl?: string | null;
     /**
-     * ⚠️ HATI-HATI: Jangan centang ini kecuali halaman ini adalah landing page iklan rahasia yang tidak boleh diindeks Google.
+     * ⚠️ Jangan centang kecuali halaman ini landing page iklan yang tidak boleh diindeks Google.
      */
     noIndex?: boolean | null;
     /**
@@ -811,7 +816,7 @@ export interface Page {
    */
   heroImage?: (number | null) | Media;
   /**
-   * Gunakan untuk halaman informasi umum yang membutuhkan format teks bebas (paragraf, poin daftar, dan subjudul). Jika blok di bawah diisi, susunan blok akan diprioritaskan.
+   * Arsip konten teks bebas sebelum migrasi ke RichTextBlock. Hanya tampil untuk superadmin.
    */
   content?: {
     root: {
@@ -829,11 +834,7 @@ export interface Page {
     [k: string]: unknown;
   } | null;
   /**
-   * Builder Visual menyusun halaman dengan pratinjau langsung. Pilih Formulir Blok Klasik jika ingin mengedit lewat form Payload biasa.
-   */
-  editorMode?: ('builder' | 'form') | null;
-  /**
-   * Mode formulir klasik. Untuk pengalaman drag-and-drop dengan pratinjau langsung, gunakan Builder Visual.
+   * Form blok klasik untuk inspeksi/edit teknis. Operator non-teknis menggunakan Builder Visual di atas.
    */
   layout?:
     | (
@@ -2318,6 +2319,30 @@ export interface Page {
       )[]
     | null;
   /**
+   * Kode unik otomatis pelacak pesan WA masuk. Contoh: KALA-LP-PROMO-A
+   */
+  refCode?: string | null;
+  /**
+   * Identifikasi varian untuk evaluasi efektivitas iklan.
+   */
+  variant?: ('A' | 'B' | 'C') | null;
+  /**
+   * Pilih sistem analitik iklan yang aktif untuk halaman ini.
+   */
+  activePixels?: ('meta' | 'google' | 'tiktok' | 'ga4' | 'clarity')[] | null;
+  /**
+   * Centang jika ingin menyertakan tombol WhatsApp resmi di bagian akhir halaman.
+   */
+  showWhatsAppCta?: boolean | null;
+  /**
+   * Teks pesan otomatis saat pasien menekan tombol WA. Contoh: Halo Bidan Kala, saya mau tanya promo newborn
+   */
+  whatsappCustomMessage?: string | null;
+  /**
+   * Diatur otomatis oleh Template Halaman; ubah manual hanya bila diperlukan.
+   */
+  pageLayout?: ('default' | 'canvas' | 'full_width') | null;
+  /**
    * Pengaturan metadata mesin pencari, live Google preview, dan checklist skor SEO.
    */
   seo?: {
@@ -2342,7 +2367,7 @@ export interface Page {
      */
     canonicalUrl?: string | null;
     /**
-     * ⚠️ HATI-HATI: Jangan centang ini kecuali halaman ini adalah landing page iklan rahasia yang tidak boleh diindeks Google.
+     * ⚠️ Jangan centang kecuali halaman ini landing page iklan yang tidak boleh diindeks Google.
      */
     noIndex?: boolean | null;
     /**
@@ -2350,45 +2375,6 @@ export interface Page {
      */
     isSubstantiveUpdate?: boolean | null;
   };
-  /**
-   * • Standar: Layout bawaan web dengan navbar & footer.
-   * • Kanvas Bersih: 100% blank canvas tanpa header/footer untuk fokus konversi.
-   * • Lebar Penuh: Konten melebar penuh dengan header/footer tema.
-   */
-  pageLayout?: ('default' | 'canvas' | 'full_width') | null;
-  /**
-   * Centang jika ingin menyertakan tombol WhatsApp resmi di bagian akhir halaman.
-   */
-  showWhatsAppCta?: boolean | null;
-  /**
-   * Teks pesan otomatis saat pasien menekan tombol WA. Contoh: Halo Bidan Kala, saya mau tanya promo newborn
-   */
-  whatsappCustomMessage?: string | null;
-  /**
-   * Kode unik otomatis pelacak pesan WA masuk. Contoh: KALA-LP-PROMO-A
-   */
-  refCode?: string | null;
-  /**
-   * Identifikasi varian untuk evaluasi efektivitas iklan.
-   */
-  variant?: ('A' | 'B' | 'C') | null;
-  /**
-   * Pilih sistem analitik iklan yang aktif untuk halaman ini.
-   */
-  activePixels?: ('meta' | 'google' | 'tiktok' | 'ga4' | 'clarity')[] | null;
-  /**
-   * Situs tempat halaman ini tayang. Slug hanya unik di dalam situs yang sama. Kosong = otomatis main.
-   */
-  site?: (number | null) | Site;
-  /**
-   * Alamat URL halaman (huruf kecil dan tanda hubung). Otomatis dibuat dari judul jika kosong. Gunakan slug "home" untuk menjadikan halaman ini sebagai BERANDA UTAMA (tampil di kalababyspa.com/).
-   */
-  slug: string;
-  /**
-   * • Halaman Biasa: Untuk konten web profil, info klinik, syarat layanan.
-   * • Halaman Iklan: Untuk kampanye iklan berbayar dengan pelacakan WhatsApp & Pixel.
-   */
-  pageType?: ('standard' | 'landing') | null;
   /**
    * Skor kesehatan SEO (0 - 100) yang dihitung otomatis saat dokumen disimpan.
    */
@@ -2422,6 +2408,22 @@ export interface Page {
     };
     lastAuditedAt?: string | null;
   };
+  /**
+   * Situs tempat halaman ini tayang. Slug hanya unik di dalam situs yang sama.
+   */
+  site: number | Site;
+  /**
+   * Alamat URL halaman. Otomatis dibuat dari judul jika kosong. Gunakan "home" untuk beranda utama.
+   */
+  slug: string;
+  /**
+   * Pilih template untuk menyalin susunan blok dan preset tata letak.
+   */
+  template?: (number | null) | PageTemplate;
+  /**
+   * Pilih Informasi Umum untuk halaman biasa, atau Penawaran Khusus untuk iklan.
+   */
+  pageType?: ('standard' | 'landing') | null;
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
@@ -3924,1832 +3926,6 @@ export interface BlockTemplate {
   _status?: ('draft' | 'published') | null;
 }
 /**
- * Isi beranda situs aktif (hero, promo, banner atas, teks beranda, dan kontak). Pengaturan domain, pixel utama, SEO, dan deploy setiap situs ada di menu Pengaturan Situs.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "site-home-settings".
- */
-export interface SiteHomeSetting {
-  id: number;
-  /**
-   * Situs pemilik konten beranda ini (maksimal 1 dokumen per situs). Kosong = otomatis mengikuti situs aktif.
-   */
-  site?: (number | null) | Site;
-  /**
-   * Otomatis diisi nama situs bila dikosongkan.
-   */
-  title?: string | null;
-  analytics?: {
-    /**
-     * Format: GTM-XXXXXXX
-     */
-    gtmId?: string | null;
-    /**
-     * Format: 15-16 digit angka Pixel resmi
-     */
-    metaPixelId?: string | null;
-    /**
-     * Format: G-XXXXXXXXXX (Opsional bila di-handle via GTM)
-     */
-    ga4MeasurementId?: string | null;
-    /**
-     * Format: AW-XXXXXXXXXX
-     */
-    gadsConversionId?: string | null;
-    /**
-     * ID Pixel dari TikTok Ads Manager
-     */
-    tiktokPixelId?: string | null;
-    /**
-     * Project ID dari Microsoft Clarity dashboard (heatmaps & session recordings)
-     */
-    clarityProjectId?: string | null;
-  };
-  /**
-   * Format baku nomor WA. Contoh: 6281234567890. Sistem otomatis membersihkan spasi, tanda +, atau angka 0.
-   */
-  whatsappNumber?: string | null;
-  /**
-   * Tampilan ramah pengguna untuk teks footer dan tombol kontak. Contoh: +62 812-3456-7890
-   */
-  whatsappNumberFormatted?: string | null;
-  /**
-   * Username akun Instagram resmi Kala. Contoh: @kala.babyspa
-   */
-  instagram?: string | null;
-  /**
-   * Jadwal pelayanan homecare yang tampil di footer web. Contoh: Senin - Minggu: 08.00 - 17.00 WIB
-   */
-  operationalHours?: string | null;
-  structuredHours?: {
-    opens?: string | null;
-    closes?: string | null;
-  };
-  coverageCities?:
-    | {
-        name: string;
-        id?: string | null;
-      }[]
-    | null;
-  bannerGroup?: {
-    /**
-     * Kosongkan jika tidak ada promo aktif. Jika diisi, akan tampil di bar paling atas website.
-     */
-    announcementBanner?: string | null;
-    /**
-     * Banner hanya akan mulai tampil setelah tanggal ini.
-     */
-    bannerStartDate?: string | null;
-    /**
-     * Banner otomatis hilang dari website setelah tanggal ini (mencegah banner kedaluwarsa tertinggal).
-     */
-    bannerEndDate?: string | null;
-  };
-  /**
-   * Badge penanda di atas judul beranda (contoh: ✨ 100% Bidan Resmi Ber-STR & Terverifikasi Kemenkes)
-   */
-  heroBadgeText?: string | null;
-  /**
-   * Statistik kepercayaan Bunda (contoh: Dipercaya 1000+ Bunda di Surabaya & Sidoarjo sejak 2020)
-   */
-  socialProofText?: string | null;
-  homepage?: {
-    heroHeadline?: string | null;
-    heroTagline?: string | null;
-    heroDescription?: string | null;
-    /**
-     * Daftar poin keluhan/masalah yang dihadapi Bunda (Default: 6 poin standar jika dikosongkan).
-     */
-    painPoints?:
-      | {
-          title: string;
-          description: string;
-          id?: string | null;
-        }[]
-      | null;
-    /**
-     * Daftar hasil positif & ketenangan setelah sesi homecare (Default: 5 poin jika dikosongkan).
-     */
-    benefits?:
-      | {
-          title: string;
-          description: string;
-          id?: string | null;
-        }[]
-      | null;
-    promotion?: {
-      title?: string | null;
-      serviceName?: string | null;
-      description?: string | null;
-      price?: string | null;
-      originalPrice?: string | null;
-      badge?: string | null;
-      note?: string | null;
-      capacityNote?: string | null;
-      refCode?: string | null;
-      message?: string | null;
-    };
-    bookingSteps?:
-      | {
-          title: string;
-          description: string;
-          id?: string | null;
-        }[]
-      | null;
-    /**
-     * Poin kredibilitas medis yang tampil di bagian atas beranda.
-     */
-    trustBadges?:
-      | {
-          title: string;
-          description?: string | null;
-          id?: string | null;
-        }[]
-      | null;
-    differentiators?:
-      | {
-          title: string;
-          description: string;
-          id?: string | null;
-        }[]
-      | null;
-    sectionHeadings?: {
-      servicesTitle?: string | null;
-      servicesSubtitle?: string | null;
-      reviewsTitle?: string | null;
-      faqTitle?: string | null;
-    };
-    bottomCta?: {
-      headline?: string | null;
-      subheadline?: string | null;
-      buttonText?: string | null;
-    };
-  };
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * ⚠️ [DEPRECATED / ARSIP] Koleksi ini telah dikonsolidasikan ke menu "Semua Halaman" (Pages) dengan tipe Landing Page. Gunakan menu Pages untuk mengelola halaman promosi aktif.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "landing-pages".
- */
-export interface LandingPage {
-  id: number;
-  /**
-   * Situs pemilik dokumen ini. Kosong = otomatis mengikuti situs aktif di admin, lalu fallback main.
-   */
-  site?: (number | null) | Site;
-  /**
-   * Nama kampanye iklan untuk referensi internal. Contoh: Iklan Meta - Solusi Bayi Kolik Surabaya
-   */
-  title: string;
-  /**
-   * Alamat URL halaman kampanye iklan. Contoh: bayi-kolik (akan beralamat di kalababyspa.com/sales/bayi-kolik)
-   */
-  slug: string;
-  /**
-   * Kosongkan jika ingin dibuat otomatis: KALA-LP-[SLUG]-[VARIAN]. Pesan chat: "Halo Bidan Kala, saya mau reservasi... [ref: ...]"
-   */
-  refCode?: string | null;
-  active?: boolean | null;
-  /**
-   * Pilih pixel pelacakan konversi yang aktif. ID pixel dikonfigurasi terpusat di Site Settings.
-   */
-  activePixels?: ('meta' | 'google' | 'tiktok' | 'ga4' | 'clarity')[] | null;
-  /**
-   * Contoh: KALA-LP-KOLIK. Digunakan untuk mengelompokkan laporan perbandingan varian.
-   */
-  campaignBaseRef?: string | null;
-  /**
-   * Pilih tata letak seperti Elementor:
-   * • Canvas Minimal: Header sales ringkas tanpa menu keluar (standar iklan).
-   * • Canvas Murni: 100% kosong putih bersih tanpa elemen bawaan.
-   * • Default/Full Width: Menyertakan navbar & footer web utama.
-   */
-  pageLayout?: ('canvas_minimal' | 'canvas' | 'default' | 'full_width') | null;
-  /**
-   * Identifikasi varian untuk evaluasi conversion rate iklan.
-   */
-  variant?: ('A' | 'B' | 'C') | null;
-  /**
-   * Builder Visual menyusun halaman dengan pratinjau langsung. Pilih Formulir Blok Klasik jika ingin mengedit lewat form Payload biasa.
-   */
-  editorMode?: ('builder' | 'form') | null;
-  /**
-   * Mode formulir klasik. Untuk pengalaman drag-and-drop dengan pratinjau langsung, gunakan Builder Visual.
-   */
-  layout?:
-    | (
-        | {
-            badge?: string | null;
-            /**
-             * Pemicu minat pertama pengunjung.
-             */
-            headline: string;
-            /**
-             * Penjelasan 1-2 kalimat menenangkan orang tua.
-             */
-            subheadline: string;
-            price?: string | null;
-            originalPrice?: string | null;
-            duration?: string | null;
-            ctaText?: string | null;
-            ctaMessage?: string | null;
-            image?: (number | null) | Media;
-            /**
-             * Deskripsi gambar untuk SEO dan tuna netra. Contoh: Bidan sedang memijat bayi dengan lembut.
-             */
-            imageAlt?: string | null;
-            align?: ('center' | 'left') | null;
-            btnColor?: ('terracotta' | 'whatsapp' | 'chocolate') | null;
-            bgStyle?: ('gradient' | 'plain' | 'white') | null;
-            /**
-             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-             */
-            anchorId?: string | null;
-            /**
-             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-             */
-            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'hero';
-          }
-        | {
-            title: string;
-            subtitle?: string | null;
-            columns?: ('2' | '3') | null;
-            background?: ('cream' | 'white' | 'peach') | null;
-            spacing?: ('compact' | 'normal' | 'spacious') | null;
-            points: {
-              icon?: string | null;
-              title: string;
-              description: string;
-              id?: string | null;
-            }[];
-            /**
-             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-             */
-            anchorId?: string | null;
-            /**
-             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-             */
-            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'painPoints';
-          }
-        | {
-            /**
-             * Pilih gaya khusus beranda agar tampilan section manfaat / keunggulan tetap sama seperti desain lama.
-             */
-            variant?: ('default' | 'benefits' | 'differentiators') | null;
-            badge?: string | null;
-            title: string;
-            subtitle?: string | null;
-            items: {
-              icon?: string | null;
-              number?: string | null;
-              title: string;
-              subtitle?: string | null;
-              description: string;
-              id?: string | null;
-            }[];
-            note?: string | null;
-            highlightQuote?: {
-              quote?: string | null;
-              author?: string | null;
-            };
-            /**
-             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-             */
-            anchorId?: string | null;
-            /**
-             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-             */
-            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'solutions';
-          }
-        | {
-            badge?: string | null;
-            title: string;
-            subtitle?: string | null;
-            layoutStyle?: ('cards' | 'list') | null;
-            background?: ('cream' | 'white' | 'peach') | null;
-            spacing?: ('compact' | 'normal' | 'spacious') | null;
-            packages: {
-              name: string;
-              target?: string | null;
-              price: string;
-              originalPrice?: string | null;
-              duration?: string | null;
-              description?: string | null;
-              isPopular?: boolean | null;
-              popularBadge?: string | null;
-              features?:
-                | {
-                    feature: string;
-                    id?: string | null;
-                  }[]
-                | null;
-              ctaText?: string | null;
-              refCode?: string | null;
-              id?: string | null;
-            }[];
-            /**
-             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-             */
-            anchorId?: string | null;
-            /**
-             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-             */
-            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'pricing';
-          }
-        | {
-            title: string;
-            subtitle?: string | null;
-            kalaLabel?: string | null;
-            otherLabel?: string | null;
-            rows: {
-              feature: string;
-              kalaValue: string;
-              otherValue: string;
-              id?: string | null;
-            }[];
-            /**
-             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-             */
-            anchorId?: string | null;
-            /**
-             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-             */
-            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'comparison';
-          }
-        | {
-            title: string;
-            subtitle?: string | null;
-            steps: {
-              num?: string | null;
-              title: string;
-              description: string;
-              id?: string | null;
-            }[];
-            /**
-             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-             */
-            anchorId?: string | null;
-            /**
-             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-             */
-            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'steps';
-          }
-        | {
-            title: string;
-            subtitle?: string | null;
-            items: {
-              quote: string;
-              author: string;
-              role?: string | null;
-              area?: string | null;
-              id?: string | null;
-            }[];
-            /**
-             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-             */
-            anchorId?: string | null;
-            /**
-             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-             */
-            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'testimonials';
-          }
-        | {
-            badge?: string | null;
-            title: string;
-            description: string;
-            note?: string | null;
-            /**
-             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-             */
-            anchorId?: string | null;
-            /**
-             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-             */
-            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'guarantee';
-          }
-        | {
-            title: string;
-            subtitle?: string | null;
-            faqs: {
-              q: string;
-              a: string;
-              id?: string | null;
-            }[];
-            /**
-             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-             */
-            anchorId?: string | null;
-            /**
-             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-             */
-            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'faq';
-          }
-        | {
-            /**
-             * Tulis paragraf, judul, kutipan, dan link secara bebas.
-             */
-            content: {
-              root: {
-                type: string;
-                children: {
-                  type: any;
-                  version: number;
-                  [k: string]: unknown;
-                }[];
-                direction: ('ltr' | 'rtl') | null;
-                format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-                indent: number;
-                version: number;
-              };
-              [k: string]: unknown;
-            };
-            containerWidth?: ('narrow' | 'normal' | 'wide') | null;
-            /**
-             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-             */
-            anchorId?: string | null;
-            /**
-             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-             */
-            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'richText';
-          }
-        | {
-            badge?: string | null;
-            headline: string;
-            description?: string | null;
-            buttonText?: string | null;
-            buttonMessage?: string | null;
-            footnote?: string | null;
-            /**
-             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-             */
-            anchorId?: string | null;
-            /**
-             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-             */
-            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'cta';
-          }
-        | {
-            badge?: string | null;
-            title: string;
-            subtitle?: string | null;
-            columns?: ('2' | '3' | '4') | null;
-            bgStyle?: ('white' | 'warm') | null;
-            images: {
-              image?: (number | null) | Media;
-              imageUrlFallback?: string | null;
-              caption?: string | null;
-              tag?: string | null;
-              id?: string | null;
-            }[];
-            /**
-             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-             */
-            anchorId?: string | null;
-            /**
-             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-             */
-            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'gallery';
-          }
-        | {
-            /**
-             * Contoh: Dipijat oleh bidan ber-STR yang sudah Anda kenal (maks 70 karakter).
-             */
-            heading: string;
-            subheading?: string | null;
-            /**
-             * Pilih bidan yang bertugas melayani wilayah atau fokus pada tindakan ini.
-             */
-            midwives?: (number | Midwife)[] | null;
-            /**
-             * Pilihan palet warna latar belakang.
-             */
-            background?: ('white' | 'cream' | 'peach') | null;
-            spacing?: ('compact' | 'normal' | 'spacious') | null;
-            /**
-             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-             */
-            anchorId?: string | null;
-            /**
-             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-             */
-            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'midwifeSpotlight';
-          }
-        | {
-            /**
-             * Teks pendek berwarna di atas judul, berguna sebagai penanda kategori.
-             */
-            eyebrow?: string | null;
-            text: string;
-            subtitle?: string | null;
-            /**
-             * Satu halaman sebaiknya hanya punya satu H1 (biasanya di Hero).
-             */
-            level?: ('h2' | 'h3' | 'h4') | null;
-            size?: ('sm' | 'md' | 'lg' | 'xl') | null;
-            align?: ('center' | 'left') | null;
-            /**
-             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-             */
-            anchorId?: string | null;
-            /**
-             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-             */
-            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'heading';
-          }
-        | {
-            /**
-             * Unggah foto (WebP/JPG/PNG). Jika kosong, isi URL cadangan di bawah.
-             */
-            image?: (number | null) | Media;
-            imageUrlFallback?: string | null;
-            /**
-             * Deskripsikan isi gambar. Contoh: Bidan memijat bayi dengan lembut.
-             */
-            alt?: string | null;
-            caption?: string | null;
-            link?: string | null;
-            width?: ('normal' | 'wide' | 'full') | null;
-            align?: ('center' | 'left' | 'right') | null;
-            ratio?: ('auto' | '16:9' | '4:3' | '1:1') | null;
-            rounded?: ('none' | 'md' | 'lg') | null;
-            /**
-             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-             */
-            anchorId?: string | null;
-            /**
-             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-             */
-            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'image';
-          }
-        | {
-            text: string;
-            action?: ('whatsapp' | 'url') | null;
-            style?: ('primary' | 'secondary' | 'outline') | null;
-            whatsappMessage?: string | null;
-            url?: string | null;
-            openInNewTab?: boolean | null;
-            size?: ('sm' | 'md' | 'lg') | null;
-            align?: ('left' | 'center' | 'right') | null;
-            note?: string | null;
-            /**
-             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-             */
-            anchorId?: string | null;
-            /**
-             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-             */
-            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'button';
-          }
-        | {
-            variant?: ('line' | 'dots' | 'space') | null;
-            spacing?: ('sm' | 'md' | 'lg' | 'xl') | null;
-            width?: ('narrow' | 'normal' | 'full') | null;
-            /**
-             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-             */
-            anchorId?: string | null;
-            /**
-             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-             */
-            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'divider';
-          }
-        | {
-            /**
-             * Tempel tautan YouTube, Vimeo, atau Shorts. Video akan diputar di dalam halaman (tanpa keluar situs).
-             */
-            url: string;
-            title?: string | null;
-            caption?: string | null;
-            ratio?: ('16:9' | '9:16' | '4:3' | '1:1') | null;
-            maxWidth?: ('narrow' | 'normal' | 'wide') | null;
-            /**
-             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-             */
-            anchorId?: string | null;
-            /**
-             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-             */
-            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'video';
-          }
-        | {
-            title?: string | null;
-            subtitle?: string | null;
-            items: {
-              value: string;
-              label: string;
-              icon?: string | null;
-              id?: string | null;
-            }[];
-            columns?: ('2' | '3' | '4') | null;
-            background?: ('white' | 'cream' | 'peach') | null;
-            style?: ('plain' | 'card') | null;
-            /**
-             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-             */
-            anchorId?: string | null;
-            /**
-             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-             */
-            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'stats';
-          }
-        | {
-            title?: string | null;
-            items: {
-              image?: (number | null) | Media;
-              imageUrlFallback?: string | null;
-              /**
-               * Dipakai sebagai alt text logo untuk aksesibilitas dan SEO.
-               */
-              name: string;
-              id?: string | null;
-            }[];
-            columns?: ('3' | '4' | '5' | '6') | null;
-            background?: ('white' | 'cream') | null;
-            grayscale?: boolean | null;
-            /**
-             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-             */
-            anchorId?: string | null;
-            /**
-             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-             */
-            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'logos';
-          }
-        | {
-            heading: string;
-            subheading?: string | null;
-            /**
-             * Kosongkan untuk menampilkan semua bidan aktif. Data diambil otomatis dari koleksi Bidan (tidak perlu input ulang).
-             */
-            midwives?: (number | Midwife)[] | null;
-            columns?: ('2' | '3' | '4') | null;
-            background?: ('white' | 'cream' | 'peach') | null;
-            showStr?: boolean | null;
-            ctaText?: string | null;
-            /**
-             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-             */
-            anchorId?: string | null;
-            /**
-             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-             */
-            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'team';
-          }
-        | {
-            title?: string | null;
-            subtitle?: string | null;
-            tabs: {
-              label: string;
-              content: {
-                root: {
-                  type: string;
-                  children: {
-                    type: any;
-                    version: number;
-                    [k: string]: unknown;
-                  }[];
-                  direction: ('ltr' | 'rtl') | null;
-                  format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-                  indent: number;
-                  version: number;
-                };
-                [k: string]: unknown;
-              };
-              id?: string | null;
-            }[];
-            style?: ('pills' | 'underline') | null;
-            background?: ('white' | 'cream' | 'peach') | null;
-            /**
-             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-             */
-            anchorId?: string | null;
-            /**
-             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-             */
-            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'tabs';
-          }
-        | {
-            heading: string;
-            description?: string | null;
-            /**
-             * Kolom "Nama" dan "Nomor WhatsApp" selalu ditampilkan karena dibutuhkan untuk menghubungi Bunda.
-             */
-            fields?: ('name' | 'phone' | 'email' | 'service' | 'date' | 'message')[] | null;
-            /**
-             * Kosongkan untuk mengambil daftar layanan aktif otomatis dari koleksi Layanan.
-             */
-            serviceOptions?:
-              | {
-                  label: string;
-                  id?: string | null;
-                }[]
-              | null;
-            submitLabel?: string | null;
-            consentText?: string | null;
-            background?: ('white' | 'cream' | 'peach') | null;
-            note?: string | null;
-            /**
-             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-             */
-            anchorId?: string | null;
-            /**
-             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-             */
-            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'leadForm';
-          }
-        | {
-            heading?: string | null;
-            description?: string | null;
-            source?: ('latest' | 'category') | null;
-            category?: ('bayi' | 'ibu-menyusui' | 'layanan' | 'kehamilan') | null;
-            limit?: number | null;
-            columns?: ('2' | '3') | null;
-            background?: ('white' | 'cream') | null;
-            showImage?: boolean | null;
-            showExcerpt?: boolean | null;
-            ctaText?: string | null;
-            /**
-             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-             */
-            anchorId?: string | null;
-            /**
-             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-             */
-            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'blogFeed';
-          }
-        | {
-            title: string;
-            subtitle?: string | null;
-            /**
-             * Gunakan waktu WIB (Asia/Jakarta).
-             */
-            targetDate: string;
-            expiredText?: string | null;
-            ctaText?: string | null;
-            background?: ('peach' | 'cream' | 'dark') | null;
-            ctaMessage?: string | null;
-            /**
-             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-             */
-            anchorId?: string | null;
-            /**
-             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-             */
-            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'countdown';
-          }
-        | {
-            variant: 'icons' | 'share' | 'both';
-            title?: string | null;
-            /**
-             * Kosongkan untuk mengambil tautan dari Pengaturan Situs (Site Settings).
-             */
-            items?:
-              | {
-                  platform: 'instagram' | 'tiktok' | 'facebook' | 'youtube' | 'whatsapp' | 'email';
-                  url: string;
-                  id?: string | null;
-                }[]
-              | null;
-            shareLabel?: string | null;
-            align?: ('left' | 'center') | null;
-            background?: ('white' | 'cream' | 'peach') | null;
-            /**
-             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-             */
-            anchorId?: string | null;
-            /**
-             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-             */
-            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'social';
-          }
-        | {
-            /**
-             * Hanya tampil di admin, tidak tampil di website.
-             */
-            label?: string | null;
-            /**
-             * Tempel HTML/CSS di sini. Demi keamanan, tag <script>, <iframe>, <form>, <style>, event handler (onclick dll), dan URL javascript: akan dibuang otomatis saat halaman dirender. Gunakan atribut style inline atau class Tailwind untuk styling.
-             */
-            html: string;
-            /**
-             * Jika dicentang, HTML dirender di dalam iframe sandbox: script boleh berjalan, tetapi tidak bisa mengakses DOM halaman induk, cookie, localStorage, atau mengarahkan ulang halaman. Hanya aktifkan untuk kode yang Anda percaya.
-             */
-            allowScripts?: boolean | null;
-            /**
-             * Pilih "Penuh Layar" + "Tanpa Jarak" untuk mode full-bleed tanpa container.
-             */
-            maxWidth?: ('narrow' | 'normal' | 'wide' | 'full') | null;
-            /**
-             * Pilih "Tanpa Jarak" + lebar "Penuh Layar" untuk mode full-bleed.
-             */
-            padding?: ('none' | 'compact' | 'normal' | 'spacious') | null;
-            /**
-             * Warna tetap diterapkan pada mode full-bleed (Penuh Layar + Tanpa Jarak).
-             */
-            background?: ('transparent' | 'white' | 'cream' | 'peach') | null;
-            /**
-             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-             */
-            anchorId?: string | null;
-            /**
-             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-             */
-            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'html';
-          }
-        | {
-            badge?: string | null;
-            title: string;
-            description?: string | null;
-            price?: string | null;
-            originalPrice?: string | null;
-            discountBadge?: string | null;
-            note?: string | null;
-            capacityNote?: string | null;
-            serviceName?: string | null;
-            buttonText?: string | null;
-            refCode?: string | null;
-            message?: string | null;
-            /**
-             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-             */
-            anchorId?: string | null;
-            /**
-             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-             */
-            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'promoBanner';
-          }
-        | {
-            badge?: string | null;
-            title: string;
-            subtitle?: string | null;
-            catalogTitle?: string | null;
-            catalogDescription?: string | null;
-            catalogCtaText?: string | null;
-            catalogCtaMessage?: string | null;
-            catalogRefCode?: string | null;
-            /**
-             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-             */
-            anchorId?: string | null;
-            /**
-             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-             */
-            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'featuredServices';
-          }
-        | {
-            badge?: string | null;
-            title: string;
-            subtitle?: string | null;
-            note?: string | null;
-            ctaText?: string | null;
-            ctaMessage?: string | null;
-            refCode?: string | null;
-            areas: {
-              region: string;
-              slug: string;
-              areas: string;
-              id?: string | null;
-            }[];
-            /**
-             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-             */
-            anchorId?: string | null;
-            /**
-             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-             */
-            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'coverageArea';
-          }
-        | {
-            /**
-             * Hanya tampil di admin untuk memudahkan navigasi, tidak tampil di website.
-             */
-            label?: string | null;
-            background?: ('white' | 'cream' | 'peach' | 'gradient') | null;
-            padding?: ('none' | 'compact' | 'normal' | 'spacious') | null;
-            maxWidth?: ('narrow' | 'normal' | 'wide' | 'full') | null;
-            gap?: ('compact' | 'normal' | 'spacious') | null;
-            /**
-             * Tambahkan 1–4 kolom. Setiap kolom bisa diisi blok apa pun (judul, teks, gambar, tombol, video, dsb).
-             */
-            columns: {
-              width?: ('full' | 'half' | 'third' | 'twoThirds' | 'quarter') | null;
-              content?:
-                | (
-                    | {
-                        title: string;
-                        subtitle?: string | null;
-                        columns?: ('2' | '3') | null;
-                        background?: ('cream' | 'white' | 'peach') | null;
-                        spacing?: ('compact' | 'normal' | 'spacious') | null;
-                        points: {
-                          icon?: string | null;
-                          title: string;
-                          description: string;
-                          id?: string | null;
-                        }[];
-                        /**
-                         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-                         */
-                        anchorId?: string | null;
-                        /**
-                         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-                         */
-                        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-                        id?: string | null;
-                        blockName?: string | null;
-                        blockType: 'painPoints';
-                      }
-                    | {
-                        /**
-                         * Pilih gaya khusus beranda agar tampilan section manfaat / keunggulan tetap sama seperti desain lama.
-                         */
-                        variant?: ('default' | 'benefits' | 'differentiators') | null;
-                        badge?: string | null;
-                        title: string;
-                        subtitle?: string | null;
-                        items: {
-                          icon?: string | null;
-                          number?: string | null;
-                          title: string;
-                          subtitle?: string | null;
-                          description: string;
-                          id?: string | null;
-                        }[];
-                        note?: string | null;
-                        highlightQuote?: {
-                          quote?: string | null;
-                          author?: string | null;
-                        };
-                        /**
-                         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-                         */
-                        anchorId?: string | null;
-                        /**
-                         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-                         */
-                        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-                        id?: string | null;
-                        blockName?: string | null;
-                        blockType: 'solutions';
-                      }
-                    | {
-                        badge?: string | null;
-                        title: string;
-                        subtitle?: string | null;
-                        layoutStyle?: ('cards' | 'list') | null;
-                        background?: ('cream' | 'white' | 'peach') | null;
-                        spacing?: ('compact' | 'normal' | 'spacious') | null;
-                        packages: {
-                          name: string;
-                          target?: string | null;
-                          price: string;
-                          originalPrice?: string | null;
-                          duration?: string | null;
-                          description?: string | null;
-                          isPopular?: boolean | null;
-                          popularBadge?: string | null;
-                          features?:
-                            | {
-                                feature: string;
-                                id?: string | null;
-                              }[]
-                            | null;
-                          ctaText?: string | null;
-                          refCode?: string | null;
-                          id?: string | null;
-                        }[];
-                        /**
-                         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-                         */
-                        anchorId?: string | null;
-                        /**
-                         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-                         */
-                        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-                        id?: string | null;
-                        blockName?: string | null;
-                        blockType: 'pricing';
-                      }
-                    | {
-                        title: string;
-                        subtitle?: string | null;
-                        kalaLabel?: string | null;
-                        otherLabel?: string | null;
-                        rows: {
-                          feature: string;
-                          kalaValue: string;
-                          otherValue: string;
-                          id?: string | null;
-                        }[];
-                        /**
-                         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-                         */
-                        anchorId?: string | null;
-                        /**
-                         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-                         */
-                        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-                        id?: string | null;
-                        blockName?: string | null;
-                        blockType: 'comparison';
-                      }
-                    | {
-                        title: string;
-                        subtitle?: string | null;
-                        steps: {
-                          num?: string | null;
-                          title: string;
-                          description: string;
-                          id?: string | null;
-                        }[];
-                        /**
-                         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-                         */
-                        anchorId?: string | null;
-                        /**
-                         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-                         */
-                        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-                        id?: string | null;
-                        blockName?: string | null;
-                        blockType: 'steps';
-                      }
-                    | {
-                        title: string;
-                        subtitle?: string | null;
-                        items: {
-                          quote: string;
-                          author: string;
-                          role?: string | null;
-                          area?: string | null;
-                          id?: string | null;
-                        }[];
-                        /**
-                         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-                         */
-                        anchorId?: string | null;
-                        /**
-                         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-                         */
-                        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-                        id?: string | null;
-                        blockName?: string | null;
-                        blockType: 'testimonials';
-                      }
-                    | {
-                        badge?: string | null;
-                        title: string;
-                        description: string;
-                        note?: string | null;
-                        /**
-                         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-                         */
-                        anchorId?: string | null;
-                        /**
-                         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-                         */
-                        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-                        id?: string | null;
-                        blockName?: string | null;
-                        blockType: 'guarantee';
-                      }
-                    | {
-                        title: string;
-                        subtitle?: string | null;
-                        faqs: {
-                          q: string;
-                          a: string;
-                          id?: string | null;
-                        }[];
-                        /**
-                         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-                         */
-                        anchorId?: string | null;
-                        /**
-                         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-                         */
-                        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-                        id?: string | null;
-                        blockName?: string | null;
-                        blockType: 'faq';
-                      }
-                    | {
-                        /**
-                         * Tulis paragraf, judul, kutipan, dan link secara bebas.
-                         */
-                        content: {
-                          root: {
-                            type: string;
-                            children: {
-                              type: any;
-                              version: number;
-                              [k: string]: unknown;
-                            }[];
-                            direction: ('ltr' | 'rtl') | null;
-                            format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-                            indent: number;
-                            version: number;
-                          };
-                          [k: string]: unknown;
-                        };
-                        containerWidth?: ('narrow' | 'normal' | 'wide') | null;
-                        /**
-                         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-                         */
-                        anchorId?: string | null;
-                        /**
-                         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-                         */
-                        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-                        id?: string | null;
-                        blockName?: string | null;
-                        blockType: 'richText';
-                      }
-                    | {
-                        badge?: string | null;
-                        headline: string;
-                        description?: string | null;
-                        buttonText?: string | null;
-                        buttonMessage?: string | null;
-                        footnote?: string | null;
-                        /**
-                         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-                         */
-                        anchorId?: string | null;
-                        /**
-                         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-                         */
-                        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-                        id?: string | null;
-                        blockName?: string | null;
-                        blockType: 'cta';
-                      }
-                    | {
-                        badge?: string | null;
-                        title: string;
-                        subtitle?: string | null;
-                        columns?: ('2' | '3' | '4') | null;
-                        bgStyle?: ('white' | 'warm') | null;
-                        images: {
-                          image?: (number | null) | Media;
-                          imageUrlFallback?: string | null;
-                          caption?: string | null;
-                          tag?: string | null;
-                          id?: string | null;
-                        }[];
-                        /**
-                         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-                         */
-                        anchorId?: string | null;
-                        /**
-                         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-                         */
-                        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-                        id?: string | null;
-                        blockName?: string | null;
-                        blockType: 'gallery';
-                      }
-                    | {
-                        /**
-                         * Contoh: Dipijat oleh bidan ber-STR yang sudah Anda kenal (maks 70 karakter).
-                         */
-                        heading: string;
-                        subheading?: string | null;
-                        /**
-                         * Pilih bidan yang bertugas melayani wilayah atau fokus pada tindakan ini.
-                         */
-                        midwives?: (number | Midwife)[] | null;
-                        /**
-                         * Pilihan palet warna latar belakang.
-                         */
-                        background?: ('white' | 'cream' | 'peach') | null;
-                        spacing?: ('compact' | 'normal' | 'spacious') | null;
-                        /**
-                         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-                         */
-                        anchorId?: string | null;
-                        /**
-                         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-                         */
-                        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-                        id?: string | null;
-                        blockName?: string | null;
-                        blockType: 'midwifeSpotlight';
-                      }
-                    | {
-                        /**
-                         * Teks pendek berwarna di atas judul, berguna sebagai penanda kategori.
-                         */
-                        eyebrow?: string | null;
-                        text: string;
-                        subtitle?: string | null;
-                        /**
-                         * Satu halaman sebaiknya hanya punya satu H1 (biasanya di Hero).
-                         */
-                        level?: ('h2' | 'h3' | 'h4') | null;
-                        size?: ('sm' | 'md' | 'lg' | 'xl') | null;
-                        align?: ('center' | 'left') | null;
-                        /**
-                         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-                         */
-                        anchorId?: string | null;
-                        /**
-                         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-                         */
-                        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-                        id?: string | null;
-                        blockName?: string | null;
-                        blockType: 'heading';
-                      }
-                    | {
-                        /**
-                         * Unggah foto (WebP/JPG/PNG). Jika kosong, isi URL cadangan di bawah.
-                         */
-                        image?: (number | null) | Media;
-                        imageUrlFallback?: string | null;
-                        /**
-                         * Deskripsikan isi gambar. Contoh: Bidan memijat bayi dengan lembut.
-                         */
-                        alt?: string | null;
-                        caption?: string | null;
-                        link?: string | null;
-                        width?: ('normal' | 'wide' | 'full') | null;
-                        align?: ('center' | 'left' | 'right') | null;
-                        ratio?: ('auto' | '16:9' | '4:3' | '1:1') | null;
-                        rounded?: ('none' | 'md' | 'lg') | null;
-                        /**
-                         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-                         */
-                        anchorId?: string | null;
-                        /**
-                         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-                         */
-                        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-                        id?: string | null;
-                        blockName?: string | null;
-                        blockType: 'image';
-                      }
-                    | {
-                        text: string;
-                        action?: ('whatsapp' | 'url') | null;
-                        style?: ('primary' | 'secondary' | 'outline') | null;
-                        whatsappMessage?: string | null;
-                        url?: string | null;
-                        openInNewTab?: boolean | null;
-                        size?: ('sm' | 'md' | 'lg') | null;
-                        align?: ('left' | 'center' | 'right') | null;
-                        note?: string | null;
-                        /**
-                         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-                         */
-                        anchorId?: string | null;
-                        /**
-                         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-                         */
-                        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-                        id?: string | null;
-                        blockName?: string | null;
-                        blockType: 'button';
-                      }
-                    | {
-                        variant?: ('line' | 'dots' | 'space') | null;
-                        spacing?: ('sm' | 'md' | 'lg' | 'xl') | null;
-                        width?: ('narrow' | 'normal' | 'full') | null;
-                        /**
-                         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-                         */
-                        anchorId?: string | null;
-                        /**
-                         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-                         */
-                        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-                        id?: string | null;
-                        blockName?: string | null;
-                        blockType: 'divider';
-                      }
-                    | {
-                        /**
-                         * Tempel tautan YouTube, Vimeo, atau Shorts. Video akan diputar di dalam halaman (tanpa keluar situs).
-                         */
-                        url: string;
-                        title?: string | null;
-                        caption?: string | null;
-                        ratio?: ('16:9' | '9:16' | '4:3' | '1:1') | null;
-                        maxWidth?: ('narrow' | 'normal' | 'wide') | null;
-                        /**
-                         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-                         */
-                        anchorId?: string | null;
-                        /**
-                         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-                         */
-                        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-                        id?: string | null;
-                        blockName?: string | null;
-                        blockType: 'video';
-                      }
-                    | {
-                        title?: string | null;
-                        subtitle?: string | null;
-                        items: {
-                          value: string;
-                          label: string;
-                          icon?: string | null;
-                          id?: string | null;
-                        }[];
-                        columns?: ('2' | '3' | '4') | null;
-                        background?: ('white' | 'cream' | 'peach') | null;
-                        style?: ('plain' | 'card') | null;
-                        /**
-                         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-                         */
-                        anchorId?: string | null;
-                        /**
-                         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-                         */
-                        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-                        id?: string | null;
-                        blockName?: string | null;
-                        blockType: 'stats';
-                      }
-                    | {
-                        title?: string | null;
-                        items: {
-                          image?: (number | null) | Media;
-                          imageUrlFallback?: string | null;
-                          /**
-                           * Dipakai sebagai alt text logo untuk aksesibilitas dan SEO.
-                           */
-                          name: string;
-                          id?: string | null;
-                        }[];
-                        columns?: ('3' | '4' | '5' | '6') | null;
-                        background?: ('white' | 'cream') | null;
-                        grayscale?: boolean | null;
-                        /**
-                         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-                         */
-                        anchorId?: string | null;
-                        /**
-                         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-                         */
-                        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-                        id?: string | null;
-                        blockName?: string | null;
-                        blockType: 'logos';
-                      }
-                    | {
-                        heading: string;
-                        subheading?: string | null;
-                        /**
-                         * Kosongkan untuk menampilkan semua bidan aktif. Data diambil otomatis dari koleksi Bidan (tidak perlu input ulang).
-                         */
-                        midwives?: (number | Midwife)[] | null;
-                        columns?: ('2' | '3' | '4') | null;
-                        background?: ('white' | 'cream' | 'peach') | null;
-                        showStr?: boolean | null;
-                        ctaText?: string | null;
-                        /**
-                         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-                         */
-                        anchorId?: string | null;
-                        /**
-                         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-                         */
-                        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-                        id?: string | null;
-                        blockName?: string | null;
-                        blockType: 'team';
-                      }
-                    | {
-                        title?: string | null;
-                        subtitle?: string | null;
-                        tabs: {
-                          label: string;
-                          content: {
-                            root: {
-                              type: string;
-                              children: {
-                                type: any;
-                                version: number;
-                                [k: string]: unknown;
-                              }[];
-                              direction: ('ltr' | 'rtl') | null;
-                              format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-                              indent: number;
-                              version: number;
-                            };
-                            [k: string]: unknown;
-                          };
-                          id?: string | null;
-                        }[];
-                        style?: ('pills' | 'underline') | null;
-                        background?: ('white' | 'cream' | 'peach') | null;
-                        /**
-                         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-                         */
-                        anchorId?: string | null;
-                        /**
-                         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-                         */
-                        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-                        id?: string | null;
-                        blockName?: string | null;
-                        blockType: 'tabs';
-                      }
-                    | {
-                        heading: string;
-                        description?: string | null;
-                        /**
-                         * Kolom "Nama" dan "Nomor WhatsApp" selalu ditampilkan karena dibutuhkan untuk menghubungi Bunda.
-                         */
-                        fields?: ('name' | 'phone' | 'email' | 'service' | 'date' | 'message')[] | null;
-                        /**
-                         * Kosongkan untuk mengambil daftar layanan aktif otomatis dari koleksi Layanan.
-                         */
-                        serviceOptions?:
-                          | {
-                              label: string;
-                              id?: string | null;
-                            }[]
-                          | null;
-                        submitLabel?: string | null;
-                        consentText?: string | null;
-                        background?: ('white' | 'cream' | 'peach') | null;
-                        note?: string | null;
-                        /**
-                         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-                         */
-                        anchorId?: string | null;
-                        /**
-                         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-                         */
-                        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-                        id?: string | null;
-                        blockName?: string | null;
-                        blockType: 'leadForm';
-                      }
-                    | {
-                        heading?: string | null;
-                        description?: string | null;
-                        source?: ('latest' | 'category') | null;
-                        category?: ('bayi' | 'ibu-menyusui' | 'layanan' | 'kehamilan') | null;
-                        limit?: number | null;
-                        columns?: ('2' | '3') | null;
-                        background?: ('white' | 'cream') | null;
-                        showImage?: boolean | null;
-                        showExcerpt?: boolean | null;
-                        ctaText?: string | null;
-                        /**
-                         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-                         */
-                        anchorId?: string | null;
-                        /**
-                         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-                         */
-                        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-                        id?: string | null;
-                        blockName?: string | null;
-                        blockType: 'blogFeed';
-                      }
-                    | {
-                        title: string;
-                        subtitle?: string | null;
-                        /**
-                         * Gunakan waktu WIB (Asia/Jakarta).
-                         */
-                        targetDate: string;
-                        expiredText?: string | null;
-                        ctaText?: string | null;
-                        background?: ('peach' | 'cream' | 'dark') | null;
-                        ctaMessage?: string | null;
-                        /**
-                         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-                         */
-                        anchorId?: string | null;
-                        /**
-                         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-                         */
-                        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-                        id?: string | null;
-                        blockName?: string | null;
-                        blockType: 'countdown';
-                      }
-                    | {
-                        variant: 'icons' | 'share' | 'both';
-                        title?: string | null;
-                        /**
-                         * Kosongkan untuk mengambil tautan dari Pengaturan Situs (Site Settings).
-                         */
-                        items?:
-                          | {
-                              platform: 'instagram' | 'tiktok' | 'facebook' | 'youtube' | 'whatsapp' | 'email';
-                              url: string;
-                              id?: string | null;
-                            }[]
-                          | null;
-                        shareLabel?: string | null;
-                        align?: ('left' | 'center') | null;
-                        background?: ('white' | 'cream' | 'peach') | null;
-                        /**
-                         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-                         */
-                        anchorId?: string | null;
-                        /**
-                         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-                         */
-                        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-                        id?: string | null;
-                        blockName?: string | null;
-                        blockType: 'social';
-                      }
-                    | {
-                        /**
-                         * Hanya tampil di admin, tidak tampil di website.
-                         */
-                        label?: string | null;
-                        /**
-                         * Tempel HTML/CSS di sini. Demi keamanan, tag <script>, <iframe>, <form>, <style>, event handler (onclick dll), dan URL javascript: akan dibuang otomatis saat halaman dirender. Gunakan atribut style inline atau class Tailwind untuk styling.
-                         */
-                        html: string;
-                        /**
-                         * Jika dicentang, HTML dirender di dalam iframe sandbox: script boleh berjalan, tetapi tidak bisa mengakses DOM halaman induk, cookie, localStorage, atau mengarahkan ulang halaman. Hanya aktifkan untuk kode yang Anda percaya.
-                         */
-                        allowScripts?: boolean | null;
-                        /**
-                         * Pilih "Penuh Layar" + "Tanpa Jarak" untuk mode full-bleed tanpa container.
-                         */
-                        maxWidth?: ('narrow' | 'normal' | 'wide' | 'full') | null;
-                        /**
-                         * Pilih "Tanpa Jarak" + lebar "Penuh Layar" untuk mode full-bleed.
-                         */
-                        padding?: ('none' | 'compact' | 'normal' | 'spacious') | null;
-                        /**
-                         * Warna tetap diterapkan pada mode full-bleed (Penuh Layar + Tanpa Jarak).
-                         */
-                        background?: ('transparent' | 'white' | 'cream' | 'peach') | null;
-                        /**
-                         * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-                         */
-                        anchorId?: string | null;
-                        /**
-                         * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-                         */
-                        visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-                        id?: string | null;
-                        blockName?: string | null;
-                        blockType: 'html';
-                      }
-                  )[]
-                | null;
-              id?: string | null;
-            }[];
-            /**
-             * Dipakai untuk tautan langsung ke bagian ini, contoh: paket-harga. Hanya huruf kecil, angka, dan tanda hubung.
-             */
-            anchorId?: string | null;
-            /**
-             * Kosongkan pilihan untuk menyembunyikan blok ini sepenuhnya. Berguna untuk menyembunyikan bagian yang terlalu panjang di ponsel.
-             */
-            visibility?: ('mobile' | 'tablet' | 'desktop')[] | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'section';
-          }
-        | {
-            /**
-             * Pilih salah satu template susunan blok yang telah dibuat dan disimpan di menu Pustaka Template Blok.
-             */
-            template: number | BlockTemplate;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'templateRef';
-          }
-      )[]
-    | null;
-  /**
-   * Diabaikan jika Anda menggunakan Susunan Blok di atas.
-   */
-  price?: string | null;
-  /**
-   * Diabaikan jika Anda menggunakan Susunan Blok di atas.
-   */
-  duration?: string | null;
-  /**
-   * Kalimat pemikat utama di bagian atas (diabaikan jika menggunakan Blok Hero di Page Builder).
-   */
-  headline?: string | null;
-  /**
-   * Penjelasan pembuka 1-2 kalimat (diabaikan jika menggunakan Blok Hero di Page Builder).
-   */
-  subheadline?: string | null;
-  /**
-   * Daftar keluhan yang dialami calon pasien (tampil dengan tanda silang merah).
-   */
-  painPoints?:
-    | {
-        point: string;
-        id?: string | null;
-      }[]
-    | null;
-  /**
-   * 3 poin solusi klinis yang ditawarkan Bidan Kala.
-   */
-  solutions?:
-    | {
-        title: string;
-        desc: string;
-        id?: string | null;
-      }[]
-    | null;
-  steps?:
-    | {
-        num: string;
-        title: string;
-        desc: string;
-        id?: string | null;
-      }[]
-    | null;
-  /**
-   * Diabaikan jika Anda menggunakan Blok Testimoni di Page Builder.
-   */
-  testimonial?: {
-    quote?: string | null;
-    author?: string | null;
-    area?: string | null;
-  };
-  faqs?:
-    | {
-        q: string;
-        a: string;
-        id?: string | null;
-      }[]
-    | null;
-  /**
-   * Pengaturan metadata mesin pencari, live Google preview, dan checklist skor SEO.
-   */
-  seo?: {
-    /**
-     * Panjang ideal: 30–60 karakter. Kosongkan untuk otomatis menggunakan isi dari "title".
-     */
-    metaTitle?: string | null;
-    /**
-     * Panjang ideal: 70–160 karakter. Kosongkan untuk otomatis menggunakan isi dari "headline".
-     */
-    metaDescription?: string | null;
-    /**
-     * Satu frasa kata kunci utama target pencarian halaman ini. Contoh: pijat bayi homecare surabaya
-     */
-    focusKeyword?: string | null;
-    /**
-     * Ukuran ideal: 1200×630 pixel. Jika kosong, sistem otomatis memakai foto sampul halaman atau logo resmi.
-     */
-    ogImage?: (number | null) | Media;
-    /**
-     * Biarkan kosong untuk URL otomatis halaman ini. Isi hanya jika konten halaman ini menduplikasi halaman lain.
-     */
-    canonicalUrl?: string | null;
-    /**
-     * ⚠️ HATI-HATI: Jangan centang ini kecuali halaman ini adalah landing page iklan rahasia yang tidak boleh diindeks Google.
-     */
-    noIndex?: boolean | null;
-    /**
-     * Centang jika pembaruan ini mengubah fakta medis/harga penting agar tanggal lastmod diperbarui untuk Google.
-     */
-    isSubstantiveUpdate?: boolean | null;
-  };
-  /**
-   * Skor kesehatan SEO (0 - 100) yang dihitung otomatis saat dokumen disimpan.
-   */
-  seoScore?: number | null;
-  /**
-   * Data skor kesehatan SEO dan daftar masalah yang dihasilkan otomatis oleh mesin audit.
-   */
-  seoAudit?: {
-    score?: number | null;
-    grade?: ('good' | 'fair' | 'poor') | null;
-    issues?:
-      | {
-          code?: string | null;
-          severity?: ('critical' | 'warning') | null;
-          message?: string | null;
-          targetField?: string | null;
-          id?: string | null;
-        }[]
-      | null;
-    engineVersion?: string | null;
-    metrics?: {
-      titleScore?: number | null;
-      descScore?: number | null;
-      keywordScore?: number | null;
-      h1Score?: number | null;
-      altScore?: number | null;
-      slugScore?: number | null;
-      ogScore?: number | null;
-      contentScore?: number | null;
-      wordCount?: number | null;
-    };
-    lastAuditedAt?: string | null;
-  };
-  updatedAt: string;
-  createdAt: string;
-  _status?: ('draft' | 'published') | null;
-}
-/**
  * Pustaka susunan halaman utuh lengkap (Full Page Blueprint). Membuat kampanye baru cukup dimulai dengan menyalin susunan blok dari template ini.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -5762,7 +3938,15 @@ export interface PageTemplate {
    */
   name: string;
   slug: string;
-  category?: ('kolik' | 'newborn' | 'laktasi' | 'selapanan' | 'promo') | null;
+  category?: ('kolik' | 'newborn' | 'laktasi' | 'selapanan' | 'promo' | 'informasi') | null;
+  /**
+   * Tipe halaman otomatis saat membuat halaman dari template ini.
+   */
+  defaultPageType?: ('standard' | 'landing') | null;
+  /**
+   * Preset layout otomatis saat membuat halaman dari template ini.
+   */
+  defaultPageLayout?: ('default' | 'canvas' | 'full_width') | null;
   /**
    * Kapan tim marketing harus memakai template halaman ini? Panduan singkat bagi tim iklan.
    */
@@ -7254,15 +5438,180 @@ export interface PageTemplate {
   createdAt: string;
 }
 /**
+ * Isi beranda situs aktif (hero, promo, banner atas, teks beranda, dan kontak). Pengaturan domain, pixel utama, SEO, dan deploy setiap situs ada di menu Pengaturan Situs.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "site-home-settings".
+ */
+export interface SiteHomeSetting {
+  id: number;
+  /**
+   * Situs pemilik konten beranda ini (maksimal 1 dokumen per situs). Kosong = otomatis mengikuti situs aktif.
+   */
+  site?: (number | null) | Site;
+  /**
+   * Otomatis diisi nama situs bila dikosongkan.
+   */
+  title?: string | null;
+  analytics?: {
+    /**
+     * Format: GTM-XXXXXXX
+     */
+    gtmId?: string | null;
+    /**
+     * Format: 15-16 digit angka Pixel resmi
+     */
+    metaPixelId?: string | null;
+    /**
+     * Format: G-XXXXXXXXXX (Opsional bila di-handle via GTM)
+     */
+    ga4MeasurementId?: string | null;
+    /**
+     * Format: AW-XXXXXXXXXX
+     */
+    gadsConversionId?: string | null;
+    /**
+     * ID Pixel dari TikTok Ads Manager
+     */
+    tiktokPixelId?: string | null;
+    /**
+     * Project ID dari Microsoft Clarity dashboard (heatmaps & session recordings)
+     */
+    clarityProjectId?: string | null;
+  };
+  /**
+   * Format baku nomor WA. Contoh: 6281234567890. Sistem otomatis membersihkan spasi, tanda +, atau angka 0.
+   */
+  whatsappNumber?: string | null;
+  /**
+   * Tampilan ramah pengguna untuk teks footer dan tombol kontak. Contoh: +62 812-3456-7890
+   */
+  whatsappNumberFormatted?: string | null;
+  /**
+   * Username akun Instagram resmi Kala. Contoh: @kala.babyspa
+   */
+  instagram?: string | null;
+  /**
+   * Jadwal pelayanan homecare yang tampil di footer web. Contoh: Senin - Minggu: 08.00 - 17.00 WIB
+   */
+  operationalHours?: string | null;
+  structuredHours?: {
+    opens?: string | null;
+    closes?: string | null;
+  };
+  coverageCities?:
+    | {
+        name: string;
+        id?: string | null;
+      }[]
+    | null;
+  bannerGroup?: {
+    /**
+     * Kosongkan jika tidak ada promo aktif. Jika diisi, akan tampil di bar paling atas website.
+     */
+    announcementBanner?: string | null;
+    /**
+     * Banner hanya akan mulai tampil setelah tanggal ini.
+     */
+    bannerStartDate?: string | null;
+    /**
+     * Banner otomatis hilang dari website setelah tanggal ini (mencegah banner kedaluwarsa tertinggal).
+     */
+    bannerEndDate?: string | null;
+  };
+  /**
+   * Badge penanda di atas judul beranda (contoh: ✨ 100% Bidan Resmi Ber-STR & Terverifikasi Kemenkes)
+   */
+  heroBadgeText?: string | null;
+  /**
+   * Statistik kepercayaan Bunda (contoh: Dipercaya 1000+ Bunda di Surabaya & Sidoarjo sejak 2020)
+   */
+  socialProofText?: string | null;
+  homepage?: {
+    heroHeadline?: string | null;
+    heroTagline?: string | null;
+    heroDescription?: string | null;
+    /**
+     * Daftar poin keluhan/masalah yang dihadapi Bunda (Default: 6 poin standar jika dikosongkan).
+     */
+    painPoints?:
+      | {
+          title: string;
+          description: string;
+          id?: string | null;
+        }[]
+      | null;
+    /**
+     * Daftar hasil positif & ketenangan setelah sesi homecare (Default: 5 poin jika dikosongkan).
+     */
+    benefits?:
+      | {
+          title: string;
+          description: string;
+          id?: string | null;
+        }[]
+      | null;
+    promotion?: {
+      title?: string | null;
+      serviceName?: string | null;
+      description?: string | null;
+      price?: string | null;
+      originalPrice?: string | null;
+      badge?: string | null;
+      note?: string | null;
+      capacityNote?: string | null;
+      refCode?: string | null;
+      message?: string | null;
+    };
+    bookingSteps?:
+      | {
+          title: string;
+          description: string;
+          id?: string | null;
+        }[]
+      | null;
+    /**
+     * Poin kredibilitas medis yang tampil di bagian atas beranda.
+     */
+    trustBadges?:
+      | {
+          title: string;
+          description?: string | null;
+          id?: string | null;
+        }[]
+      | null;
+    differentiators?:
+      | {
+          title: string;
+          description: string;
+          id?: string | null;
+        }[]
+      | null;
+    sectionHeadings?: {
+      servicesTitle?: string | null;
+      servicesSubtitle?: string | null;
+      reviewsTitle?: string | null;
+      faqTitle?: string | null;
+    };
+    bottomCta?: {
+      headline?: string | null;
+      subheadline?: string | null;
+      buttonText?: string | null;
+    };
+  };
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "testimonials".
  */
 export interface Testimonial {
   id: number;
   /**
-   * Situs pemilik dokumen ini. Kosong = otomatis mengikuti situs aktif di admin, lalu fallback main.
+   * Situs pemilik dokumen. Otomatis mengikuti situs aktif saat dibuat.
    */
-  site?: (number | null) | Site;
+  site: number | Site;
   /**
    * Contoh: Bunda Sarah & Baby Arka (2 bulan)
    */
@@ -7320,9 +5669,9 @@ export interface Testimonial {
 export interface Faq {
   id: number;
   /**
-   * Situs pemilik dokumen ini. Kosong = otomatis mengikuti situs aktif di admin, lalu fallback main.
+   * Situs pemilik dokumen. Otomatis mengikuti situs aktif saat dibuat.
    */
-  site?: (number | null) | Site;
+  site: number | Site;
   /**
    * Pertanyaan yang kerap ditanyakan orang tua seputar perawatan bayi dan ibu.
    */
@@ -7610,10 +5959,6 @@ export interface PayloadLockedDocument {
         value: number | SiteHomeSetting;
       } | null)
     | ({
-        relationTo: 'landing-pages';
-        value: number | LandingPage;
-      } | null)
-    | ({
         relationTo: 'page-templates';
         value: number | PageTemplate;
       } | null)
@@ -7753,6 +6098,10 @@ export interface ArticlesSelect<T extends boolean = true> {
   slug?: T;
   fullSlug?: T;
   category?: T;
+  showInLoyaltyGuidance?: T;
+  minAgeMonths?: T;
+  maxAgeMonths?: T;
+  targetMomStage?: T;
   seoScore?: T;
   seoAudit?:
     | T
@@ -7844,7 +6193,6 @@ export interface PagesSelect<T extends boolean = true> {
   description?: T;
   heroImage?: T;
   content?: T;
-  editorMode?: T;
   layout?:
     | T
     | {
@@ -8889,6 +7237,12 @@ export interface PagesSelect<T extends boolean = true> {
               blockName?: T;
             };
       };
+  refCode?: T;
+  variant?: T;
+  activePixels?: T;
+  showWhatsAppCta?: T;
+  whatsappCustomMessage?: T;
+  pageLayout?: T;
   seo?:
     | T
     | {
@@ -8900,15 +7254,6 @@ export interface PagesSelect<T extends boolean = true> {
         noIndex?: T;
         isSubstantiveUpdate?: T;
       };
-  pageLayout?: T;
-  showWhatsAppCta?: T;
-  whatsappCustomMessage?: T;
-  refCode?: T;
-  variant?: T;
-  activePixels?: T;
-  site?: T;
-  slug?: T;
-  pageType?: T;
   seoScore?: T;
   seoAudit?:
     | T
@@ -8940,6 +7285,10 @@ export interface PagesSelect<T extends boolean = true> {
             };
         lastAuditedAt?: T;
       };
+  site?: T;
+  slug?: T;
+  template?: T;
+  pageType?: T;
   updatedAt?: T;
   createdAt?: T;
   deletedAt?: T;
@@ -9063,1156 +7412,14 @@ export interface SiteHomeSettingsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "landing-pages_select".
- */
-export interface LandingPagesSelect<T extends boolean = true> {
-  site?: T;
-  title?: T;
-  slug?: T;
-  refCode?: T;
-  active?: T;
-  activePixels?: T;
-  campaignBaseRef?: T;
-  pageLayout?: T;
-  variant?: T;
-  editorMode?: T;
-  layout?:
-    | T
-    | {
-        hero?:
-          | T
-          | {
-              badge?: T;
-              headline?: T;
-              subheadline?: T;
-              price?: T;
-              originalPrice?: T;
-              duration?: T;
-              ctaText?: T;
-              ctaMessage?: T;
-              image?: T;
-              imageAlt?: T;
-              align?: T;
-              btnColor?: T;
-              bgStyle?: T;
-              anchorId?: T;
-              visibility?: T;
-              id?: T;
-              blockName?: T;
-            };
-        painPoints?:
-          | T
-          | {
-              title?: T;
-              subtitle?: T;
-              columns?: T;
-              background?: T;
-              spacing?: T;
-              points?:
-                | T
-                | {
-                    icon?: T;
-                    title?: T;
-                    description?: T;
-                    id?: T;
-                  };
-              anchorId?: T;
-              visibility?: T;
-              id?: T;
-              blockName?: T;
-            };
-        solutions?:
-          | T
-          | {
-              variant?: T;
-              badge?: T;
-              title?: T;
-              subtitle?: T;
-              items?:
-                | T
-                | {
-                    icon?: T;
-                    number?: T;
-                    title?: T;
-                    subtitle?: T;
-                    description?: T;
-                    id?: T;
-                  };
-              note?: T;
-              highlightQuote?:
-                | T
-                | {
-                    quote?: T;
-                    author?: T;
-                  };
-              anchorId?: T;
-              visibility?: T;
-              id?: T;
-              blockName?: T;
-            };
-        pricing?:
-          | T
-          | {
-              badge?: T;
-              title?: T;
-              subtitle?: T;
-              layoutStyle?: T;
-              background?: T;
-              spacing?: T;
-              packages?:
-                | T
-                | {
-                    name?: T;
-                    target?: T;
-                    price?: T;
-                    originalPrice?: T;
-                    duration?: T;
-                    description?: T;
-                    isPopular?: T;
-                    popularBadge?: T;
-                    features?:
-                      | T
-                      | {
-                          feature?: T;
-                          id?: T;
-                        };
-                    ctaText?: T;
-                    refCode?: T;
-                    id?: T;
-                  };
-              anchorId?: T;
-              visibility?: T;
-              id?: T;
-              blockName?: T;
-            };
-        comparison?:
-          | T
-          | {
-              title?: T;
-              subtitle?: T;
-              kalaLabel?: T;
-              otherLabel?: T;
-              rows?:
-                | T
-                | {
-                    feature?: T;
-                    kalaValue?: T;
-                    otherValue?: T;
-                    id?: T;
-                  };
-              anchorId?: T;
-              visibility?: T;
-              id?: T;
-              blockName?: T;
-            };
-        steps?:
-          | T
-          | {
-              title?: T;
-              subtitle?: T;
-              steps?:
-                | T
-                | {
-                    num?: T;
-                    title?: T;
-                    description?: T;
-                    id?: T;
-                  };
-              anchorId?: T;
-              visibility?: T;
-              id?: T;
-              blockName?: T;
-            };
-        testimonials?:
-          | T
-          | {
-              title?: T;
-              subtitle?: T;
-              items?:
-                | T
-                | {
-                    quote?: T;
-                    author?: T;
-                    role?: T;
-                    area?: T;
-                    id?: T;
-                  };
-              anchorId?: T;
-              visibility?: T;
-              id?: T;
-              blockName?: T;
-            };
-        guarantee?:
-          | T
-          | {
-              badge?: T;
-              title?: T;
-              description?: T;
-              note?: T;
-              anchorId?: T;
-              visibility?: T;
-              id?: T;
-              blockName?: T;
-            };
-        faq?:
-          | T
-          | {
-              title?: T;
-              subtitle?: T;
-              faqs?:
-                | T
-                | {
-                    q?: T;
-                    a?: T;
-                    id?: T;
-                  };
-              anchorId?: T;
-              visibility?: T;
-              id?: T;
-              blockName?: T;
-            };
-        richText?:
-          | T
-          | {
-              content?: T;
-              containerWidth?: T;
-              anchorId?: T;
-              visibility?: T;
-              id?: T;
-              blockName?: T;
-            };
-        cta?:
-          | T
-          | {
-              badge?: T;
-              headline?: T;
-              description?: T;
-              buttonText?: T;
-              buttonMessage?: T;
-              footnote?: T;
-              anchorId?: T;
-              visibility?: T;
-              id?: T;
-              blockName?: T;
-            };
-        gallery?:
-          | T
-          | {
-              badge?: T;
-              title?: T;
-              subtitle?: T;
-              columns?: T;
-              bgStyle?: T;
-              images?:
-                | T
-                | {
-                    image?: T;
-                    imageUrlFallback?: T;
-                    caption?: T;
-                    tag?: T;
-                    id?: T;
-                  };
-              anchorId?: T;
-              visibility?: T;
-              id?: T;
-              blockName?: T;
-            };
-        midwifeSpotlight?:
-          | T
-          | {
-              heading?: T;
-              subheading?: T;
-              midwives?: T;
-              background?: T;
-              spacing?: T;
-              anchorId?: T;
-              visibility?: T;
-              id?: T;
-              blockName?: T;
-            };
-        heading?:
-          | T
-          | {
-              eyebrow?: T;
-              text?: T;
-              subtitle?: T;
-              level?: T;
-              size?: T;
-              align?: T;
-              anchorId?: T;
-              visibility?: T;
-              id?: T;
-              blockName?: T;
-            };
-        image?:
-          | T
-          | {
-              image?: T;
-              imageUrlFallback?: T;
-              alt?: T;
-              caption?: T;
-              link?: T;
-              width?: T;
-              align?: T;
-              ratio?: T;
-              rounded?: T;
-              anchorId?: T;
-              visibility?: T;
-              id?: T;
-              blockName?: T;
-            };
-        button?:
-          | T
-          | {
-              text?: T;
-              action?: T;
-              style?: T;
-              whatsappMessage?: T;
-              url?: T;
-              openInNewTab?: T;
-              size?: T;
-              align?: T;
-              note?: T;
-              anchorId?: T;
-              visibility?: T;
-              id?: T;
-              blockName?: T;
-            };
-        divider?:
-          | T
-          | {
-              variant?: T;
-              spacing?: T;
-              width?: T;
-              anchorId?: T;
-              visibility?: T;
-              id?: T;
-              blockName?: T;
-            };
-        video?:
-          | T
-          | {
-              url?: T;
-              title?: T;
-              caption?: T;
-              ratio?: T;
-              maxWidth?: T;
-              anchorId?: T;
-              visibility?: T;
-              id?: T;
-              blockName?: T;
-            };
-        stats?:
-          | T
-          | {
-              title?: T;
-              subtitle?: T;
-              items?:
-                | T
-                | {
-                    value?: T;
-                    label?: T;
-                    icon?: T;
-                    id?: T;
-                  };
-              columns?: T;
-              background?: T;
-              style?: T;
-              anchorId?: T;
-              visibility?: T;
-              id?: T;
-              blockName?: T;
-            };
-        logos?:
-          | T
-          | {
-              title?: T;
-              items?:
-                | T
-                | {
-                    image?: T;
-                    imageUrlFallback?: T;
-                    name?: T;
-                    id?: T;
-                  };
-              columns?: T;
-              background?: T;
-              grayscale?: T;
-              anchorId?: T;
-              visibility?: T;
-              id?: T;
-              blockName?: T;
-            };
-        team?:
-          | T
-          | {
-              heading?: T;
-              subheading?: T;
-              midwives?: T;
-              columns?: T;
-              background?: T;
-              showStr?: T;
-              ctaText?: T;
-              anchorId?: T;
-              visibility?: T;
-              id?: T;
-              blockName?: T;
-            };
-        tabs?:
-          | T
-          | {
-              title?: T;
-              subtitle?: T;
-              tabs?:
-                | T
-                | {
-                    label?: T;
-                    content?: T;
-                    id?: T;
-                  };
-              style?: T;
-              background?: T;
-              anchorId?: T;
-              visibility?: T;
-              id?: T;
-              blockName?: T;
-            };
-        leadForm?:
-          | T
-          | {
-              heading?: T;
-              description?: T;
-              fields?: T;
-              serviceOptions?:
-                | T
-                | {
-                    label?: T;
-                    id?: T;
-                  };
-              submitLabel?: T;
-              consentText?: T;
-              background?: T;
-              note?: T;
-              anchorId?: T;
-              visibility?: T;
-              id?: T;
-              blockName?: T;
-            };
-        blogFeed?:
-          | T
-          | {
-              heading?: T;
-              description?: T;
-              source?: T;
-              category?: T;
-              limit?: T;
-              columns?: T;
-              background?: T;
-              showImage?: T;
-              showExcerpt?: T;
-              ctaText?: T;
-              anchorId?: T;
-              visibility?: T;
-              id?: T;
-              blockName?: T;
-            };
-        countdown?:
-          | T
-          | {
-              title?: T;
-              subtitle?: T;
-              targetDate?: T;
-              expiredText?: T;
-              ctaText?: T;
-              background?: T;
-              ctaMessage?: T;
-              anchorId?: T;
-              visibility?: T;
-              id?: T;
-              blockName?: T;
-            };
-        social?:
-          | T
-          | {
-              variant?: T;
-              title?: T;
-              items?:
-                | T
-                | {
-                    platform?: T;
-                    url?: T;
-                    id?: T;
-                  };
-              shareLabel?: T;
-              align?: T;
-              background?: T;
-              anchorId?: T;
-              visibility?: T;
-              id?: T;
-              blockName?: T;
-            };
-        html?:
-          | T
-          | {
-              label?: T;
-              html?: T;
-              allowScripts?: T;
-              maxWidth?: T;
-              padding?: T;
-              background?: T;
-              anchorId?: T;
-              visibility?: T;
-              id?: T;
-              blockName?: T;
-            };
-        promoBanner?:
-          | T
-          | {
-              badge?: T;
-              title?: T;
-              description?: T;
-              price?: T;
-              originalPrice?: T;
-              discountBadge?: T;
-              note?: T;
-              capacityNote?: T;
-              serviceName?: T;
-              buttonText?: T;
-              refCode?: T;
-              message?: T;
-              anchorId?: T;
-              visibility?: T;
-              id?: T;
-              blockName?: T;
-            };
-        featuredServices?:
-          | T
-          | {
-              badge?: T;
-              title?: T;
-              subtitle?: T;
-              catalogTitle?: T;
-              catalogDescription?: T;
-              catalogCtaText?: T;
-              catalogCtaMessage?: T;
-              catalogRefCode?: T;
-              anchorId?: T;
-              visibility?: T;
-              id?: T;
-              blockName?: T;
-            };
-        coverageArea?:
-          | T
-          | {
-              badge?: T;
-              title?: T;
-              subtitle?: T;
-              note?: T;
-              ctaText?: T;
-              ctaMessage?: T;
-              refCode?: T;
-              areas?:
-                | T
-                | {
-                    region?: T;
-                    slug?: T;
-                    areas?: T;
-                    id?: T;
-                  };
-              anchorId?: T;
-              visibility?: T;
-              id?: T;
-              blockName?: T;
-            };
-        section?:
-          | T
-          | {
-              label?: T;
-              background?: T;
-              padding?: T;
-              maxWidth?: T;
-              gap?: T;
-              columns?:
-                | T
-                | {
-                    width?: T;
-                    content?:
-                      | T
-                      | {
-                          painPoints?:
-                            | T
-                            | {
-                                title?: T;
-                                subtitle?: T;
-                                columns?: T;
-                                background?: T;
-                                spacing?: T;
-                                points?:
-                                  | T
-                                  | {
-                                      icon?: T;
-                                      title?: T;
-                                      description?: T;
-                                      id?: T;
-                                    };
-                                anchorId?: T;
-                                visibility?: T;
-                                id?: T;
-                                blockName?: T;
-                              };
-                          solutions?:
-                            | T
-                            | {
-                                variant?: T;
-                                badge?: T;
-                                title?: T;
-                                subtitle?: T;
-                                items?:
-                                  | T
-                                  | {
-                                      icon?: T;
-                                      number?: T;
-                                      title?: T;
-                                      subtitle?: T;
-                                      description?: T;
-                                      id?: T;
-                                    };
-                                note?: T;
-                                highlightQuote?:
-                                  | T
-                                  | {
-                                      quote?: T;
-                                      author?: T;
-                                    };
-                                anchorId?: T;
-                                visibility?: T;
-                                id?: T;
-                                blockName?: T;
-                              };
-                          pricing?:
-                            | T
-                            | {
-                                badge?: T;
-                                title?: T;
-                                subtitle?: T;
-                                layoutStyle?: T;
-                                background?: T;
-                                spacing?: T;
-                                packages?:
-                                  | T
-                                  | {
-                                      name?: T;
-                                      target?: T;
-                                      price?: T;
-                                      originalPrice?: T;
-                                      duration?: T;
-                                      description?: T;
-                                      isPopular?: T;
-                                      popularBadge?: T;
-                                      features?:
-                                        | T
-                                        | {
-                                            feature?: T;
-                                            id?: T;
-                                          };
-                                      ctaText?: T;
-                                      refCode?: T;
-                                      id?: T;
-                                    };
-                                anchorId?: T;
-                                visibility?: T;
-                                id?: T;
-                                blockName?: T;
-                              };
-                          comparison?:
-                            | T
-                            | {
-                                title?: T;
-                                subtitle?: T;
-                                kalaLabel?: T;
-                                otherLabel?: T;
-                                rows?:
-                                  | T
-                                  | {
-                                      feature?: T;
-                                      kalaValue?: T;
-                                      otherValue?: T;
-                                      id?: T;
-                                    };
-                                anchorId?: T;
-                                visibility?: T;
-                                id?: T;
-                                blockName?: T;
-                              };
-                          steps?:
-                            | T
-                            | {
-                                title?: T;
-                                subtitle?: T;
-                                steps?:
-                                  | T
-                                  | {
-                                      num?: T;
-                                      title?: T;
-                                      description?: T;
-                                      id?: T;
-                                    };
-                                anchorId?: T;
-                                visibility?: T;
-                                id?: T;
-                                blockName?: T;
-                              };
-                          testimonials?:
-                            | T
-                            | {
-                                title?: T;
-                                subtitle?: T;
-                                items?:
-                                  | T
-                                  | {
-                                      quote?: T;
-                                      author?: T;
-                                      role?: T;
-                                      area?: T;
-                                      id?: T;
-                                    };
-                                anchorId?: T;
-                                visibility?: T;
-                                id?: T;
-                                blockName?: T;
-                              };
-                          guarantee?:
-                            | T
-                            | {
-                                badge?: T;
-                                title?: T;
-                                description?: T;
-                                note?: T;
-                                anchorId?: T;
-                                visibility?: T;
-                                id?: T;
-                                blockName?: T;
-                              };
-                          faq?:
-                            | T
-                            | {
-                                title?: T;
-                                subtitle?: T;
-                                faqs?:
-                                  | T
-                                  | {
-                                      q?: T;
-                                      a?: T;
-                                      id?: T;
-                                    };
-                                anchorId?: T;
-                                visibility?: T;
-                                id?: T;
-                                blockName?: T;
-                              };
-                          richText?:
-                            | T
-                            | {
-                                content?: T;
-                                containerWidth?: T;
-                                anchorId?: T;
-                                visibility?: T;
-                                id?: T;
-                                blockName?: T;
-                              };
-                          cta?:
-                            | T
-                            | {
-                                badge?: T;
-                                headline?: T;
-                                description?: T;
-                                buttonText?: T;
-                                buttonMessage?: T;
-                                footnote?: T;
-                                anchorId?: T;
-                                visibility?: T;
-                                id?: T;
-                                blockName?: T;
-                              };
-                          gallery?:
-                            | T
-                            | {
-                                badge?: T;
-                                title?: T;
-                                subtitle?: T;
-                                columns?: T;
-                                bgStyle?: T;
-                                images?:
-                                  | T
-                                  | {
-                                      image?: T;
-                                      imageUrlFallback?: T;
-                                      caption?: T;
-                                      tag?: T;
-                                      id?: T;
-                                    };
-                                anchorId?: T;
-                                visibility?: T;
-                                id?: T;
-                                blockName?: T;
-                              };
-                          midwifeSpotlight?:
-                            | T
-                            | {
-                                heading?: T;
-                                subheading?: T;
-                                midwives?: T;
-                                background?: T;
-                                spacing?: T;
-                                anchorId?: T;
-                                visibility?: T;
-                                id?: T;
-                                blockName?: T;
-                              };
-                          heading?:
-                            | T
-                            | {
-                                eyebrow?: T;
-                                text?: T;
-                                subtitle?: T;
-                                level?: T;
-                                size?: T;
-                                align?: T;
-                                anchorId?: T;
-                                visibility?: T;
-                                id?: T;
-                                blockName?: T;
-                              };
-                          image?:
-                            | T
-                            | {
-                                image?: T;
-                                imageUrlFallback?: T;
-                                alt?: T;
-                                caption?: T;
-                                link?: T;
-                                width?: T;
-                                align?: T;
-                                ratio?: T;
-                                rounded?: T;
-                                anchorId?: T;
-                                visibility?: T;
-                                id?: T;
-                                blockName?: T;
-                              };
-                          button?:
-                            | T
-                            | {
-                                text?: T;
-                                action?: T;
-                                style?: T;
-                                whatsappMessage?: T;
-                                url?: T;
-                                openInNewTab?: T;
-                                size?: T;
-                                align?: T;
-                                note?: T;
-                                anchorId?: T;
-                                visibility?: T;
-                                id?: T;
-                                blockName?: T;
-                              };
-                          divider?:
-                            | T
-                            | {
-                                variant?: T;
-                                spacing?: T;
-                                width?: T;
-                                anchorId?: T;
-                                visibility?: T;
-                                id?: T;
-                                blockName?: T;
-                              };
-                          video?:
-                            | T
-                            | {
-                                url?: T;
-                                title?: T;
-                                caption?: T;
-                                ratio?: T;
-                                maxWidth?: T;
-                                anchorId?: T;
-                                visibility?: T;
-                                id?: T;
-                                blockName?: T;
-                              };
-                          stats?:
-                            | T
-                            | {
-                                title?: T;
-                                subtitle?: T;
-                                items?:
-                                  | T
-                                  | {
-                                      value?: T;
-                                      label?: T;
-                                      icon?: T;
-                                      id?: T;
-                                    };
-                                columns?: T;
-                                background?: T;
-                                style?: T;
-                                anchorId?: T;
-                                visibility?: T;
-                                id?: T;
-                                blockName?: T;
-                              };
-                          logos?:
-                            | T
-                            | {
-                                title?: T;
-                                items?:
-                                  | T
-                                  | {
-                                      image?: T;
-                                      imageUrlFallback?: T;
-                                      name?: T;
-                                      id?: T;
-                                    };
-                                columns?: T;
-                                background?: T;
-                                grayscale?: T;
-                                anchorId?: T;
-                                visibility?: T;
-                                id?: T;
-                                blockName?: T;
-                              };
-                          team?:
-                            | T
-                            | {
-                                heading?: T;
-                                subheading?: T;
-                                midwives?: T;
-                                columns?: T;
-                                background?: T;
-                                showStr?: T;
-                                ctaText?: T;
-                                anchorId?: T;
-                                visibility?: T;
-                                id?: T;
-                                blockName?: T;
-                              };
-                          tabs?:
-                            | T
-                            | {
-                                title?: T;
-                                subtitle?: T;
-                                tabs?:
-                                  | T
-                                  | {
-                                      label?: T;
-                                      content?: T;
-                                      id?: T;
-                                    };
-                                style?: T;
-                                background?: T;
-                                anchorId?: T;
-                                visibility?: T;
-                                id?: T;
-                                blockName?: T;
-                              };
-                          leadForm?:
-                            | T
-                            | {
-                                heading?: T;
-                                description?: T;
-                                fields?: T;
-                                serviceOptions?:
-                                  | T
-                                  | {
-                                      label?: T;
-                                      id?: T;
-                                    };
-                                submitLabel?: T;
-                                consentText?: T;
-                                background?: T;
-                                note?: T;
-                                anchorId?: T;
-                                visibility?: T;
-                                id?: T;
-                                blockName?: T;
-                              };
-                          blogFeed?:
-                            | T
-                            | {
-                                heading?: T;
-                                description?: T;
-                                source?: T;
-                                category?: T;
-                                limit?: T;
-                                columns?: T;
-                                background?: T;
-                                showImage?: T;
-                                showExcerpt?: T;
-                                ctaText?: T;
-                                anchorId?: T;
-                                visibility?: T;
-                                id?: T;
-                                blockName?: T;
-                              };
-                          countdown?:
-                            | T
-                            | {
-                                title?: T;
-                                subtitle?: T;
-                                targetDate?: T;
-                                expiredText?: T;
-                                ctaText?: T;
-                                background?: T;
-                                ctaMessage?: T;
-                                anchorId?: T;
-                                visibility?: T;
-                                id?: T;
-                                blockName?: T;
-                              };
-                          social?:
-                            | T
-                            | {
-                                variant?: T;
-                                title?: T;
-                                items?:
-                                  | T
-                                  | {
-                                      platform?: T;
-                                      url?: T;
-                                      id?: T;
-                                    };
-                                shareLabel?: T;
-                                align?: T;
-                                background?: T;
-                                anchorId?: T;
-                                visibility?: T;
-                                id?: T;
-                                blockName?: T;
-                              };
-                          html?:
-                            | T
-                            | {
-                                label?: T;
-                                html?: T;
-                                allowScripts?: T;
-                                maxWidth?: T;
-                                padding?: T;
-                                background?: T;
-                                anchorId?: T;
-                                visibility?: T;
-                                id?: T;
-                                blockName?: T;
-                              };
-                        };
-                    id?: T;
-                  };
-              anchorId?: T;
-              visibility?: T;
-              id?: T;
-              blockName?: T;
-            };
-        templateRef?:
-          | T
-          | {
-              template?: T;
-              id?: T;
-              blockName?: T;
-            };
-      };
-  price?: T;
-  duration?: T;
-  headline?: T;
-  subheadline?: T;
-  painPoints?:
-    | T
-    | {
-        point?: T;
-        id?: T;
-      };
-  solutions?:
-    | T
-    | {
-        title?: T;
-        desc?: T;
-        id?: T;
-      };
-  steps?:
-    | T
-    | {
-        num?: T;
-        title?: T;
-        desc?: T;
-        id?: T;
-      };
-  testimonial?:
-    | T
-    | {
-        quote?: T;
-        author?: T;
-        area?: T;
-      };
-  faqs?:
-    | T
-    | {
-        q?: T;
-        a?: T;
-        id?: T;
-      };
-  seo?:
-    | T
-    | {
-        metaTitle?: T;
-        metaDescription?: T;
-        focusKeyword?: T;
-        ogImage?: T;
-        canonicalUrl?: T;
-        noIndex?: T;
-        isSubstantiveUpdate?: T;
-      };
-  seoScore?: T;
-  seoAudit?:
-    | T
-    | {
-        score?: T;
-        grade?: T;
-        issues?:
-          | T
-          | {
-              code?: T;
-              severity?: T;
-              message?: T;
-              targetField?: T;
-              id?: T;
-            };
-        engineVersion?: T;
-        metrics?:
-          | T
-          | {
-              titleScore?: T;
-              descScore?: T;
-              keywordScore?: T;
-              h1Score?: T;
-              altScore?: T;
-              slugScore?: T;
-              ogScore?: T;
-              contentScore?: T;
-              wordCount?: T;
-            };
-        lastAuditedAt?: T;
-      };
-  updatedAt?: T;
-  createdAt?: T;
-  _status?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "page-templates_select".
  */
 export interface PageTemplatesSelect<T extends boolean = true> {
   name?: T;
   slug?: T;
   category?: T;
+  defaultPageType?: T;
+  defaultPageLayout?: T;
   description?: T;
   layout?:
     | T

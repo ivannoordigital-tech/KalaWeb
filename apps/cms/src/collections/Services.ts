@@ -18,18 +18,18 @@ export const Services: CollectionConfig = {
     group: 'Layanan & Klinik',
     useAsTitle: 'name',
     baseFilter: activeSiteFilter(),
+    components: {
+      beforeList: ['/components/admin/SiteContextBanner#SiteContextBanner'],
+    },
     defaultColumns: ['name', 'site', 'numericPrice', 'durationMinutes', 'recommended', 'active', 'order'],
     hidden: ({ user }) => {
       const role = getUserRole(user);
       return role === 'author' || role === 'midwife_coordinator';
     },
     preview: (doc) => {
-      // PRV-002: Pratinjau paket layanan & spa
-      if (doc?.slug) {
-        const baseUrl = process.env.PREVIEW_BASE_URL || (process.env.NODE_ENV === 'production' ? 'https://kalababyspa.com' : 'http://localhost:4321');
-        return `${baseUrl}/preview/layanan/${doc.slug}/`;
-      }
-      return null;
+      if (!doc?.id) return null;
+      const cmsUrl = process.env.NEXT_PUBLIC_SERVER_URL || 'https://admin.kalababyspa.com';
+      return `${cmsUrl}/api/preview-redirect?collection=services&id=${doc.id}`;
     },
   },
   access: {

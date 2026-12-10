@@ -2,9 +2,41 @@ import { jwtVerify } from 'jose';
 
 export interface PreviewTokenPayload {
   sub: string;
-  collection: 'landing-pages' | 'pages';
+  collection: 'landing-pages' | 'pages' | 'articles' | 'services' | 'service-areas';
   slug: string;
   [key: string]: unknown;
+}
+
+export async function loadPreviewDraftOrError(
+  token: string | null,
+  runtimeEnv: Record<string, string | undefined> = {},
+): Promise<{ doc: any; errorResponse?: never } | { doc?: never; errorResponse: Response }> {
+  if (!token) {
+    return {
+      errorResponse: new Response(
+        'Akses pratinjau ditolak: Token tidak disertakan. Buka pratinjau melalui tombol Preview di CMS Admin.',
+        { status: 401, headers: { 'Content-Type': 'text/plain; charset=utf-8' } },
+      ),
+    };
+  }
+
+  try {
+    const doc = await fetchPreviewDraftByToken(token, runtimeEnv);
+    return { doc };
+  } catch (err) {
+    const isAuthError = err instanceof PreviewAuthError;
+    return {
+      errorResponse: new Response(
+        isAuthError
+          ? 'Akses pratinjau ditolak: Token tanda tangan digital tidak valid atau sudah kedaluwarsa.'
+          : `Gagal mengambil dokumen draft dari CMS: ${(err as Error).message}`,
+        {
+          status: isAuthError ? 401 : 502,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        },
+      ),
+    };
+  }
 }
 
 /** Error khusus saat token preview ditolak (bukan gangguan server). */

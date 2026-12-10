@@ -14,6 +14,9 @@ export const Redirects: CollectionConfig = {
     group: 'Pengaturan & Bantuan',
     useAsTitle: 'from',
     baseFilter: activeSiteFilter({ includeGlobal: true }),
+    components: {
+      beforeList: ['/components/admin/SiteContextBanner#SiteContextBanner'],
+    },
     defaultColumns: ['site', 'from', 'to', 'type', 'active'],
     hidden: ({ user }) => {
       const role = getUserRole(user);

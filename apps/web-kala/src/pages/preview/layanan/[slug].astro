@@ -1,50 +1,24 @@
 ---
+export const prerender = false;
+
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import WhatsAppButton from '../../../components/WhatsAppButton.astro';
 import { siteConfig } from '../../../config/site';
-import { fetchPayloadServices, type PayloadService } from '../../../lib/payload';
-import { getSiteConfig } from '../../../lib/site';
+import { type PayloadService } from '../../../lib/payload';
+import { loadPreviewDraftOrError } from '../../../lib/preview';
 
-export async function getStaticPaths() {
-  const site = await getSiteConfig();
-  const cmsServices = await fetchPayloadServices(site.id || undefined);
-  
-  const servicesList: PayloadService[] = cmsServices.length > 0 
-    ? cmsServices 
-    : siteConfig.featuredServices.map(s => ({
-        id: s.id,
-        slug: s.id,
-        name: s.name,
-        target: s.target,
-        duration: s.duration,
-        originalPrice: s.originalPrice,
-        price: s.price,
-        numericPrice: s.numericPrice,
-        description: s.description,
-        badge: s.badge,
-        popular: s.popular,
-        refCode: s.refCode,
-        message: s.message,
-        includedItems: [
-          'Tindakan 100% oleh Bidan bersertifikat & STR aktif',
-          'Alat dan linen medis bersih sekali pakai',
-          'Minyak pijat food-grade steril (aman tertelan bayi)',
-          'Konsultasi tumbuh kembang & bebas mom-shaming',
-          'Edukasi stimulasi mandiri untuk orang tua di rumah',
-        ],
-      }));
-
-  return servicesList.map((service) => ({
-    params: { slug: service.slug || service.id },
-    props: { service },
-  }));
+const token = Astro.url.searchParams.get('token');
+const runtimeEnv = (Astro.locals as any)?.runtime?.env || import.meta.env;
+const previewResult = await loadPreviewDraftOrError(token, runtimeEnv);
+if (previewResult.errorResponse) {
+  return previewResult.errorResponse;
 }
 
-interface Props {
-  service: PayloadService;
-}
+Astro.response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
 
-const { service } = Astro.props;
+const service = previewResult.doc as PayloadService;
 const PAYLOAD_URL = import.meta.env.PAYLOAD_URL || 'https://admin.kalababyspa.com';
 const editorHref = `${PAYLOAD_URL}/admin/collections/services`;
 

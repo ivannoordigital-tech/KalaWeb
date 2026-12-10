@@ -3,13 +3,14 @@ import { triggerCloudflareDeploy } from '../utilities/triggerDeployHook'
 import { buildSeoFields } from '../fields/seoFields'
 import { seoScoreField, seoAuditFields } from '../fields/seoAuditFields'
 import { pageSeoAdapter, calculateSeoScore } from '../lib/seo-engine'
-import { canManagePagesAndLPs, getUserRole } from '../access/roles'
+import { canManagePagesAndLPs, getUserRole, isTechnicalRole } from '../access/roles'
 import { allBlocks } from '../blocks'
 import { validatePageBuilderDoc } from '../utilities/pageBuilderValidators'
 import { validatePageLayoutHtml } from '../utilities/validateHtmlBlock'
 import { formatSlug } from '../utilities/formatSlug'
-import { activeSiteFilter, getActiveSiteId, scopedMutationAccess, scopedReadAccess } from '../utilities/activeSite'
+import { activeSiteFilter, ensureSiteFromRequest, scopedMutationAccess, scopedReadAccess } from '../utilities/activeSite'
 import { resolveSiteDeploy } from '../utilities/siteDeploy'
+import { createSlugChangeRedirect } from '../utilities/autoRedirect'
 
 const RESERVED_SLUGS = [
   'admin',
@@ -38,6 +39,9 @@ export const Pages: CollectionConfig = {
     group: 'Halaman Website',
     useAsTitle: 'title',
     baseFilter: activeSiteFilter(),
+    components: {
+      beforeList: ['/components/admin/SiteContextBanner#SiteContextBanner'],
+    },
     defaultColumns: ['title', 'site', 'slug', 'pageType', 'pageLayout', 'seoScore', 'updatedAt', '_status'],
     hidden: ({ user }) => {
       const role = getUserRole(user)
@@ -103,31 +107,36 @@ export const Pages: CollectionConfig = {
           data.slug = formatSlug(data.title)
         }
 
-        // MULTI-SITE-004: halaman baru mengikuti situs yang aktif di admin.
-        if (data && !data.site) {
-          const activeSiteId = getActiveSiteId(req)
-          if (activeSiteId) {
-            data.site = activeSiteId
-          }
-        }
+        // MULTI-SITE-004: halaman baru mengikuti situs aktif di admin, fallback `main`.
+        await ensureSiteFromRequest(data, req)
 
-        // Fallback: halaman baru tanpa site otomatis masuk site `main`.
-        // Backfill migration juga mengisi dokumen lama; hook ini menjaga
-        // kompatibilitas API/seed yang belum mengirim field site.
-        if (data && !data.site) {
-          try {
-            const main = await req.payload.find({
-              collection: 'sites',
-              where: { slug: { equals: 'main' } },
-              limit: 1,
-              depth: 0,
-              overrideAccess: true,
-            })
-            if (main.docs?.[0]) {
-              data.site = (main.docs[0] as any).id
+        // T1.7: Jika dibuat dengan `template` dan `layout` masih kosong, salin dari PageTemplate.
+        if (data?.template && (!Array.isArray(data.layout) || data.layout.length === 0)) {
+          const templateId =
+            typeof data.template === 'object' ? (data.template as any).id : data.template
+          if (templateId) {
+            try {
+              const tpl = await req.payload.findByID({
+                collection: 'page-templates',
+                id: templateId,
+                depth: 0,
+                overrideAccess: true,
+              })
+              if (tpl && Array.isArray((tpl as any).layout) && (tpl as any).layout.length > 0) {
+                data.layout = (tpl as any).layout.map((block: any) => {
+                  const { id: _ignored, ...rest } = block || {}
+                  return rest
+                })
+              }
+              if ((tpl as any)?.defaultPageType && !data.pageType) {
+                data.pageType = (tpl as any).defaultPageType
+              }
+              if ((tpl as any)?.defaultPageLayout && !data.pageLayout) {
+                data.pageLayout = (tpl as any).defaultPageLayout
+              }
+            } catch {
+              // Abaikan jika template tidak ditemukan; validasi lain akan menangani.
             }
-          } catch {
-            // Biarkan validasi required menampilkan pesan yang jelas.
           }
         }
 
@@ -195,6 +204,25 @@ export const Pages: CollectionConfig = {
         } else if (isNowPublished && wasPublished) {
           triggerCloudflareDeploy({ resource: 'Pages', action: 'publish', slug: doc.slug, ...deployTarget })
         }
+
+        // T2.5: Auto-redirect 301 saat slug halaman berubah
+        if (
+          previousDoc?.slug &&
+          doc?.slug &&
+          previousDoc.slug !== doc.slug &&
+          (isNowPublished || wasPublished)
+        ) {
+          const oldPath =
+            previousDoc.pageType === 'landing' ? `/sales/${previousDoc.slug}` : `/${previousDoc.slug}`
+          const newPath = doc.pageType === 'landing' ? `/sales/${doc.slug}` : `/${doc.slug}`
+          await createSlugChangeRedirect({
+            payload: req.payload,
+            site: (doc as any).site,
+            oldPath,
+            newPath,
+            notes: `Auto-redirect halaman ID ${doc.id} saat slug berubah`,
+          })
+        }
       },
     ],
     afterDelete: [
@@ -244,35 +272,21 @@ export const Pages: CollectionConfig = {
                 description: 'Unggah foto banner atas halaman (format WebP/JPG/PNG).',
               },
             },
-            // Pilihan Cara Mengisi Konten (Blok atau Teks Bebas)
+            // T1.3: Arsip konten teks bebas legacy (read-only, khusus superadmin)
             {
               name: 'content',
               type: 'richText',
-              label: 'Isi Dokumen / Konten Teks Bebas',
+              label: 'Arsip Konten Lama (Read-Only)',
               admin: {
+                readOnly: true,
                 disableListColumn: true,
                 disableListFilter: true,
+                condition: (_data, _siblingData, { user }) => getUserRole(user) === 'superadmin',
                 description:
-                  'Gunakan untuk halaman informasi umum yang membutuhkan format teks bebas (paragraf, poin daftar, dan subjudul). Jika blok di bawah diisi, susunan blok akan diprioritaskan.',
+                  'Arsip konten teks bebas sebelum migrasi ke RichTextBlock. Hanya tampil untuk superadmin.',
               },
             },
-            // 🧱 Flexible Block-Based Page Builder
-            {
-              name: 'editorMode',
-              type: 'select',
-              label: 'Mode Editor Halaman',
-              defaultValue: 'builder',
-              options: [
-                { label: 'Builder Visual (disarankan)', value: 'builder' },
-                { label: 'Formulir Blok Klasik', value: 'form' },
-              ],
-              admin: {
-                disableListColumn: true,
-                disableListFilter: true,
-                description:
-                  'Builder Visual menyusun halaman dengan pratinjau langsung. Pilih Formulir Blok Klasik jika ingin mengedit lewat form Payload biasa.',
-              },
-            },
+            // T1.1: Builder Visual selalu aktif (tanpa editorMode)
             {
               name: 'builder',
               type: 'ui',
@@ -281,21 +295,125 @@ export const Pages: CollectionConfig = {
                 components: {
                   Field: '/components/admin/builder/BuilderField#BuilderField',
                 },
-                condition: (data) => data?.editorMode !== 'form',
               },
             },
+            // T1.8: Mode Lanjutan (form blok klasik) hanya untuk role teknis
             {
               name: 'layout',
               type: 'blocks',
-              label: 'Susunan Blok Halaman (Page Builder Visual)',
+              label: 'Mode Lanjutan: Form Blok Klasik (Khusus Role Teknis)',
               admin: {
                 disableListColumn: true,
                 disableListFilter: true,
-                condition: (data) => data?.editorMode === 'form',
+                condition: (_data, _siblingData, { user }) => isTechnicalRole(user),
                 description:
-                  'Mode formulir klasik. Untuk pengalaman drag-and-drop dengan pratinjau langsung, gunakan Builder Visual.',
+                  'Form blok klasik untuk inspeksi/edit teknis. Operator non-teknis menggunakan Builder Visual di atas.',
               },
               blocks: allBlocks,
+            },
+            // T1.4: Group Pengaturan Iklan (hanya muncul jika pageType === 'landing')
+            {
+              type: 'collapsible',
+              label: 'Pengaturan Iklan',
+              admin: {
+                condition: (data) => data?.pageType === 'landing',
+                initCollapsed: false,
+              },
+              fields: [
+                {
+                  name: 'refCode',
+                  type: 'text',
+                  label: 'Kode Pelacak WhatsApp (Ref Code)',
+                  admin: {
+                    description: 'Kode unik otomatis pelacak pesan WA masuk. Contoh: KALA-LP-PROMO-A',
+                    placeholder: 'Otomatis dibuat jika kosong',
+                  },
+                },
+                {
+                  name: 'variant',
+                  type: 'select',
+                  label: 'Varian Halaman (A/B Test)',
+                  defaultValue: 'A',
+                  options: [
+                    { label: 'Varian A (Kontrol Utama)', value: 'A' },
+                    { label: 'Varian B (Uji)', value: 'B' },
+                    { label: 'Varian C (Eksperimen)', value: 'C' },
+                  ],
+                  admin: {
+                    description: 'Identifikasi varian untuk evaluasi efektivitas iklan.',
+                  },
+                },
+                {
+                  name: 'activePixels',
+                  type: 'select',
+                  hasMany: true,
+                  label: 'Pelacak Iklan Aktif (Pixels)',
+                  defaultValue: ['meta', 'google'],
+                  options: [
+                    { label: 'Meta Ads (Facebook & Instagram)', value: 'meta' },
+                    { label: 'Google Ads & GTM (Tag Manager/AdWords)', value: 'google' },
+                    { label: 'TikTok Ads', value: 'tiktok' },
+                    { label: 'Google Analytics 4 (GA4)', value: 'ga4' },
+                    { label: 'Microsoft Clarity', value: 'clarity' },
+                  ],
+                  admin: {
+                    description: 'Pilih sistem analitik iklan yang aktif untuk halaman ini.',
+                  },
+                },
+                {
+                  name: 'showWhatsAppCta',
+                  type: 'checkbox',
+                  defaultValue: true,
+                  label: 'Tampilkan Tombol Konsultasi WhatsApp di Bawah Halaman',
+                  admin: {
+                    description: 'Centang jika ingin menyertakan tombol WhatsApp resmi di bagian akhir halaman.',
+                  },
+                },
+                {
+                  name: 'whatsappCustomMessage',
+                  type: 'text',
+                  label: 'Pesan Otomatis WhatsApp (Opsional)',
+                  admin: {
+                    description:
+                      'Teks pesan otomatis saat pasien menekan tombol WA. Contoh: Halo Bidan Kala, saya mau tanya promo newborn',
+                  },
+                },
+              ],
+            },
+            // T1.5 & T1.8: Preset Tata Letak di Mode Lanjutan (khusus role teknis; operator pakai Template)
+            {
+              type: 'collapsible',
+              label: 'Pengaturan Tata Letak Lanjutan (Khusus Role Teknis)',
+              admin: {
+                condition: (_data, _siblingData, { user }) => isTechnicalRole(user),
+                initCollapsed: true,
+              },
+              fields: [
+                {
+                  name: 'pageLayout',
+                  type: 'radio',
+                  label: 'Preset Tata Letak Halaman (Layout)',
+                  defaultValue: 'default',
+                  options: [
+                    {
+                      label: 'Standar Website (Lengkap dengan navigasi atas dan footer bawaan)',
+                      value: 'default',
+                    },
+                    {
+                      label: 'Kanvas Bersih (100% Kosong tanpa navigasi & footer — cocok untuk penawaran iklan)',
+                      value: 'canvas',
+                    },
+                    {
+                      label: 'Lebar Penuh Layar (Memenuhi layar dengan navigasi atas dan footer)',
+                      value: 'full_width',
+                    },
+                  ],
+                  admin: {
+                    description:
+                      'Diatur otomatis oleh Template Halaman; ubah manual hanya bila diperlukan.',
+                  },
+                },
+              ],
             },
           ],
         },
@@ -307,115 +425,29 @@ export const Pages: CollectionConfig = {
               descriptionSourceField: 'description',
               position: 'main',
             }),
-          ],
-        },
-        {
-          label: 'Tata Letak & Pelacakan',
-          fields: [
             {
-              name: 'pageLayout',
-              type: 'radio',
-              label: 'Pilihan Tata Letak Halaman (Layout)',
-              defaultValue: 'default',
-              options: [
-                {
-                  label: 'Standar Website (Lengkap dengan navigasi atas dan footer bawaan)',
-                  value: 'default',
-                },
-                {
-                  label: 'Kanvas Bersih (100% Kosong tanpa navigasi & footer — cocok untuk penawaran iklan)',
-                  value: 'canvas',
-                },
-                {
-                  label: 'Lebar Penuh Layar (Memenuhi layar dengan navigasi atas dan footer)',
-                  value: 'full_width',
-                },
-              ],
+              ...seoScoreField,
               admin: {
-                description:
-                  '• Standar: Layout bawaan web dengan navbar & footer.\n• Kanvas Bersih: 100% blank canvas tanpa header/footer untuk fokus konversi.\n• Lebar Penuh: Konten melebar penuh dengan header/footer tema.',
+                ...seoScoreField.admin,
+                position: undefined,
               },
             },
-            {
-              name: 'showWhatsAppCta',
-              type: 'checkbox',
-              defaultValue: true,
-              label: 'Tampilkan Tombol Konsultasi WhatsApp di Bawah Halaman',
-              admin: {
-                description: 'Centang jika ingin menyertakan tombol WhatsApp resmi di bagian akhir halaman.',
-              },
-            },
-            {
-              name: 'whatsappCustomMessage',
-              type: 'text',
-              label: 'Pesan Otomatis WhatsApp (Opsional)',
-              admin: {
-                description:
-                  'Teks pesan otomatis saat pasien menekan tombol WA. Contoh: Halo Bidan Kala, saya mau tanya promo newborn',
-              },
-            },
-            // Pelacakan Khusus Iklan
-            {
-              name: 'refCode',
-              type: 'text',
-              label: 'Kode Pelacak WhatsApp (Ref Code)',
-              admin: {
-                condition: (data) => data?.pageType === 'landing',
-                description: 'Kode unik otomatis pelacak pesan WA masuk. Contoh: KALA-LP-PROMO-A',
-                placeholder: 'Otomatis dibuat jika kosong',
-              },
-            },
-            {
-              name: 'variant',
-              type: 'select',
-              label: 'Varian Halaman (A/B Test)',
-              defaultValue: 'A',
-              options: [
-                { label: 'Varian A (Kontrol Utama)', value: 'A' },
-                { label: 'Varian B (Uji)', value: 'B' },
-                { label: 'Varian C (Eksperimen)', value: 'C' },
-              ],
-              admin: {
-                condition: (data) => data?.pageType === 'landing',
-                description: 'Identifikasi varian untuk evaluasi efektivitas iklan.',
-              },
-            },
-            {
-              name: 'activePixels',
-              type: 'select',
-              hasMany: true,
-              label: 'Pelacak Iklan Aktif (Pixels)',
-              defaultValue: ['meta', 'google'],
-              options: [
-                { label: 'Meta Ads (Facebook & Instagram)', value: 'meta' },
-                { label: 'Google Ads & GTM (Tag Manager/AdWords)', value: 'google' },
-                { label: 'TikTok Ads', value: 'tiktok' },
-                { label: 'Google Analytics 4 (GA4)', value: 'ga4' },
-                { label: 'Microsoft Clarity', value: 'clarity' },
-              ],
-              admin: {
-                condition: (data) => data?.pageType === 'landing',
-                description: 'Pilih sistem analitik iklan yang aktif untuk halaman ini.',
-              },
-            },
+            seoAuditFields,
           ],
         },
       ],
     },
-    // Sidebar fields (Selalu terlihat di sisi kanan)
+    // T1.6: Sidebar ringkas (≤ 5 item: _status bawaan + site, slug, template, pageType)
     {
       name: 'site',
       type: 'relationship',
       relationTo: 'sites',
-      // Tidak `required` di schema agar API/seed lama tetap kompatibel.
-      // Hook beforeValidate mengisi `main` bila kosong, dan admin tetap
-      // menampilkan field ini di sidebar.
-      required: false,
+      required: true,
       label: 'Situs',
       admin: {
         position: 'sidebar',
         description:
-          'Situs tempat halaman ini tayang. Slug hanya unik di dalam situs yang sama. Kosong = otomatis main.',
+          'Situs tempat halaman ini tayang. Slug hanya unik di dalam situs yang sama.',
       },
     },
     {
@@ -427,7 +459,7 @@ export const Pages: CollectionConfig = {
       admin: {
         position: 'sidebar',
         description:
-          'Alamat URL halaman (huruf kecil dan tanda hubung). Otomatis dibuat dari judul jika kosong. Gunakan slug "home" untuk menjadikan halaman ini sebagai BERANDA UTAMA (tampil di kalababyspa.com/).',
+          'Alamat URL halaman. Otomatis dibuat dari judul jika kosong. Gunakan "home" untuk beranda utama.',
         placeholder: 'promo-newborn',
       },
       validate: (val: any) => {
@@ -443,27 +475,45 @@ export const Pages: CollectionConfig = {
       },
     },
     {
+      name: 'template',
+      type: 'relationship',
+      relationTo: 'page-templates',
+      required: false,
+      label: 'Template Halaman',
+      admin: {
+        position: 'sidebar',
+        description: 'Pilih template untuk menyalin susunan blok dan preset tata letak.',
+        components: {
+          afterInput: ['/components/admin/TemplatePickerField#TemplatePickerField'],
+        },
+      },
+    },
+    {
       name: 'pageType',
       type: 'radio',
       label: 'Tujuan Halaman',
       defaultValue: 'standard',
       options: [
         {
-          label: 'Halaman Informasi Umum (kalababyspa.com/[slug])',
+          label: 'Halaman Informasi Umum ([domain]/[slug])',
           value: 'standard',
         },
         {
-          label: 'Halaman Penawaran Khusus / Iklan (kalababyspa.com/sales/[slug])',
+          label: 'Halaman Penawaran Khusus / Iklan ([domain]/sales/[slug])',
           value: 'landing',
         },
       ],
       admin: {
         position: 'sidebar',
-        description:
-          '• Halaman Biasa: Untuk konten web profil, info klinik, syarat layanan.\n• Halaman Iklan: Untuk kampanye iklan berbayar dengan pelacakan WhatsApp & Pixel.',
+        description: 'Pilih Informasi Umum untuk halaman biasa, atau Penawaran Khusus untuk iklan.',
+        components: {
+          afterInput: [
+            '/components/admin/PublishChecklistPanel#PublishChecklistPanel',
+            '/components/admin/WhyLivePanel#WhyLivePanel',
+            '/components/admin/OneClickRollbackButton#OneClickRollbackButton',
+          ],
+        },
       },
     },
-    seoScoreField,
-    seoAuditFields,
   ],
 }

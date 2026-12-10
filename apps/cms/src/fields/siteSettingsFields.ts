@@ -14,7 +14,7 @@ export function buildSiteSettingsTabs(options: { whatsappRequired?: boolean } = 
     {
       label: '📊 Pelacakan & Pixel',
       description:
-        'Kelola seluruh ID pelacak iklan dan analitik website secara terpusat. Kosongkan platform yang belum digunakan. Perubahan otomatis memicu deploy ulang (~2 menit).',
+        'Kelola ID pelacak iklan & analitik terpusat. Perubahan memicu deploy ulang (~2 menit).',
       fields: [
         {
           name: 'analytics',
@@ -273,7 +273,7 @@ export function buildSiteSettingsTabs(options: { whatsappRequired?: boolean } = 
     // ========================================================
     {
       label: '🏠 Teks Beranda',
-      description: 'Kelola seluruh teks judul, keluhan, manfaat, promo, dan langkah reservasi di halaman depan. Kosongkan untuk memakai teks default standar.',
+      description: 'Kelola teks judul, keluhan, manfaat, promo, dan reservasi beranda. Kosongkan untuk default.',
       fields: [
         {
           type: 'row',

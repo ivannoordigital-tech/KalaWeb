@@ -21,6 +21,9 @@ export const LandingPages: CollectionConfig = {
     group: 'Halaman Website',
     useAsTitle: 'title',
     baseFilter: activeSiteFilter(),
+    components: {
+      beforeList: ['/components/admin/SiteContextBanner#SiteContextBanner'],
+    },
     defaultColumns: ['title', 'site', 'slug', 'refCode', 'variant', 'seoScore', '_status', 'updatedAt'],
     hidden: () => true,
     description: '⚠️ [DEPRECATED / ARSIP] Koleksi ini telah dikonsolidasikan ke menu "Semua Halaman" (Pages) dengan tipe Landing Page. Gunakan menu Pages untuk mengelola halaman promosi aktif.',

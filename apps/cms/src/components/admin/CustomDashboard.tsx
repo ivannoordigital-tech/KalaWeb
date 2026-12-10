@@ -96,6 +96,7 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
   let landingPages: any[] = []
 
   try {
+    const hasLegacyLp = Boolean(payload.collections?.['landing-pages'])
     const [articlesRes, pagesRes, lpRes] = await Promise.all([
       payload.find({
         collection: 'articles',
@@ -113,14 +114,16 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
         ...(siteWhere ? { where: siteWhere } : {}),
         overrideAccess: true,
       }),
-      payload.find({
-        collection: 'landing-pages',
-        depth: 1,
-        limit: 50,
-        sort: '-updatedAt',
-        ...(siteWhere ? { where: siteWhere } : {}),
-        overrideAccess: true,
-      }),
+      hasLegacyLp
+        ? payload.find({
+            collection: 'landing-pages',
+            depth: 1,
+            limit: 50,
+            sort: '-updatedAt',
+            ...(siteWhere ? { where: siteWhere } : {}),
+            overrideAccess: true,
+          })
+        : Promise.resolve({ docs: [] }),
     ])
 
     articles = articlesRes?.docs || []
@@ -400,6 +403,51 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
         minute: '2-digit',
       })
     : null
+
+  // T0.6: Panel "Sumber Konten" (jumlah per sumber, filter aktif, konten tanpa site, build terakhir)
+  const hasLegacyLpCollection = Boolean(payload.collections?.['landing-pages'])
+  const contentSourceSpecs = [
+    { slug: 'articles', label: 'Artikel' },
+    { slug: 'pages', label: 'Halaman (Pages)' },
+    ...(hasLegacyLpCollection ? [{ slug: 'landing-pages', label: 'Landing (Arsip)' }] : []),
+    { slug: 'services', label: 'Layanan' },
+    { slug: 'service-areas', label: 'Area' },
+    { slug: 'midwives', label: 'Bidan' },
+    { slug: 'testimonials', label: 'Testimoni' },
+    { slug: 'faq', label: 'FAQ' },
+  ] as const
+
+  let contentSourceCounts: Array<{ slug: string; label: string; total: number; missingSite: number }> = []
+  let missingSiteTotal = 0
+
+  try {
+    const counts = await Promise.all(
+      contentSourceSpecs.map(async (spec) => {
+        const [totalRes, missingRes] = await Promise.all([
+          payload.count({
+            collection: spec.slug as any,
+            ...(siteWhere ? { where: siteWhere as any } : {}),
+            overrideAccess: true,
+          }),
+          payload.count({
+            collection: spec.slug as any,
+            where: { site: { exists: false } } as any,
+            overrideAccess: true,
+          }),
+        ])
+        return {
+          slug: spec.slug,
+          label: spec.label,
+          total: Number(totalRes?.totalDocs || 0),
+          missingSite: Number(missingRes?.totalDocs || 0),
+        }
+      })
+    )
+    contentSourceCounts = counts
+    missingSiteTotal = counts.reduce((sum, c) => sum + c.missingSite, 0)
+  } catch {
+    contentSourceCounts = []
+  }
 
   return (
     <main
@@ -968,6 +1016,87 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
           </Link>
         </div>
       </div>
+
+      {/* T0.6: Panel Sumber Konten */}
+      <section
+        aria-label="Sumber Konten"
+        style={{
+          backgroundColor: '#ffffff',
+          borderRadius: '12px',
+          border: '1px solid #e2e8f0',
+          padding: '16px 20px',
+          marginBottom: '24px',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '12px',
+            marginBottom: '12px',
+          }}
+        >
+          <div>
+            <h2 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: '#0f172a' }}>
+              Sumber Konten
+            </h2>
+            <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748b' }}>
+              Filter aktif: <strong>{activeSiteName}</strong>
+              {activeSiteSlug ? ` (${activeSiteSlug})` : ''} · Build terakhir:{' '}
+              <strong>{deployStatus.status}</strong>
+              {lastActiveFormatted ? ` (${lastActiveFormatted})` : ''}
+            </p>
+          </div>
+          <span
+            style={{
+              fontSize: '12px',
+              fontWeight: 600,
+              padding: '4px 10px',
+              borderRadius: '999px',
+              backgroundColor: missingSiteTotal > 0 ? '#fef2f2' : '#f0fdf4',
+              color: missingSiteTotal > 0 ? '#b91c1c' : '#15803d',
+              border: `1px solid ${missingSiteTotal > 0 ? '#fecaca' : '#bbf7d0'}`,
+            }}
+          >
+            {missingSiteTotal > 0
+              ? `⚠️ ${missingSiteTotal} dokumen tanpa site`
+              : '✓ 0 dokumen tanpa site'}
+          </span>
+        </div>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
+            gap: '8px',
+          }}
+        >
+          {contentSourceCounts.map((item) => (
+            <Link
+              key={item.slug}
+              href={`/admin/collections/${item.slug}`}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                padding: '10px 12px',
+                borderRadius: '8px',
+                border: '1px solid #e2e8f0',
+                backgroundColor: '#f8fafc',
+                textDecoration: 'none',
+                color: '#0f172a',
+              }}
+            >
+              <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>
+                {item.label}
+              </span>
+              <span style={{ fontSize: '18px', fontWeight: 700, marginTop: '2px' }}>
+                {item.total}
+              </span>
+            </Link>
+          ))}
+        </div>
+      </section>
 
       {/* 3. Baris Tengah: Perlu Perhatian SEO & Kesehatan SEO */}
       <div

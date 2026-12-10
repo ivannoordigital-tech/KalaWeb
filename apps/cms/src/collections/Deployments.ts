@@ -17,6 +17,12 @@ export const Deployments: CollectionConfig = {
     group: 'Pengaturan & Bantuan',
     useAsTitle: 'triggerReason',
     baseFilter: activeSiteFilter(),
+    components: {
+      beforeList: [
+        '/components/admin/SiteContextBanner#SiteContextBanner',
+        '/components/admin/DeployRetryButton#DeployRetryButton',
+      ],
+    },
     defaultColumns: ['site', 'status', 'triggerReason', 'url', 'durationSeconds', 'createdAt'],
     description: 'Catatan riwayat build Cloudflare Pages dan sinkronisasi konten publik.',
   },

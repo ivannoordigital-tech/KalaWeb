@@ -16,6 +16,9 @@ export const Testimonials: CollectionConfig = {
     group: 'Layanan & Klinik',
     useAsTitle: 'author',
     baseFilter: activeSiteFilter(),
+    components: {
+      beforeList: ['/components/admin/SiteContextBanner#SiteContextBanner'],
+    },
     defaultColumns: ['author', 'site', 'area', 'service', 'permissionGranted', 'active', 'externalRef', 'order'],
     hidden: ({ user }) => {
       const role = getUserRole(user);

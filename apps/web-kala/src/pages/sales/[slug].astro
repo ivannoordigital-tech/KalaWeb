@@ -12,8 +12,11 @@ import '../../styles/global.css';
 
 export async function getStaticPaths() {
   const site = await getSiteConfig();
+  const landingPagesLegacy =
+    process.env.LANDING_PAGES_LEGACY === 'true' || import.meta.env.LANDING_PAGES_LEGACY === 'true';
+
   const [cmsCampaigns, cmsPages] = await Promise.all([
-    fetchPayloadLandingPages(site.id || undefined),
+    landingPagesLegacy ? fetchPayloadLandingPages(site.id || undefined) : Promise.resolve([]),
     fetchPayloadPages(site.id || undefined),
   ]);
 
@@ -306,26 +309,20 @@ export async function getStaticPaths() {
     },
   ];
 
-  // LP-003: Prioritize Pages (landing pageType) over legacy LandingPages
-  // Configurable via USE_PAGES_FOR_SALES (default: true)
-  const usePagesForSales = import.meta.env.USE_PAGES_FOR_SALES !== 'false' && process.env.USE_PAGES_FOR_SALES !== 'false';
+  // T4.2: Satu feature flag rollback. Default: HANYA Pages (pageType=landing)
+  // yang dibaca. `LANDING_PAGES_LEGACY=true` mengembalikan prioritas legacy
+  // untuk rollback darurat (lihat runbook).
   let combinedCampaigns: PayloadLandingPage[] = [];
 
-  if (usePagesForSales) {
-    combinedCampaigns = [...landingFromPages];
-    for (const legacyLp of cmsCampaigns) {
-      if (!combinedCampaigns.some((c) => c.slug === legacyLp.slug)) {
-        combinedCampaigns.push(legacyLp);
-      }
-    }
-  } else {
-    // Rollback mode: legacy LandingPages takes precedence
+  if (landingPagesLegacy) {
     combinedCampaigns = [...cmsCampaigns];
     for (const lp of landingFromPages) {
       if (!combinedCampaigns.some((c) => c.slug === lp.slug)) {
         combinedCampaigns.push(lp);
       }
     }
+  } else {
+    combinedCampaigns = [...landingFromPages];
   }
 
   // AG-001: Fallback campaign hanya aktif di mode dev / ALLOW_FALLBACK=true pada site utama; production 100% dari CMS

@@ -44,11 +44,22 @@ let totalImages = 0;
 let localImages = 0;
 let remoteImages = 0;
 let missingAlts = 0;
+const missingAltDetails = [];
 const errors = [];
 
 const imgTagRegex = /<img\b([^>]*?)>/gi;
 const srcRegex = /\bsrc=["']([^"']+)["']/i;
 const altRegex = /\balt=["']([^"']*)["']/i;
+const widthRegex = /\bwidth=["']?(\d+)/i;
+const heightRegex = /\bheight=["']?(\d+)/i;
+const trackingHostRegex =
+  /(facebook\.com\/tr|google-analytics\.com|googletagmanager\.com|analytics\.tiktok\.com|clarity\.ms|doubleclick\.net)/i;
+
+function isTrackingPixel(tagAttrs, src) {
+  const width = widthRegex.exec(tagAttrs)?.[1];
+  const height = heightRegex.exec(tagAttrs)?.[1];
+  return (width === '1' && height === '1') || trackingHostRegex.test(src);
+}
 
 for (const filePath of htmlFiles) {
   const relPath = path.relative(dist, filePath).replace(/\\/g, '/');
@@ -69,8 +80,13 @@ for (const filePath of htmlFiles) {
     const src = srcMatch[1];
     const alt = altMatch ? altMatch[1] : null;
 
-    if (alt === null) {
-      missingAlts += 1;
+    if (alt === null || alt.trim() === '') {
+      if (!isTrackingPixel(tagAttrs, src)) {
+        missingAlts += 1;
+        if (missingAltDetails.length < 20) {
+          missingAltDetails.push(`${relPath}: <img src="${src}">`);
+        }
+      }
     }
 
     // 1. Periksa kebocoran URL CMS relatif tanpa prefix CDN/Admin
@@ -116,6 +132,19 @@ if (errors.length > 0) {
 const errorRate = totalImages > 0 ? (errors.length / totalImages) * 100 : 0;
 if (errorRate > 1) {
   console.error(`❌ Error rate media (${errorRate.toFixed(2)}%) melebihi batas toleransi 1%`);
+  process.exit(1);
+}
+
+if (missingAlts > 0) {
+  console.error(
+    `❌ ${missingAlts} elemen <img> belum memiliki alt text. Lengkapi alt di CMS/blok sebelum rilis.`,
+  );
+  for (const detail of missingAltDetails) {
+    console.error(`   - ${detail}`);
+  }
+  if (missingAlts > missingAltDetails.length) {
+    console.error(`   ...dan ${missingAlts - missingAltDetails.length} lainnya.`);
+  }
   process.exit(1);
 }
 

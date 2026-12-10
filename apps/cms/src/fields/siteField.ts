@@ -8,11 +8,10 @@ export const siteField: Field = {
   name: 'site',
   type: 'relationship',
   relationTo: 'sites',
-  required: false,
+  required: true,
   label: 'Situs',
   admin: {
     position: 'sidebar',
-    description:
-      'Situs pemilik dokumen ini. Kosong = otomatis mengikuti situs aktif di admin, lalu fallback main.',
+    description: 'Situs pemilik dokumen. Otomatis mengikuti situs aktif saat dibuat.',
   },
 }

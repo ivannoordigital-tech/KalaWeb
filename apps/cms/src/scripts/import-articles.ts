@@ -102,6 +102,20 @@ async function run() {
   }
 
   const payload = dryRun ? null : await getPayload({ config });
+  let mainSiteId: number | undefined;
+  if (payload) {
+    const mainSiteRes = await payload.find({
+      collection: 'sites',
+      where: { slug: { equals: 'main' } },
+      limit: 1,
+      depth: 0,
+      overrideAccess: true,
+    });
+    mainSiteId = mainSiteRes.docs?.[0]?.id;
+    if (!mainSiteId) {
+      throw new Error('Site "main" tidak ditemukan di database. Pastikan seed sites sudah dijalankan.');
+    }
+  }
 
   const files = fs
     .readdirSync(blogDir)
@@ -199,6 +213,7 @@ async function run() {
     const articleData = {
       title: data.title,
       slug,
+      site: mainSiteId as number,
       description: data.description,
       content: lexicalContent,
       category: data.category,

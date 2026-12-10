@@ -66,12 +66,24 @@ async function main() {
       },
     })
   } else {
+    const mainSite = await payload.find({
+      collection: 'sites',
+      where: { slug: { equals: 'main' } },
+      limit: 1,
+      depth: 0,
+      overrideAccess: true,
+    })
+    const mainSiteId = mainSite.docs?.[0]?.id
+    if (!mainSiteId) {
+      throw new Error('[seed-homepage] Site "main" tidak ditemukan.')
+    }
     console.log('[seed-homepage] Membuat halaman beranda builder baru...')
     await payload.create({
       collection: 'pages',
       data: {
         title: 'Beranda',
         slug: HOMEPAGE_SLUG,
+        site: mainSiteId,
         pageType: 'standard',
         layout: template.blocks as any,
         _status: 'published',

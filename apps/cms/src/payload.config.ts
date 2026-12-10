@@ -30,6 +30,7 @@ import { getDeployStatus, fetchRealCloudflareDeployStatus } from './utilities/tr
 import { getUserRole } from './access/roles'
 import { validatePageBuilderDoc, validateArticleDoc, type ValidationResult } from './utilities/pageBuilderValidators'
 import { previewEndpoints } from './endpoints/preview'
+import { operationsEndpoints } from './endpoints/operations'
 import { s3Storage } from '@payloadcms/storage-s3'
 
 // MED-002: Cloudflare R2 Storage Adapter configuration
@@ -145,6 +146,7 @@ export default buildConfig({
   },
   endpoints: [
     ...previewEndpoints,
+    ...operationsEndpoints,
     // ED-002: Endpoint validasi dry-run untuk UI & agent tanpa menyimpan ke database
     {
       path: '/validate',
@@ -352,7 +354,9 @@ export default buildConfig({
     // 2. Halaman Website & Penawaran
     Pages,
     SiteHomeSettings,
-    LandingPages,
+    // T4.3: LandingPages sudah dipensiunkan; hanya didaftarkan saat rollback
+    // darurat atau saat script migrasi menyalakan flag ini untuk membaca arsip.
+    ...(process.env.LANDING_PAGES_LEGACY === 'true' ? [LandingPages] : []),
     PageTemplates,
     BlockTemplates,
 

@@ -16,6 +16,9 @@ export const FAQ: CollectionConfig = {
     group: 'Layanan & Klinik',
     useAsTitle: 'question',
     baseFilter: activeSiteFilter(),
+    components: {
+      beforeList: ['/components/admin/SiteContextBanner#SiteContextBanner'],
+    },
     defaultColumns: ['question', 'site', 'category', 'order', 'active'],
     hidden: ({ user }) => {
       const role = getUserRole(user);

@@ -1,62 +1,32 @@
 ---
-import { getCollection, render } from 'astro:content';
+export const prerender = false;
+
 import BlogPostLayout from '../../../layouts/BlogPostLayout.astro';
-import { fetchPayloadArticles } from '../../../lib/payload';
-import { getSiteConfig } from '../../../lib/site';
 import { renderLexicalToHtml } from '../../../lib/lexical';
-import { buildArticleTreeMetadata, toBlogEntry } from '../../../lib/blog';
+import { toBlogEntry } from '../../../lib/blog';
+import { loadPreviewDraftOrError } from '../../../lib/preview';
 
 /**
- * PRV-001 & PRV-002 & AG-002: Pratinjau artikel edukasi kesehatan (CMS & Fallback, mendukung nested fullSlug)
+ * T3.1: Pratinjau artikel edukasi kesehatan bertoken (mendukung draft & Lexical)
  */
-export async function getStaticPaths() {
-  const site = await getSiteConfig();
-  const [cmsArticles, markdownPosts] = await Promise.all([
-    fetchPayloadArticles(site.id || undefined),
-    getCollection('blog', ({ data }) => !data.draft),
-  ]);
-
-  const treeMetaMap = buildArticleTreeMetadata(cmsArticles);
-  const cmsSlugs = new Set(cmsArticles.map((article) => article.slug));
-  const markdownBySlug = new Map(markdownPosts.map((post) => [post.slug, post]));
-
-  return [
-    ...cmsArticles.map((article) => {
-      const treeMeta = treeMetaMap.get(String(article.id));
-      const fullSlug = treeMeta?.fullSlug || article.fullSlug || article.slug;
-      return {
-        params: { slug: fullSlug },
-        props: {
-          source: 'cms' as const,
-          article,
-          treeMeta,
-          post: markdownBySlug.get(article.slug) || null,
-        },
-      };
-    }),
-    ...markdownPosts
-      .filter((post) => !cmsSlugs.has(post.slug))
-      .map((post) => ({
-        params: { slug: post.slug },
-        props: { source: 'markdown' as const, article: null, treeMeta: undefined, post },
-      })),
-  ];
+const token = Astro.url.searchParams.get('token');
+const runtimeEnv = (Astro.locals as any)?.runtime?.env || import.meta.env;
+const previewResult = await loadPreviewDraftOrError(token, runtimeEnv);
+if (previewResult.errorResponse) {
+  return previewResult.errorResponse;
 }
 
-const { source, article, treeMeta, post } = Astro.props;
+Astro.response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
 
-const useMarkdownFallback = source === 'markdown' || (source === 'cms' && !article?.content);
-
-let MarkdownContent: any = null;
-if (useMarkdownFallback && post) {
-  MarkdownContent = (await render(post)).Content;
-}
-
-const entry = article ? toBlogEntry(article, treeMeta) : post;
+const article = previewResult.doc;
+const entry = toBlogEntry(article);
 // Paksa noindex pada pratinjau.
 if (entry?.data) {
   entry.data.seo = { ...(entry.data.seo || {}), noIndex: true };
 }
+const MarkdownContent: any = null;
 
 const contentHtml = article?.content ? renderLexicalToHtml(article.content) : undefined;
 ---

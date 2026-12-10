@@ -120,7 +120,7 @@ export function buildSeoFields(options: SeoFieldOptions = {}): Field {
         label: 'Sembunyikan dari Google (No-Index)',
         admin: {
           disableListColumn: true,
-          description: '⚠️ HATI-HATI: Jangan centang ini kecuali halaman ini adalah landing page iklan rahasia yang tidak boleh diindeks Google.',
+          description: '⚠️ Jangan centang kecuali halaman ini landing page iklan yang tidak boleh diindeks Google.',
         },
       },
       {
