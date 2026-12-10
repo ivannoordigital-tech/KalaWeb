@@ -68,6 +68,10 @@ export const Articles: CollectionConfig = {
         if (data && !data.slug && data.title) {
           data.slug = formatSlug(data.title)
         }
+        // Nama penulis default mengikuti akun yang login (bisa ditimpa manual).
+        if (data && !String(data.author || '').trim() && (req.user as any)?.name) {
+          data.author = String((req.user as any).name)
+        }
         await ensureSiteFromRequest(data, req)
         return data
       },
@@ -279,6 +283,16 @@ export const Articles: CollectionConfig = {
                 placeholder: 'Deskripsikan isi gambar...',
               },
             },
+            {
+              name: 'heroImageUrlFallback',
+              type: 'text',
+              label: 'URL Gambar Sampul Fallback (Opsional)',
+              admin: {
+                disableListColumn: true,
+                disableListFilter: true,
+                description: 'URL gambar cadangan jika tidak mengunggah file media (misal: /images/blog/bayi-kolik.svg).',
+              },
+            },
           ],
         },
         {
@@ -289,6 +303,24 @@ export const Articles: CollectionConfig = {
               descriptionSourceField: 'description',
               position: 'main',
             }),
+            {
+              name: 'keywords',
+              type: 'array',
+              label: 'Target Kata Kunci Tambahan',
+              admin: {
+                disableListColumn: true,
+                disableListFilter: true,
+                description: 'Daftar variasi kata kunci sekunder untuk pengayaan semantik konten.',
+              },
+              fields: [
+                {
+                  name: 'keyword',
+                  type: 'text',
+                  required: true,
+                  label: 'Kata Kunci',
+                },
+              ],
+            },
           ],
         },
         {
@@ -359,26 +391,27 @@ export const Articles: CollectionConfig = {
           ],
         },
         {
-          label: 'Pengaturan Lanjutan',
+          label: 'Penulis',
           fields: [
-            // ED-006: Relasi ke Bidan & Reviewer Medis
+            {
+              name: 'author',
+              type: 'text',
+              required: true,
+              defaultValue: ({ user }) => (user as any)?.name || '',
+              label: 'Nama Penulis (Bidan Ber-STR)',
+              admin: {
+                description:
+                  'Otomatis mengikuti akun yang sedang login. Ubah hanya jika artikel ditulis oleh orang lain.',
+              },
+            },
+            // Disimpan untuk kompatibilitas data & otomasi, tidak ditampilkan di form.
             {
               name: 'authorMidwife',
               type: 'relationship',
               relationTo: 'midwives',
               label: 'Pilih Bidan Penulis (Opsional)',
               admin: {
-                description: 'Pilih profil bidan terdaftar untuk otomatis mengisi nama dan gelar penulis.',
-              },
-            },
-            {
-              name: 'author',
-              type: 'text',
-              defaultValue: 'Bidan Annisa, S.Tr.Keb',
-              required: true,
-              label: 'Nama Penulis (Bidan Ber-STR)',
-              admin: {
-                description: 'Nama tenaga kesehatan resmi yang menyusun artikel.',
+                hidden: true,
               },
             },
             {
@@ -387,7 +420,15 @@ export const Articles: CollectionConfig = {
               defaultValue: 'Bidan Praktisi Homecare Kala',
               required: true,
               label: 'Gelar / Jabatan Penulis',
+              admin: {
+                hidden: true,
+              },
             },
+          ],
+        },
+        {
+          label: 'Review Medis',
+          fields: [
             {
               name: 'reviewedByMidwife',
               type: 'relationship',
@@ -401,7 +442,7 @@ export const Articles: CollectionConfig = {
               name: 'medicalReviewer',
               type: 'text',
               required: true,
-              label: 'Peninjau Medis (Medical Reviewer — Nama Display)',
+              label: 'Peninjau Medis (Nama Display)',
               admin: {
                 description: 'Otoritas medis (nama bidan bergelar) yang memvalidasi kebenaran klinis isi artikel.',
                 placeholder: 'Contoh: Bidan Ayu Lestari, A.Md.Keb (STR: STR-KEMENKES-3578-2022-08912)',
@@ -412,7 +453,7 @@ export const Articles: CollectionConfig = {
               type: 'date',
               label: 'Tanggal Peninjauan Medis (Sign-off)',
               admin: {
-                description: 'Tanggal saat artikel selesai divalidasi oleh reviewer medis.',
+                description: 'Tanggal saat artikel selesai divalidasi oleh reviewer medis. Wajib sebelum terbit.',
               },
             },
             {
@@ -423,51 +464,6 @@ export const Articles: CollectionConfig = {
                 disableListColumn: true,
                 disableListFilter: true,
                 description: 'Catatan verifikasi klinis internal dari bidan peninjau (tidak tampil di publik).',
-              },
-            },
-            {
-              name: 'heroImageUrlFallback',
-              type: 'text',
-              label: 'URL Gambar Sampul Fallback (Opsional)',
-              admin: {
-                disableListColumn: true,
-                disableListFilter: true,
-                description: 'URL gambar cadangan jika tidak mengunggah file media (misal: /images/blog/bayi-kolik.svg).',
-              },
-            },
-            {
-              name: 'keywords',
-              type: 'array',
-              label: 'Target Kata Kunci Tambahan',
-              admin: {
-                disableListColumn: true,
-                disableListFilter: true,
-                description: 'Daftar variasi kata kunci sekunder untuk pengayaan semantik konten.',
-              },
-              fields: [
-                {
-                  name: 'keyword',
-                  type: 'text',
-                  required: true,
-                  label: 'Kata Kunci',
-                },
-              ],
-            },
-            {
-              name: 'pubDate',
-              type: 'date',
-              required: true,
-              defaultValue: () => new Date().toISOString(),
-              label: 'Tanggal Terbit',
-            },
-            {
-              name: 'updatedDate',
-              type: 'date',
-              required: true,
-              defaultValue: () => new Date().toISOString(),
-              label: 'Tanggal Pembaruan Terakhir',
-              admin: {
-                description: 'Otomatis diperbarui setiap kali artikel disimpan.',
               },
             },
           ],
@@ -522,6 +518,29 @@ export const Articles: CollectionConfig = {
             '/components/admin/OneClickRollbackButton#OneClickRollbackButton',
           ],
         },
+      },
+    },
+    {
+      name: 'pubDate',
+      type: 'date',
+      required: true,
+      defaultValue: () => new Date().toISOString(),
+      label: 'Tanggal Terbit',
+      admin: {
+        position: 'sidebar',
+        description: 'Tanggal artikel mulai tayang di blog.',
+      },
+    },
+    {
+      name: 'updatedDate',
+      type: 'date',
+      required: true,
+      defaultValue: () => new Date().toISOString(),
+      label: 'Tanggal Pembaruan Terakhir',
+      admin: {
+        position: 'sidebar',
+        readOnly: true,
+        description: 'Otomatis diperbarui setiap kali artikel disimpan.',
       },
     },
     // [AG] Target panduan untuk halaman Loyalty Program (/loyalty/:phone)

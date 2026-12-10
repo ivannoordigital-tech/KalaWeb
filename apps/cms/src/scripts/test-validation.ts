@@ -335,15 +335,23 @@ assert('Pages memiliki konfigurasi schedulePublish aktif (ED-004)', isPageSchedu
 assert('Pages memiliki fitur trash (soft-delete) aktif (ED-005)', isPageTrash);
 
 // Cek relasi penulis & reviewer medis pada Articles (ED-006)
-const advancedTab = (Articles.fields as any)?.[0]?.tabs?.find((t: any) => t.label === 'Pengaturan Lanjutan');
-const advancedFields = advancedTab?.fields || [];
-const hasAuthorMidwife = advancedFields.some((f: any) => f.name === 'authorMidwife');
-const hasReviewedByMidwife = advancedFields.some((f: any) => f.name === 'reviewedByMidwife');
-const hasReviewedAt = advancedFields.some((f: any) => f.name === 'reviewedAt');
+const articleTabs = (Articles.fields as any)?.[0]?.tabs || [];
+const advancedTab =
+  articleTabs.find((t: any) => t.label === 'Pengaturan Lanjutan') ||
+  articleTabs.find((t: any) => t.label === 'Penulis');
+const articleFieldNames = collectFieldNames(Articles.fields as any[]);
+const hasAuthorMidwife = articleFieldNames.includes('authorMidwife');
+const hasReviewedByMidwife = articleFieldNames.includes('reviewedByMidwife');
+const hasReviewedAt = articleFieldNames.includes('reviewedAt');
 
 assert('Articles memiliki field relationship authorMidwife (ED-006)', hasAuthorMidwife);
 assert('Articles memiliki field relationship reviewedByMidwife (ED-006)', hasReviewedByMidwife);
 assert('Articles memiliki field tanggal reviewedAt (ED-006)', hasReviewedAt);
+assert(
+  'Tab penulis hanya menampilkan field author',
+  Boolean(advancedTab) &&
+    (advancedTab.fields || []).filter((f: any) => !f?.admin?.hidden).map((f: any) => f.name).join(',') === 'author'
+);
 
 // --- 4. Pengujian Blok Basic Page Builder (Section, Heading, Image, dst.) ---
 console.log('\n--- 4. Pengujian Blok Basic Page Builder ---');
