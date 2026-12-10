@@ -4,7 +4,7 @@ import { triggerCloudflareDeploy } from '../utilities/triggerDeployHook'
 import { buildSeoFields } from '../fields/seoFields'
 import { seoScoreField, seoAuditFields } from '../fields/seoAuditFields'
 import { articleSeoAdapter, calculateSeoScore } from '../lib/seo-engine'
-import { canManageArticles, getUserRole, isTechnicalRole } from '../access/roles'
+import { canManageArticles, getUserRole } from '../access/roles'
 import { formatSlug } from '../utilities/formatSlug'
 import { siteField } from '../fields/siteField'
 import { activeSiteFilter, ensureSiteFromRequest, scopedMutationAccess, scopedReadAccess } from '../utilities/activeSite'
@@ -101,38 +101,7 @@ export const Articles: CollectionConfig = {
           req.payload.logger.warn({ warnings }, '[Article Validation Warnings]')
         }
 
-        // AG-002: Hitung nested fullSlug dari rantai Artikel Induk (parentPillar) + cegah circular loop
-        const currentSlug = String(data.slug || originalDoc?.slug || '').trim()
-        if (currentSlug) {
-          const parentRef = data.internalLinking?.parentPillar !== undefined
-            ? data.internalLinking.parentPillar
-            : originalDoc?.internalLinking?.parentPillar
-          const segments: string[] = [currentSlug]
-          const visited = new Set<string>()
-          if (originalDoc?.id) visited.add(String(originalDoc.id))
-
-          let nextParentId = typeof parentRef === 'object' && parentRef !== null ? parentRef.id : parentRef
-          let depthGuard = 0
-          while (nextParentId && depthGuard < 10) {
-            const parentKey = String(nextParentId)
-            if (visited.has(parentKey)) {
-              throw new APIError('Konflik Hierarki Artikel: Terdeteksi referensi melingkar (circular reference) pada Artikel Induk.', 400)
-            }
-            visited.add(parentKey)
-            const parentDoc: any = await req.payload.findByID({
-              collection: 'articles',
-              id: nextParentId,
-              depth: 0,
-              req,
-            }).catch(() => null)
-            if (!parentDoc?.slug) break
-            segments.unshift(String(parentDoc.slug).trim())
-            const grandParent = parentDoc.internalLinking?.parentPillar
-            nextParentId = typeof grandParent === 'object' && grandParent !== null ? grandParent.id : grandParent
-            depthGuard++
-          }
-          data.fullSlug = segments.join('/')
-        }
+        // Slug artikel selalu datar: /blog/{slug}. Tidak ada URL bertingkat untuk artikel.
 
         try {
           const normalized = articleSeoAdapter(data)
@@ -166,9 +135,9 @@ export const Articles: CollectionConfig = {
           triggerCloudflareDeploy({ resource: 'Articles', action: 'publish', slug: doc.slug, ...deployTarget })
         }
 
-        // DAT-007 & AG-002: Otomatis buat pengalihan URL 301 saat slug atau parent berubah + cascade ke artikel anak
-        const prevPath = previousDoc?.fullSlug || previousDoc?.slug
-        const nextPath = doc.fullSlug || doc.slug
+        // DAT-007: Otomatis buat pengalihan URL 301 saat slug artikel berubah.
+        const prevPath = previousDoc?.slug
+        const nextPath = doc.slug
         if (prevPath && nextPath && prevPath !== nextPath) {
           try {
             await req.payload.create({
@@ -179,34 +148,13 @@ export const Articles: CollectionConfig = {
                 type: '301',
                 active: true,
                 ...((doc as any).site ? { site: (doc as any).site } : {}),
-                notes: 'Auto-redirect perubahan slug/hierarki nested post (AG-002)',
+                notes: 'Auto-redirect perubahan slug artikel',
               },
               req,
             })
             req.payload.logger.info(`[Auto-Redirect] Dibuat redirect /blog/${prevPath} -> /blog/${nextPath}`)
           } catch (e: any) {
             req.payload.logger.warn(`[Auto-Redirect] Gagal membuat redirect: ${e.message}`)
-          }
-
-          // Cascade pembaruan fullSlug ke seluruh artikel anak langsung
-          try {
-            const children = await req.payload.find({
-              collection: 'articles',
-              where: { 'internalLinking.parentPillar': { equals: doc.id } },
-              depth: 0,
-              limit: 100,
-              req,
-            })
-            for (const child of children.docs) {
-              await req.payload.update({
-                collection: 'articles',
-                id: child.id,
-                data: { slug: child.slug },
-                req,
-              })
-            }
-          } catch (e: any) {
-            req.payload.logger.warn(`[AG-002 Cascade] Gagal memperbarui fullSlug artikel anak: ${e.message}`)
           }
         }
       },
@@ -324,73 +272,6 @@ export const Articles: CollectionConfig = {
           ],
         },
         {
-          label: 'Tautan Internal',
-          fields: [
-            {
-              name: 'internalLinking',
-              type: 'group',
-              label: 'Struktur Internal Linking & Topic Cluster',
-              admin: {
-                description: 'Hubungkan artikel ini dengan layanan komersial dan artikel lain untuk memperkuat SEO & konversi reservasi.',
-              },
-              fields: [
-                {
-                  name: 'isPillarArticle',
-                  type: 'checkbox',
-                  defaultValue: false,
-                  label: 'Jadikan Sebagai "Artikel Pilar Induk" (Pillar Post)',
-                  admin: {
-                    condition: (_data, _sibling, { user }) => isTechnicalRole(user),
-                    description: 'Centang jika artikel ini panduan utama (pillar) untuk satu topik besar.',
-                  },
-                },
-                {
-                  name: 'parentPillar',
-                  type: 'relationship',
-                  relationTo: 'articles',
-                  hasMany: false,
-                  label: 'Artikel Induk (Nested Parent)',
-                  filterOptions: ({ id }) => (id ? { id: { not_equals: id } } : true),
-                  admin: {
-                    condition: (_data, _sibling, { user }) => isTechnicalRole(user),
-                    description: 'Pilih artikel induk untuk URL bertingkat (/blog/[induk]/[artikel]).',
-                  },
-                },
-                {
-                  name: 'relatedServices',
-                  type: 'relationship',
-                  relationTo: 'services',
-                  hasMany: true,
-                  label: 'Layanan Terkait (Konversi CTA)',
-                  admin: {
-                    description: 'Sangat disarankan: hubungkan minimal 1 layanan relevan agar Bunda bisa langsung reservasi homecare.',
-                  },
-                },
-                {
-                  name: 'relatedArticles',
-                  type: 'relationship',
-                  relationTo: 'articles',
-                  hasMany: true,
-                  label: 'Artikel Terkait ("Baca Juga")',
-                  admin: {
-                    description: 'Pilih 2-4 artikel edukasi relevan untuk direkomendasikan kepada pembaca.',
-                  },
-                },
-                {
-                  name: 'relatedAreas',
-                  type: 'relationship',
-                  relationTo: 'service-areas',
-                  hasMany: true,
-                  label: 'Wilayah Layanan Terkait',
-                  admin: {
-                    description: 'Hubungkan dengan area jangkauan (misal: Surabaya Timur, Sidoarjo) jika artikel menyinggung lokasi.',
-                  },
-                },
-              ],
-            },
-          ],
-        },
-        {
           label: 'Penulis',
           fields: [
             {
@@ -482,19 +363,6 @@ export const Articles: CollectionConfig = {
         position: 'sidebar',
         description: 'Alamat URL artikel (otomatis terisi dari judul jika kosong).',
         placeholder: 'cara-mengatasi-bayi-kolik',
-      },
-    },
-    {
-      name: 'fullSlug',
-      type: 'text',
-      unique: true,
-      index: true,
-      label: 'URL Nested Otomatis (/blog/[fullSlug])',
-      admin: {
-        position: 'sidebar',
-        readOnly: true,
-        condition: (_data, _sibling, { user }) => isTechnicalRole(user),
-        description: 'Terbentuk otomatis dari Artikel Induk + Slug (/blog/[fullSlug]).',
       },
     },
     {

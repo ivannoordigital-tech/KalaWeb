@@ -3,7 +3,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getCollection } from 'astro:content';
 import { fetchPayloadArticles, mediaUrl } from '../../lib/payload';
 import { getSiteConfig } from '../../lib/site';
-import { buildArticleTreeMetadata, hasArticleContent } from '../../lib/blog';
+import { hasArticleContent } from '../../lib/blog';
 
 interface BlogCard {
   slug: string;
@@ -18,7 +18,6 @@ interface BlogCard {
 
 const site = await getSiteConfig();
 const cmsArticles = await fetchPayloadArticles(site.id || undefined);
-const treeMetaMap = buildArticleTreeMetadata(cmsArticles);
 const articlesCmsOnly =
   process.env.ARTICLES_CMS_ONLY === 'true' || import.meta.env.ARTICLES_CMS_ONLY === 'true';
 
@@ -56,9 +55,8 @@ if (fallbackMarkdownPosts.length > 0) {
 
 const posts: BlogCard[] = [
   ...cmsArticles.map((article) => {
-    const meta = treeMetaMap.get(String(article.id));
     return {
-      slug: meta?.fullSlug || article.fullSlug || article.slug,
+      slug: article.slug,
       title: article.title,
       description: article.description,
       category: article.category,

@@ -159,7 +159,7 @@ export async function getDynamicDateMap() {
                 dateMap.set('/', d);
                 dateMap.set('', d);
               } else {
-                const slugPath = col.name === 'articles' ? (doc.fullSlug || doc.slug) : doc.slug;
+                const slugPath = doc.slug;
                 const pathUrl = col.prefix ? `${col.prefix}/${slugPath}` : `/${slugPath}`;
                 dateMap.set(pathUrl, d);
                 dateMap.set(`${pathUrl}/`, d);

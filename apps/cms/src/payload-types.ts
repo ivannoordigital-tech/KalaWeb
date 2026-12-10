@@ -198,6 +198,10 @@ export interface Article {
    */
   heroImageAlt: string;
   /**
+   * URL gambar cadangan jika tidak mengunggah file media (misal: /images/blog/bayi-kolik.svg).
+   */
+  heroImageUrlFallback?: string | null;
+  /**
    * Pengaturan metadata mesin pencari, live Google preview, dan checklist skor SEO.
    */
   seo?: {
@@ -231,38 +235,19 @@ export interface Article {
     isSubstantiveUpdate?: boolean | null;
   };
   /**
-   * Hubungkan artikel ini dengan layanan komersial dan artikel lain untuk memperkuat SEO & konversi reservasi.
+   * Daftar variasi kata kunci sekunder untuk pengayaan semantik konten.
    */
-  internalLinking?: {
-    /**
-     * Centang jika artikel ini panduan utama (pillar) untuk satu topik besar.
-     */
-    isPillarArticle?: boolean | null;
-    /**
-     * Pilih artikel induk untuk URL bertingkat (/blog/[induk]/[artikel]).
-     */
-    parentPillar?: (number | null) | Article;
-    /**
-     * Sangat disarankan: hubungkan minimal 1 layanan relevan agar Bunda bisa langsung reservasi homecare.
-     */
-    relatedServices?: (number | Service)[] | null;
-    /**
-     * Pilih 2-4 artikel edukasi relevan untuk direkomendasikan kepada pembaca.
-     */
-    relatedArticles?: (number | Article)[] | null;
-    /**
-     * Hubungkan dengan area jangkauan (misal: Surabaya Timur, Sidoarjo) jika artikel menyinggung lokasi.
-     */
-    relatedAreas?: (number | ServiceArea)[] | null;
-  };
+  keywords?:
+    | {
+        keyword: string;
+        id?: string | null;
+      }[]
+    | null;
   /**
-   * Pilih profil bidan terdaftar untuk otomatis mengisi nama dan gelar penulis.
-   */
-  authorMidwife?: (number | null) | Midwife;
-  /**
-   * Nama tenaga kesehatan resmi yang menyusun artikel.
+   * Otomatis mengikuti akun yang sedang login. Ubah hanya jika artikel ditulis oleh orang lain.
    */
   author: string;
+  authorMidwife?: (number | null) | Midwife;
   authorTitle: string;
   /**
    * Pilih profil bidan ber-STR resmi yang meninjau akurasi klinis isi artikel.
@@ -273,31 +258,13 @@ export interface Article {
    */
   medicalReviewer: string;
   /**
-   * Tanggal saat artikel selesai divalidasi oleh reviewer medis.
+   * Tanggal saat artikel selesai divalidasi oleh reviewer medis. Wajib sebelum terbit.
    */
   reviewedAt?: string | null;
   /**
    * Catatan verifikasi klinis internal dari bidan peninjau (tidak tampil di publik).
    */
   reviewNotes?: string | null;
-  /**
-   * URL gambar cadangan jika tidak mengunggah file media (misal: /images/blog/bayi-kolik.svg).
-   */
-  heroImageUrlFallback?: string | null;
-  /**
-   * Daftar variasi kata kunci sekunder untuk pengayaan semantik konten.
-   */
-  keywords?:
-    | {
-        keyword: string;
-        id?: string | null;
-      }[]
-    | null;
-  pubDate: string;
-  /**
-   * Otomatis diperbarui setiap kali artikel disimpan.
-   */
-  updatedDate: string;
   /**
    * Situs pemilik dokumen. Otomatis mengikuti situs aktif saat dibuat.
    */
@@ -306,11 +273,15 @@ export interface Article {
    * Alamat URL artikel (otomatis terisi dari judul jika kosong).
    */
   slug: string;
-  /**
-   * Terbentuk otomatis dari Artikel Induk + Slug (/blog/[fullSlug]).
-   */
-  fullSlug?: string | null;
   category: 'bayi' | 'ibu-menyusui' | 'layanan' | 'kehamilan';
+  /**
+   * Tanggal artikel mulai tayang di blog.
+   */
+  pubDate: string;
+  /**
+   * Otomatis diperbarui setiap kali artikel disimpan.
+   */
+  updatedDate: string;
   /**
    * Opt-in: hanya artikel edukasi yang dicentang yang tampil di halaman loyalty customer.
    */
@@ -493,219 +464,6 @@ export interface Site {
     logoUrl?: string | null;
     primaryColor?: string | null;
     accentColor?: string | null;
-  };
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "services".
- */
-export interface Service {
-  id: number;
-  /**
-   * Situs pemilik dokumen. Otomatis mengikuti situs aktif saat dibuat.
-   */
-  site: number | Site;
-  /**
-   * Nama paket perawatan homecare. Contoh: Kala Bundle Duo (Mom & Baby Ceria)
-   */
-  name: string;
-  /**
-   * Kelompok usia atau target tindakan. Contoh: 1 Ibu + 1 Bayi, Bayi 0 - 6 Bulan
-   */
-  target: string;
-  /**
-   * Masukkan angka saja tanpa titik/koma. Contoh: 150000
-   */
-  numericPrice: number;
-  /**
-   * Kosongkan untuk auto-format dari angka di samping. Contoh: Rp150.000
-   */
-  price?: string | null;
-  /**
-   * Jika ada promo diskon. Wajib lebih besar dari harga promo. Contoh: Rp190.000
-   */
-  originalPrice?: string | null;
-  /**
-   * Contoh: 100, 80, 40
-   */
-  durationMinutes?: number | null;
-  /**
-   * Otomatis dari menit jika dikosongkan. Contoh: 100 Menit
-   */
-  duration?: string | null;
-  /**
-   * Centang kotak ini jika Anda memang berniat mengubah harga lebih dari 30% dari harga sebelumnya.
-   */
-  confirmLargePriceChange?: boolean | null;
-  /**
-   * Teks ringkas 1-2 kalimat untuk kartu di beranda. Contoh: Perawatan komplit relaksasi pasca-persalinan untuk Bunda dan stimulasi si kecil.
-   */
-  shortDescription?: string | null;
-  /**
-   * Jelaskan manfaat klinis dan keunggulan tindakan ini secara mendalam untuk calon Bunda.
-   */
-  description: string;
-  /**
-   * Daftar rincian tindakan (misal: Pijat oksitosin, Pijat relaksasi bayi, Totok wajah ibu).
-   */
-  includedItems?:
-    | {
-        item: string;
-        id?: string | null;
-      }[]
-    | null;
-  /**
-   * Unggah foto resmi tindakan bidan (format WebP/JPG/PNG).
-   */
-  image?: (number | null) | Media;
-  /**
-   * Teks pemikat di atas kartu. Contoh: Paling Diminati Bunda, Tradisi Praktis Steril
-   */
-  badge?: string | null;
-  /**
-   * Jika dicentang, paket ini akan diberi bingkai warna aksen dan diprioritaskan di beranda.
-   */
-  recommended?: boolean | null;
-  /**
-   * Alamat URL ramah SEO. Huruf kecil dan strip. Contoh: bundle-duo, baby-newborn
-   */
-  slug: string;
-  /**
-   * Hapus centang untuk menyembunyikan layanan ini sementara tanpa menghapus datanya.
-   */
-  active?: boolean | null;
-  /**
-   * Angka lebih kecil akan tampil lebih awal di katalog (1, 2, 3...).
-   */
-  order?: number | null;
-  /**
-   * Kode identifikasi unik untuk melacak konversi di bot WA. Contoh: KALA-SRV-DUO
-   */
-  refCode: string;
-  /**
-   * Draft pesan yang terisi otomatis di aplikasi WhatsApp pasien. Contoh: Halo Bidan Kala, saya mau reservasi...
-   */
-  message?: string | null;
-  /**
-   * Pengaturan metadata mesin pencari, live Google preview, dan checklist skor SEO.
-   */
-  seo?: {
-    /**
-     * Panjang ideal: 30–60 karakter. Kosongkan untuk otomatis menggunakan isi dari "name".
-     */
-    metaTitle?: string | null;
-    /**
-     * Panjang ideal: 70–160 karakter. Kosongkan untuk otomatis menggunakan isi dari "shortDescription".
-     */
-    metaDescription?: string | null;
-    /**
-     * Satu frasa kata kunci utama target pencarian halaman ini. Contoh: pijat bayi homecare surabaya
-     */
-    focusKeyword?: string | null;
-    /**
-     * Ukuran ideal: 1200×630 pixel. Jika kosong, sistem otomatis memakai foto sampul halaman atau logo resmi.
-     */
-    ogImage?: (number | null) | Media;
-    /**
-     * Biarkan kosong untuk URL otomatis halaman ini. Isi hanya jika konten halaman ini menduplikasi halaman lain.
-     */
-    canonicalUrl?: string | null;
-    /**
-     * ⚠️ Jangan centang kecuali halaman ini landing page iklan yang tidak boleh diindeks Google.
-     */
-    noIndex?: boolean | null;
-    /**
-     * Centang jika pembaruan ini mengubah fakta medis/harga penting agar tanggal lastmod diperbarui untuk Google.
-     */
-    isSubstantiveUpdate?: boolean | null;
-  };
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "service-areas".
- */
-export interface ServiceArea {
-  id: number;
-  /**
-   * Situs pemilik dokumen. Otomatis mengikuti situs aktif saat dibuat.
-   */
-  site: number | Site;
-  /**
-   * Contoh: Surabaya Barat, Waru Sidoarjo, Rungkut & Surabaya Timur
-   */
-  name: string;
-  city: 'Surabaya' | 'Sidoarjo';
-  /**
-   * Tuliskan ulasan spesifik mengenai karakter wilayah, perumahan, dan aksesibilitas bidan. Hindari teks generik agar tidak dianggap thin-content oleh Google.
-   */
-  uniqueDescription: string;
-  /**
-   * Daftar perumahan besar, jalan protokol, atau kecamatan yang tercakup.
-   */
-  landmarks?:
-    | {
-        name: string;
-        id?: string | null;
-      }[]
-    | null;
-  /**
-   * Perkiraan durasi perjalanan tim bidan tiba di kediaman pasien. Contoh: 20–35 Menit
-   */
-  estimatedArrivalMinutes?: string | null;
-  /**
-   * Pilih layanan aktif dari data resmi. Mencegah nama layanan fiktif atau salah ketik.
-   */
-  services?: (number | Service)[] | null;
-  /**
-   * Paket perawatan yang dapat dipanggil ke wilayah ini (fallback jika relasi belum dipilih).
-   */
-  availableServices?:
-    | {
-        serviceName: string;
-        id?: string | null;
-      }[]
-    | null;
-  /**
-   * Huruf kecil dan strip. Contoh: surabaya-barat
-   */
-  slug: string;
-  active?: boolean | null;
-  /**
-   * Pengaturan metadata mesin pencari, live Google preview, dan checklist skor SEO.
-   */
-  seo?: {
-    /**
-     * Panjang ideal: 30–60 karakter. Kosongkan untuk otomatis menggunakan isi dari "name".
-     */
-    metaTitle?: string | null;
-    /**
-     * Panjang ideal: 70–160 karakter. Kosongkan untuk otomatis menggunakan isi dari "uniqueDescription".
-     */
-    metaDescription?: string | null;
-    /**
-     * Satu frasa kata kunci utama target pencarian halaman ini. Contoh: pijat bayi homecare surabaya
-     */
-    focusKeyword?: string | null;
-    /**
-     * Ukuran ideal: 1200×630 pixel. Jika kosong, sistem otomatis memakai foto sampul halaman atau logo resmi.
-     */
-    ogImage?: (number | null) | Media;
-    /**
-     * Biarkan kosong untuk URL otomatis halaman ini. Isi hanya jika konten halaman ini menduplikasi halaman lain.
-     */
-    canonicalUrl?: string | null;
-    /**
-     * ⚠️ Jangan centang kecuali halaman ini landing page iklan yang tidak boleh diindeks Google.
-     */
-    noIndex?: boolean | null;
-    /**
-     * Centang jika pembaruan ini mengubah fakta medis/harga penting agar tanggal lastmod diperbarui untuk Google.
-     */
-    isSubstantiveUpdate?: boolean | null;
   };
   updatedAt: string;
   createdAt: string;
@@ -5604,6 +5362,219 @@ export interface SiteHomeSetting {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "services".
+ */
+export interface Service {
+  id: number;
+  /**
+   * Situs pemilik dokumen. Otomatis mengikuti situs aktif saat dibuat.
+   */
+  site: number | Site;
+  /**
+   * Nama paket perawatan homecare. Contoh: Kala Bundle Duo (Mom & Baby Ceria)
+   */
+  name: string;
+  /**
+   * Kelompok usia atau target tindakan. Contoh: 1 Ibu + 1 Bayi, Bayi 0 - 6 Bulan
+   */
+  target: string;
+  /**
+   * Masukkan angka saja tanpa titik/koma. Contoh: 150000
+   */
+  numericPrice: number;
+  /**
+   * Kosongkan untuk auto-format dari angka di samping. Contoh: Rp150.000
+   */
+  price?: string | null;
+  /**
+   * Jika ada promo diskon. Wajib lebih besar dari harga promo. Contoh: Rp190.000
+   */
+  originalPrice?: string | null;
+  /**
+   * Contoh: 100, 80, 40
+   */
+  durationMinutes?: number | null;
+  /**
+   * Otomatis dari menit jika dikosongkan. Contoh: 100 Menit
+   */
+  duration?: string | null;
+  /**
+   * Centang kotak ini jika Anda memang berniat mengubah harga lebih dari 30% dari harga sebelumnya.
+   */
+  confirmLargePriceChange?: boolean | null;
+  /**
+   * Teks ringkas 1-2 kalimat untuk kartu di beranda. Contoh: Perawatan komplit relaksasi pasca-persalinan untuk Bunda dan stimulasi si kecil.
+   */
+  shortDescription?: string | null;
+  /**
+   * Jelaskan manfaat klinis dan keunggulan tindakan ini secara mendalam untuk calon Bunda.
+   */
+  description: string;
+  /**
+   * Daftar rincian tindakan (misal: Pijat oksitosin, Pijat relaksasi bayi, Totok wajah ibu).
+   */
+  includedItems?:
+    | {
+        item: string;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Unggah foto resmi tindakan bidan (format WebP/JPG/PNG).
+   */
+  image?: (number | null) | Media;
+  /**
+   * Teks pemikat di atas kartu. Contoh: Paling Diminati Bunda, Tradisi Praktis Steril
+   */
+  badge?: string | null;
+  /**
+   * Jika dicentang, paket ini akan diberi bingkai warna aksen dan diprioritaskan di beranda.
+   */
+  recommended?: boolean | null;
+  /**
+   * Alamat URL ramah SEO. Huruf kecil dan strip. Contoh: bundle-duo, baby-newborn
+   */
+  slug: string;
+  /**
+   * Hapus centang untuk menyembunyikan layanan ini sementara tanpa menghapus datanya.
+   */
+  active?: boolean | null;
+  /**
+   * Angka lebih kecil akan tampil lebih awal di katalog (1, 2, 3...).
+   */
+  order?: number | null;
+  /**
+   * Kode identifikasi unik untuk melacak konversi di bot WA. Contoh: KALA-SRV-DUO
+   */
+  refCode: string;
+  /**
+   * Draft pesan yang terisi otomatis di aplikasi WhatsApp pasien. Contoh: Halo Bidan Kala, saya mau reservasi...
+   */
+  message?: string | null;
+  /**
+   * Pengaturan metadata mesin pencari, live Google preview, dan checklist skor SEO.
+   */
+  seo?: {
+    /**
+     * Panjang ideal: 30–60 karakter. Kosongkan untuk otomatis menggunakan isi dari "name".
+     */
+    metaTitle?: string | null;
+    /**
+     * Panjang ideal: 70–160 karakter. Kosongkan untuk otomatis menggunakan isi dari "shortDescription".
+     */
+    metaDescription?: string | null;
+    /**
+     * Satu frasa kata kunci utama target pencarian halaman ini. Contoh: pijat bayi homecare surabaya
+     */
+    focusKeyword?: string | null;
+    /**
+     * Ukuran ideal: 1200×630 pixel. Jika kosong, sistem otomatis memakai foto sampul halaman atau logo resmi.
+     */
+    ogImage?: (number | null) | Media;
+    /**
+     * Biarkan kosong untuk URL otomatis halaman ini. Isi hanya jika konten halaman ini menduplikasi halaman lain.
+     */
+    canonicalUrl?: string | null;
+    /**
+     * ⚠️ Jangan centang kecuali halaman ini landing page iklan yang tidak boleh diindeks Google.
+     */
+    noIndex?: boolean | null;
+    /**
+     * Centang jika pembaruan ini mengubah fakta medis/harga penting agar tanggal lastmod diperbarui untuk Google.
+     */
+    isSubstantiveUpdate?: boolean | null;
+  };
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "service-areas".
+ */
+export interface ServiceArea {
+  id: number;
+  /**
+   * Situs pemilik dokumen. Otomatis mengikuti situs aktif saat dibuat.
+   */
+  site: number | Site;
+  /**
+   * Contoh: Surabaya Barat, Waru Sidoarjo, Rungkut & Surabaya Timur
+   */
+  name: string;
+  city: 'Surabaya' | 'Sidoarjo';
+  /**
+   * Tuliskan ulasan spesifik mengenai karakter wilayah, perumahan, dan aksesibilitas bidan. Hindari teks generik agar tidak dianggap thin-content oleh Google.
+   */
+  uniqueDescription: string;
+  /**
+   * Daftar perumahan besar, jalan protokol, atau kecamatan yang tercakup.
+   */
+  landmarks?:
+    | {
+        name: string;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Perkiraan durasi perjalanan tim bidan tiba di kediaman pasien. Contoh: 20–35 Menit
+   */
+  estimatedArrivalMinutes?: string | null;
+  /**
+   * Pilih layanan aktif dari data resmi. Mencegah nama layanan fiktif atau salah ketik.
+   */
+  services?: (number | Service)[] | null;
+  /**
+   * Paket perawatan yang dapat dipanggil ke wilayah ini (fallback jika relasi belum dipilih).
+   */
+  availableServices?:
+    | {
+        serviceName: string;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Huruf kecil dan strip. Contoh: surabaya-barat
+   */
+  slug: string;
+  active?: boolean | null;
+  /**
+   * Pengaturan metadata mesin pencari, live Google preview, dan checklist skor SEO.
+   */
+  seo?: {
+    /**
+     * Panjang ideal: 30–60 karakter. Kosongkan untuk otomatis menggunakan isi dari "name".
+     */
+    metaTitle?: string | null;
+    /**
+     * Panjang ideal: 70–160 karakter. Kosongkan untuk otomatis menggunakan isi dari "uniqueDescription".
+     */
+    metaDescription?: string | null;
+    /**
+     * Satu frasa kata kunci utama target pencarian halaman ini. Contoh: pijat bayi homecare surabaya
+     */
+    focusKeyword?: string | null;
+    /**
+     * Ukuran ideal: 1200×630 pixel. Jika kosong, sistem otomatis memakai foto sampul halaman atau logo resmi.
+     */
+    ogImage?: (number | null) | Media;
+    /**
+     * Biarkan kosong untuk URL otomatis halaman ini. Isi hanya jika konten halaman ini menduplikasi halaman lain.
+     */
+    canonicalUrl?: string | null;
+    /**
+     * ⚠️ Jangan centang kecuali halaman ini landing page iklan yang tidak boleh diindeks Google.
+     */
+    noIndex?: boolean | null;
+    /**
+     * Centang jika pembaruan ini mengubah fakta medis/harga penting agar tanggal lastmod diperbarui untuk Google.
+     */
+    isSubstantiveUpdate?: boolean | null;
+  };
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "testimonials".
  */
 export interface Testimonial {
@@ -6058,6 +6029,7 @@ export interface ArticlesSelect<T extends boolean = true> {
   description?: T;
   heroImage?: T;
   heroImageAlt?: T;
+  heroImageUrlFallback?: T;
   seo?:
     | T
     | {
@@ -6069,35 +6041,24 @@ export interface ArticlesSelect<T extends boolean = true> {
         noIndex?: T;
         isSubstantiveUpdate?: T;
       };
-  internalLinking?:
-    | T
-    | {
-        isPillarArticle?: T;
-        parentPillar?: T;
-        relatedServices?: T;
-        relatedArticles?: T;
-        relatedAreas?: T;
-      };
-  authorMidwife?: T;
-  author?: T;
-  authorTitle?: T;
-  reviewedByMidwife?: T;
-  medicalReviewer?: T;
-  reviewedAt?: T;
-  reviewNotes?: T;
-  heroImageUrlFallback?: T;
   keywords?:
     | T
     | {
         keyword?: T;
         id?: T;
       };
-  pubDate?: T;
-  updatedDate?: T;
+  author?: T;
+  authorMidwife?: T;
+  authorTitle?: T;
+  reviewedByMidwife?: T;
+  medicalReviewer?: T;
+  reviewedAt?: T;
+  reviewNotes?: T;
   site?: T;
   slug?: T;
-  fullSlug?: T;
   category?: T;
+  pubDate?: T;
+  updatedDate?: T;
   showInLoyaltyGuidance?: T;
   minAgeMonths?: T;
   maxAgeMonths?: T;

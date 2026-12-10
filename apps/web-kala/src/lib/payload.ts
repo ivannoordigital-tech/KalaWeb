@@ -74,7 +74,6 @@ export interface PayloadArticle {
   id: string;
   title: string;
   slug: string;
-  fullSlug?: string;
   description: string;
   pubDate: string;
   updatedDate: string;
@@ -91,13 +90,6 @@ export interface PayloadArticle {
   medicalReviewer: string;
   content: any;
   status: 'draft' | 'published';
-  internalLinking?: {
-    isPillarArticle?: boolean;
-    parentPillar?: string | PayloadArticle | null;
-    relatedServices?: Array<string | PayloadService>;
-    relatedArticles?: Array<string | PayloadArticle>;
-    relatedAreas?: Array<string | PayloadServiceArea>;
-  };
   seo?: {
     metaTitle?: string;
     ogImage?: { url: string; alt?: string };
