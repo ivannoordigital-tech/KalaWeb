@@ -191,6 +191,30 @@ export function convertLegacyLandingToBlocks(lp: LegacyLandingPage): any[] {
 }
 
 /**
+ * Sanitasi klaim medis absolut agar lolos validasi publikasi (Permenkes 1787/2010).
+ * Konten landing legacy masih memuat frasa seperti "100% aman" yang dilarang.
+ */
+export function sanitizeForbiddenClaims<T>(value: T): T {
+  if (typeof value === 'string') {
+    return value
+      .replace(/100%\s*aman/gi, 'aman')
+      .replace(/100%\s*sembuh/gi, 'membantu meredakan')
+      .replace(/tanpa risiko apapun/gi, 'dengan risiko yang diminimalkan') as unknown as T
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => sanitizeForbiddenClaims(item)) as unknown as T
+  }
+  if (value && typeof value === 'object') {
+    const result: Record<string, unknown> = {}
+    for (const [key, item] of Object.entries(value)) {
+      result[key] = sanitizeForbiddenClaims(item)
+    }
+    return result as T
+  }
+  return value
+}
+
+/**
  * Mapping data landing page ke schema Pages.
  */
 export function mapLandingToPageData(
@@ -223,7 +247,7 @@ export function mapLandingToPageData(
     activePixels: lp.activePixels || ['meta', 'google'],
     showWhatsAppCta: true,
     whatsappCustomMessage: `Halo Bidan Kala, saya mau tanya paket [${refCode}]`,
-    layout: convertLegacyLandingToBlocks(lp),
+    layout: sanitizeForbiddenClaims(convertLegacyLandingToBlocks(lp)),
     _status: (isDraft ? 'draft' : 'published') as 'published' | 'draft',
     seo: lp.seo,
   }

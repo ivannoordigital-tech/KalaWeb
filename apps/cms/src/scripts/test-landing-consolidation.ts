@@ -91,7 +91,24 @@ assert('site fallback dipakai saat legacy tanpa site', fallbackMapped.site === 1
 
 const explicitLayout = [{ blockType: 'hero', headline: 'Sudah blok' }]
 const layoutMapped = mapLandingToPageData({ ...legacy, layout: explicitLayout })
-assert('layout legacy yang sudah berbentuk blok dipakai apa adanya', layoutMapped.layout === explicitLayout)
+assert(
+  'layout legacy yang sudah berbentuk blok dipakai apa adanya',
+  layoutMapped.layout[0]?.blockType === 'hero' && layoutMapped.layout[0]?.headline === 'Sudah blok',
+)
+
+const claimMapped = mapLandingToPageData({
+  ...legacy,
+  layout: [
+    {
+      blockType: 'solutions',
+      items: [{ title: 'Minyak', description: '100% aman untuk kulit bayi' }],
+    },
+  ],
+})
+assert(
+  'klaim absolut 100% aman disanitasi agar lolos validasi publikasi',
+  claimMapped.layout[0]?.items?.[0]?.description === 'aman untuk kulit bayi',
+)
 
 const blocks = convertLegacyLandingToBlocks(legacy)
 assert('konversi klasik menghasilkan hero', blocks.some((b) => b.blockType === 'hero'))
