@@ -4,7 +4,7 @@ import BlogPostLayout from '../../layouts/BlogPostLayout.astro';
 import { fetchPayloadArticles } from '../../lib/payload';
 import { getSiteConfig } from '../../lib/site';
 import { renderLexicalToHtml } from '../../lib/lexical';
-import { buildArticleTreeMetadata, toBlogEntry } from '../../lib/blog';
+import { buildArticleTreeMetadata, hasArticleContent, toBlogEntry } from '../../lib/blog';
 
 export async function getStaticPaths() {
   const site = await getSiteConfig();
@@ -23,6 +23,16 @@ export async function getStaticPaths() {
       `[ARTICLES_CMS_ONLY] Tidak ada artikel terbit di CMS untuk situs "${site.slug || 'main'}". ` +
         'Pastikan artikel sudah diimpor (npm run import:articles) dan berstatus published.'
     );
+  }
+
+  if (articlesCmsOnly) {
+    const emptyArticles = cmsArticles.filter((article) => !hasArticleContent(article));
+    if (emptyArticles.length > 0) {
+      throw new Error(
+        `[ARTICLES_CMS_ONLY] Artikel terbit tanpa isi: ${emptyArticles.map((a) => a.slug).join(', ')}. ` +
+          'Jalankan `npm run import:articles` atau simpan sebagai draft.'
+      );
+    }
   }
 
   // AG-002: Bangun peta hierarki nested post dari seluruh artikel CMS

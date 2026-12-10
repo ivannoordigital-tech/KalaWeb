@@ -3,7 +3,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getCollection } from 'astro:content';
 import { fetchPayloadArticles, mediaUrl } from '../../lib/payload';
 import { getSiteConfig } from '../../lib/site';
-import { buildArticleTreeMetadata } from '../../lib/blog';
+import { buildArticleTreeMetadata, hasArticleContent } from '../../lib/blog';
 
 interface BlogCard {
   slug: string;
@@ -27,6 +27,16 @@ if (articlesCmsOnly && cmsArticles.length === 0 && (!site.slug || site.slug === 
     `[ARTICLES_CMS_ONLY] Tidak ada artikel terbit di CMS untuk situs "${site.slug || 'main'}". ` +
       'Pastikan artikel sudah diimpor (npm run import:articles) dan berstatus published.'
   );
+}
+
+if (articlesCmsOnly) {
+  const emptyArticles = cmsArticles.filter((article) => !hasArticleContent(article));
+  if (emptyArticles.length > 0) {
+    throw new Error(
+      `[ARTICLES_CMS_ONLY] Artikel terbit tanpa isi: ${emptyArticles.map((a) => a.slug).join(', ')}. ` +
+        'Jalankan `npm run import:articles` atau simpan sebagai draft.'
+    );
+  }
 }
 
 // Fallback Markdown hanya dipakai saat ARTICLES_CMS_ONLY !== 'true' selama transisi.

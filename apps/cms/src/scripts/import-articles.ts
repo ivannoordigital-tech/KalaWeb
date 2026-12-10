@@ -73,6 +73,15 @@ function toIsoDate(value: string | Date | undefined): string {
   return isNaN(date.getTime()) ? new Date().toISOString() : date.toISOString();
 }
 
+/** Potong di batas kata agar lolos validasi SEO (meta title <= 65, description <= 155). */
+function clampText(text: string | undefined, max: number): string {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max);
+  const lastSpace = cut.lastIndexOf(' ');
+  return (lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).trim();
+}
+
 function collectNodeTypes(node: any, types: Set<string> = new Set()): Set<string> {
   if (!node || typeof node !== 'object') return types;
   if (typeof node.type === 'string') types.add(node.type);
@@ -228,8 +237,8 @@ async function run() {
       pubDate: toIsoDate(data.pubDate),
       updatedDate: toIsoDate(reviewDate),
       seo: {
-        metaTitle: data.seo?.metaTitle || data.title,
-        metaDescription: data.seo?.metaDescription || data.description,
+        metaTitle: clampText(data.seo?.metaTitle || data.title, 65),
+        metaDescription: clampText(data.seo?.metaDescription || data.description, 155),
         focusKeyword: data.seo?.focusKeyword || data.keywords?.[0] || '',
         noIndex: data.seo?.noIndex || false,
         canonicalUrl: data.seo?.canonicalUrl || `https://kalababyspa.com/blog/${slug}`,

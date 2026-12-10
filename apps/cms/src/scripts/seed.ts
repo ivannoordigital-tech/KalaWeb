@@ -254,7 +254,8 @@ export async function seed() {
         { keyword: 'pijat kolik bayi ILU' },
         { keyword: 'bayi kembung malam hari' },
       ],
-      _status: 'published' as const,
+      // Sengaja draft: artikel seed hanya metadata, belum punya body.
+  // Isi artikel dengan `npm run import:articles` di apps/cms.
     },
     {
       title: 'Manfaat Pijat Oksitosin untuk Ibu Menyusui: Rahasia ASI Lancar Bebas Cemas',
@@ -271,7 +272,8 @@ export async function seed() {
         { keyword: 'cara melancarkan ASI mampet' },
         { keyword: 'titik pijat oksitosin punggung' },
       ],
-      _status: 'published' as const,
+      // Sengaja draft: artikel seed hanya metadata, belum punya body.
+  // Isi artikel dengan `npm run import:articles` di apps/cms.
     },
     {
       title: 'Panduan Memilih Jasa Pijat Bayi Homecare di Surabaya: Waspada Malpraktik & Mom-Shaming',
@@ -288,7 +290,8 @@ export async function seed() {
         { keyword: 'baby spa panggilan surabaya sidoarjo' },
         { keyword: 'bidan homecare bayi bersertifikat' },
       ],
-      _status: 'published' as const,
+      // Sengaja draft: artikel seed hanya metadata, belum punya body.
+  // Isi artikel dengan `npm run import:articles` di apps/cms.
     },
   ]
 

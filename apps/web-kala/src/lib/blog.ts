@@ -1,5 +1,19 @@
 import { mediaUrl, type PayloadArticle, type PayloadService } from './payload';
 
+/**
+ * True jika artikel punya isi Lexical yang benar-benar berisi teks.
+ * Dipakai untuk mencegah artikel "cangkang" (metadata saja) tayang sebagai halaman kosong.
+ */
+export function hasArticleContent(article: Pick<PayloadArticle, 'content'> | null | undefined): boolean {
+  const collect = (node: any): string => {
+    if (!node || typeof node !== 'object') return '';
+    if (typeof node.text === 'string') return node.text;
+    if (Array.isArray(node.children)) return node.children.map(collect).join(' ');
+    return '';
+  };
+  return collect(article?.content?.root).trim().length > 0;
+}
+
 export interface ArticleAncestor {
   title: string;
   slug: string;

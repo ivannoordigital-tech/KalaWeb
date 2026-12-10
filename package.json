@@ -25,6 +25,7 @@
     "test:visual:sales": "playwright test tests/e2e/sales-visual.spec.ts",
     "screenshot:sales": "node apps/web-kala/scripts/visual-regression-sales.mjs",
     "audit:media": "npm run audit:media --workspace=cms-kala",
+    "audit:publish": "npm run audit:publish --workspace=cms-kala",
     "audit:media:pages": "npm run audit:media:pages --workspace=cms-kala",
     "test:htmlblock-layout": "tsx apps/web-kala/src/lib/htmlBlockLayout.test.ts",
     "test:html-safety": "npm run test:html-safety --workspace=cms-kala",
