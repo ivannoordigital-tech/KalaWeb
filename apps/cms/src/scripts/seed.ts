@@ -255,7 +255,7 @@ export async function seed() {
         { keyword: 'bayi kembung malam hari' },
       ],
       // Sengaja draft: artikel seed hanya metadata, belum punya body.
-  // Isi artikel dengan `npm run import:articles` di apps/cms.
+      // Isi artikel dengan `npm run import:articles` di apps/cms.
     },
     {
       title: 'Manfaat Pijat Oksitosin untuk Ibu Menyusui: Rahasia ASI Lancar Bebas Cemas',
@@ -273,7 +273,7 @@ export async function seed() {
         { keyword: 'titik pijat oksitosin punggung' },
       ],
       // Sengaja draft: artikel seed hanya metadata, belum punya body.
-  // Isi artikel dengan `npm run import:articles` di apps/cms.
+      // Isi artikel dengan `npm run import:articles` di apps/cms.
     },
     {
       title: 'Panduan Memilih Jasa Pijat Bayi Homecare di Surabaya: Waspada Malpraktik & Mom-Shaming',
@@ -291,7 +291,7 @@ export async function seed() {
         { keyword: 'bidan homecare bayi bersertifikat' },
       ],
       // Sengaja draft: artikel seed hanya metadata, belum punya body.
-  // Isi artikel dengan `npm run import:articles` di apps/cms.
+      // Isi artikel dengan `npm run import:articles` di apps/cms.
     },
   ]
 
