@@ -20,6 +20,7 @@
     "migrate:landing": "cross-env NODE_OPTIONS=--no-deprecation tsx --env-file=.env src/scripts/migrate-landing-pages.ts",
     "migrate:landing:dry": "cross-env DRY_RUN=true NODE_OPTIONS=--no-deprecation tsx --env-file=.env src/scripts/migrate-landing-pages.ts",
     "migrate:landing:verify": "cross-env NODE_OPTIONS=--no-deprecation tsx --env-file=.env src/scripts/migrate-landing-pages.ts --verify",
+    "migrate:landing:publish": "cross-env NODE_OPTIONS=--no-deprecation tsx --env-file=.env src/scripts/migrate-landing-pages.ts --publish",
     "migrate:page-content": "cross-env NODE_OPTIONS=--no-deprecation tsx --env-file=.env src/scripts/migrate-page-content.ts",
     "set:superadmin": "cross-env NODE_OPTIONS=--no-deprecation tsx --env-file=.env src/scripts/set-superadmin.ts",
     "audit:backfill": "cross-env NODE_OPTIONS=--no-deprecation tsx --env-file=.env src/scripts/audit-backfill.ts",

@@ -47,6 +47,7 @@
     "seed:landing-ads:force": "npm run seed:landing-ads:force --workspace=cms-kala",
     "migrate:landing:dry": "cross-env DRY_RUN=true NODE_OPTIONS=--no-deprecation tsx --env-file=apps/cms/.env apps/cms/src/scripts/migrate-landing-pages.ts",
     "migrate:landing:verify": "cross-env NODE_OPTIONS=--no-deprecation tsx --env-file=apps/cms/.env apps/cms/src/scripts/migrate-landing-pages.ts --verify",
+    "migrate:landing:publish": "cross-env NODE_OPTIONS=--no-deprecation tsx --env-file=apps/cms/.env apps/cms/src/scripts/migrate-landing-pages.ts --publish",
     "preview": "npm run preview --workspace=web-kala"
   },
   "devDependencies": {

@@ -193,7 +193,11 @@ export function convertLegacyLandingToBlocks(lp: LegacyLandingPage): any[] {
 /**
  * Mapping data landing page ke schema Pages.
  */
-export function mapLandingToPageData(lp: LegacyLandingPage, fallbackSiteId?: string | number) {
+export function mapLandingToPageData(
+  lp: LegacyLandingPage,
+  fallbackSiteId?: string | number,
+  options: { publish?: boolean } = {},
+) {
   const normalizedLayout =
     lp.pageLayout === 'canvas_minimal' || lp.pageLayout === 'canvas'
       ? 'canvas'
@@ -204,7 +208,9 @@ export function mapLandingToPageData(lp: LegacyLandingPage, fallbackSiteId?: str
   const siteId = resolveRelationId(lp.site) || fallbackSiteId
   const refCode =
     lp.refCode || `KALA-LP-${lp.slug.toUpperCase().replace(/[^A-Z0-9]/g, '-')}-${lp.variant || 'A'}`
-  const isDraft = lp.active === false || lp._status === 'draft'
+  // Default: pertahankan status legacy. Untuk cutover produksi, `--publish`
+  // menerbitkan halaman yang sudah live lewat fallback walau legacy berstatus draft.
+  const isDraft = !options.publish && (lp.active === false || lp._status === 'draft')
 
   return {
     title: lp.title,
@@ -327,6 +333,12 @@ async function main() {
   const isVerify = flags.has('--verify')
   const useSample = flags.has('--sample')
   const cleanupTest = flags.has('--cleanup-test')
+  const publishMigrated = flags.has('--publish')
+
+  if (isVerify && publishMigrated) {
+    console.error('❌ Mode --verify bersifat read-only dan tidak boleh digabung dengan --publish.')
+    process.exit(1)
+  }
 
   if (isVerify && useSample) {
     console.error('❌ Mode --verify tidak boleh digabung dengan --sample; verifikasi harus data nyata.')
@@ -447,7 +459,9 @@ async function main() {
 
     const key = landingKey(siteId, doc.slug)
     plannedKeys.add(key)
-    const pageData = mapLandingToPageData({ ...doc, site: siteId }, siteId)
+    const pageData = mapLandingToPageData({ ...doc, site: siteId }, siteId, {
+      publish: publishMigrated,
+    })
 
     console.log('--------------------------------------------------------------------------------')
     console.log(`📄 /sales/${doc.slug}`)

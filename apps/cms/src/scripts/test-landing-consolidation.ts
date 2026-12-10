@@ -79,6 +79,13 @@ const draftMapped = mapLandingToPageData({ ...legacy, active: false, _status: 'd
 assert('landing non-aktif menjadi draft', draftMapped._status === 'draft')
 assert('legacy _status=draft tidak dipaksa published', draftMapped._status === 'draft')
 
+const publishedMapped = mapLandingToPageData(
+  { ...legacy, active: true, _status: 'draft' },
+  undefined,
+  { publish: true },
+)
+assert('--publish menerbitkan halaman legacy yang sudah live', publishedMapped._status === 'published')
+
 const fallbackMapped = mapLandingToPageData({ ...legacy, site: undefined }, 11)
 assert('site fallback dipakai saat legacy tanpa site', fallbackMapped.site === 11)
 

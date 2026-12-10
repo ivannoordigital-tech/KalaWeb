@@ -240,12 +240,14 @@ Bot WA memanggil CMS via internal Docker URL:
 | :--- | :--- | :--- |
 | Simulasi migrasi | `npm run migrate:landing:dry --workspace=cms-kala` | Read-only. Jika DB tidak aktif, memakai data sampel dan **bukan** verifikasi data nyata. |
 | Eksekusi migrasi | `npm run migrate:landing --workspace=cms-kala` | Idempotent, matching `(site, slug)`. Tidak menimpa halaman non-landing. |
+| Cutover produksi | `npm run migrate:landing:publish --workspace=cms-kala` | Seperti migrasi live, tetapi menerbitkan (`_status: published`) agar halaman legacy yang sebelumnya tampil lewat fallback tidak hilang. |
 | Verifikasi pasca-migrasi | `npm run migrate:landing:verify --workspace=cms-kala` | Gagal (exit 1) jika ada slug legacy yang belum ada atau duplikat. |
 | Regression kontrak | `npm run test:landing-consolidation --workspace=cms-kala` | 45 assertion: mapping blok, status, site, Media, flag. |
 
 Catatan operasional:
 
 - Script migrasi menyalakan `LANDING_PAGES_LEGACY=true` untuk prosesnya sendiri, jadi tetap bisa membaca arsip meskipun produksi sudah mematikan legacy.
+- Tiga halaman legacy produksi (`bayi-kolik`, `pijat-newborn`, `reservasi-online`) tercatat `_status: draft` tetapi sudah live lewat fallback hardcoded. Karena itu cutover produksi **wajib** memakai `--publish`; verifikasi ulang dengan `migrate:landing:verify` setelahnya.
 - Tabel `landing_pages` **tidak dihapus**. Tabel disimpan sebagai arsip minimal 1 rilis; migrasi destruktif dilakukan terpisah setelah rollback tidak lagi dibutuhkan.
 - Jangan menjalankan migrasi langsung ke produksi. Urutan: staging → site `ads` → `main`.
 
