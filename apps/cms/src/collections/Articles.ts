@@ -75,6 +75,11 @@ export const Articles: CollectionConfig = {
         if (data && !data.slug && data.title) {
           data.slug = formatSlug(data.title)
         }
+        // Kategori kini teks bebas: rapikan otomatis menjadi slug
+        // ("Balita Sehat" -> "balita-sehat") agar filter/breadcrumb konsisten.
+        if (data && typeof data.category === 'string' && data.category.trim()) {
+          data.category = formatSlug(data.category)
+        }
         // Nama penulis default mengikuti akun yang login (bisa ditimpa manual).
         if (data && !String(data.author || '').trim() && (req.user as any)?.name) {
           data.author = String((req.user as any).name)
