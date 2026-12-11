@@ -1,7 +1,17 @@
 ---
 import BaseLayout from './BaseLayout.astro';
 import WhatsAppButton from '../components/WhatsAppButton.astro';
-import { mediaUrl } from '../lib/payload';
+import { mediaUrl, PAYLOAD_URL } from '../lib/payload';
+import { ARTICLE_CATEGORY_LABELS, type ArticleHeading, type RelatedArticleInput } from '../lib/blog';
+import type { FaqItem } from '../lib/lexical';
+
+interface PromoSlot {
+  badge?: string;
+  title?: string;
+  text?: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+}
 
 interface Props {
   entry: {
@@ -14,6 +24,8 @@ interface Props {
       author: string;
       authorTitle?: string;
       category: 'bayi' | 'ibu-menyusui' | 'layanan' | 'kehamilan';
+      tags?: string[];
+      quickSummary?: string[];
       heroImage?: string;
       heroImageAlt?: string;
       keywords?: string[];
@@ -29,9 +41,15 @@ interface Props {
   };
   contentHtml?: string;
   previewBanner?: boolean;
+  headings?: ArticleHeading[];
+  readingMinutes?: number;
+  relatedPosts?: RelatedArticleInput[];
+  faqItems?: FaqItem[];
+  authorHref?: string;
+  promo?: PromoSlot | null;
 }
 
-const { entry, contentHtml, previewBanner = false } = Astro.props;
+const { entry, contentHtml, previewBanner = false, headings = [], readingMinutes, relatedPosts = [], faqItems = [], authorHref, promo } = Astro.props;
 const { data, slug } = entry;
 
 // Determine specific refCode and message per article
@@ -51,31 +69,59 @@ if (slug.includes('kolik')) {
 
 const formattedPubDate = new Intl.DateTimeFormat('id-ID', {
   day: 'numeric',
-  month: 'long',
+  month: 'short',
   year: 'numeric',
 }).format(data.pubDate);
 
 const formattedUpdateDate = new Intl.DateTimeFormat('id-ID', {
   day: 'numeric',
-  month: 'long',
+  month: 'short',
   year: 'numeric',
 }).format(data.updatedDate);
+
+const categoryLabel = ARTICLE_CATEGORY_LABELS[data.category] || data.category;
 
 const breadcrumbs = [
   { name: 'Beranda', url: '/' },
   { name: 'Blog Edukasi', url: '/blog' },
-  { name: data.title, url: `/blog/${slug}` },
+  { name: categoryLabel, url: `/blog?kategori=${data.category}` },
 ];
 
 const resolvedOgImage = typeof data.seo?.ogImage === 'object' && data.seo?.ogImage !== null
   ? (data.seo.ogImage.url || data.heroImage)
-  : typeof data.seo?.ogImage === 'string' && data.seo.ogImage
+  : typeof data.seo?.ogImage === 'string' && data.seo?.ogImage
     ? data.seo.ogImage
     : data.heroImage;
 
 const resolvedCanonical = data.seo?.canonicalUrl || `https://kalababyspa.com/blog/${slug}`;
 const finalOgImage = mediaUrl(resolvedOgImage, '/images/og-kala-homecare.png');
 const articleHeroImage = mediaUrl(data.heroImage);
+
+const authorInitials =
+  data.author
+    .split(/\s+/)
+    .filter((word) => /[A-Za-z]/.test(word))
+    .slice(0, 2)
+    .map((word) => word[0].toUpperCase())
+    .join('') || 'K';
+
+const quickSummaryPoints = (data.quickSummary || []).map((point) => String(point).trim()).filter(Boolean);
+const articleTags = (data.tags || []).map((tag) => String(tag).trim()).filter(Boolean);
+
+const faqJsonLd = faqItems.length > 0
+  ? {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: faqItems.map((item) => ({
+        '@type': 'Question',
+        name: item.question,
+        acceptedAnswer: { '@type': 'Answer', text: item.answer },
+      })),
+    }
+  : null;
+
+const shareUrl = resolvedCanonical;
+const shareText = encodeURIComponent(`${data.title} ${shareUrl}`);
 ---
 
 <BaseLayout
@@ -102,8 +148,10 @@ const articleHeroImage = mediaUrl(data.heroImage);
   }}
   breadcrumbs={breadcrumbs}
 >
-  <article class="py-12 md:py-16 bg-[#FFF9F4]">
-    <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+  {faqJsonLd && <script type="application/ld+json" set:html={JSON.stringify(faqJsonLd)} />}
+
+  <article class="py-10 md:py-14 bg-[#FFF9F4]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
       {previewBanner && (
         <aside class="mb-8 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -112,58 +160,51 @@ const articleHeroImage = mediaUrl(data.heroImage);
         </aside>
       )}
 
-      <!-- Breadcrumb Navigation (AG-002: Nested Post Hierarchy) -->
-      <nav class="flex items-center gap-2 text-xs text-[#86675A] mb-8 overflow-x-auto whitespace-nowrap" aria-label="Breadcrumb">
-        <a href="/" class="hover:text-[#B3471E] transition-colors">Beranda</a>
-        <span>›</span>
-        <a href="/blog" class="hover:text-[#B3471E] transition-colors">Blog Edukasi</a>
-        <span>›</span>
-        <span class="text-[#4B2E22] font-semibold truncate max-w-xs">{data.title}</span>
+      <!-- Breadcrumb: Beranda / Blog Edukasi / Kategori -->
+      <nav class="flex items-center gap-2 text-sm text-[#86675A] mb-8 overflow-x-auto whitespace-nowrap" aria-label="Breadcrumb">
+        <a href="/" class="underline underline-offset-4 hover:text-[#B3471E] transition-colors">Beranda</a>
+        <span aria-hidden="true">/</span>
+        <a href="/blog" class="underline underline-offset-4 hover:text-[#B3471E] transition-colors">Blog</a>
+        <span aria-hidden="true">/</span>
+        <a href={`/blog?kategori=${data.category}`} class="underline underline-offset-4 hover:text-[#B3471E] transition-colors">{categoryLabel}</a>
       </nav>
 
       <!-- Article Header -->
-      <header class="mb-10 pb-8 border-b border-[#F6DCCD]">
-        <div class="flex flex-wrap items-center gap-2.5 mb-4">
-          <span class="text-xs font-bold tracking-wider text-[#B3471E] uppercase bg-[#FFEFE5] px-3 py-1 rounded-full border border-[#F6DCCD]">
-            Kategori: {data.category}
-          </span>
-          <span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#0E733D] bg-[#0E733D]/10 px-3 py-1 rounded-full border border-[#0E733D]/20">
-            <span class="w-1.5 h-1.5 rounded-full bg-[#0E733D]"></span>
-            Ditinjau Bidan Bersertifikat
-          </span>
-        </div>
-
-        <h1 class="text-2xl sm:text-3xl lg:text-4xl font-brand font-bold text-[#4B2E22] tracking-tight leading-tight mb-5">
+      <header class="max-w-3xl">
+        <h1 class="font-brand font-bold text-4xl md:text-5xl text-[#4B2E22] tracking-tight leading-[1.12] mb-5">
           {data.title}
         </h1>
+        <p class="text-lg text-[#86675A] leading-relaxed mb-6">{data.description}</p>
 
-        <!-- Metadata Row -->
-        <div class="flex flex-wrap items-center gap-4 text-xs sm:text-sm text-[#86675A] pt-2">
-          <div class="flex items-center gap-2">
-            <div class="w-8 h-8 rounded-full bg-[#FFD9C4] text-[#B3471E] flex items-center justify-center font-bold text-xs">
-              👩‍⚕️
-            </div>
-            <div>
-              <span class="font-bold text-[#4B2E22] block">{data.author}</span>
-              <span class="text-[11px] text-[#86675A]">{data.authorTitle || 'Bidan Kala'}</span>
-            </div>
-          </div>
-          <span class="text-[#F6DCCD]">|</span>
-          <div>
-            <span>Terbit: {formattedPubDate}</span>
-            {data.updatedDate > data.pubDate && (
-              <span class="block text-[11px] text-[#B3471E]">Diperbarui: {formattedUpdateDate}</span>
-            )}
-          </div>
-          <span class="text-[#F6DCCD]">|</span>
-          <div class="text-[11px] text-[#86675A]">
-            Reviewer Medis: <span class="font-semibold text-[#4B2E22]">{data.medicalReviewer || 'Tim Medis Kala'}</span>
-          </div>
+        <div class="flex flex-wrap items-center gap-3 text-sm text-[#4B2E22]">
+          <span class="w-10 h-10 rounded-full bg-[#0E733D] text-white flex items-center justify-center font-bold text-sm shrink-0" aria-hidden="true">
+            {authorInitials}
+          </span>
+          {authorHref ? (
+            <a href={authorHref} class="font-semibold underline underline-offset-4 hover:text-[#B3471E]">{data.author}</a>
+          ) : (
+            <span class="font-semibold">{data.author}</span>
+          )}
+          <span aria-hidden="true">·</span>
+          <span>{formattedPubDate}</span>
+          {readingMinutes ? (
+            <>
+              <span aria-hidden="true">·</span>
+              <span>{readingMinutes} menit baca</span>
+            </>
+          ) : null}
+          <span aria-hidden="true">·</span>
+          <span class="text-[#86675A]">
+            Reviewer: <span class="font-semibold text-[#4B2E22]">{data.medicalReviewer || 'Tim Medis Kala'}</span>
+          </span>
         </div>
+        {data.updatedDate > data.pubDate && (
+          <p class="text-xs text-[#B3471E] mt-2">Diperbarui: {formattedUpdateDate}</p>
+        )}
       </header>
 
       {articleHeroImage && (
-        <div class="mb-10 rounded-3xl overflow-hidden shadow-sm border border-[#F6DCCD] aspect-[16/9] max-h-[450px]">
+        <div class="mt-8 mb-4 max-w-4xl rounded-3xl overflow-hidden shadow-sm border border-[#F6DCCD] aspect-[16/9] max-h-[450px]">
           <img
             src={articleHeroImage}
             alt={data.heroImageAlt || data.title}
@@ -174,60 +215,205 @@ const articleHeroImage = mediaUrl(data.heroImage);
         </div>
       )}
 
-      <!-- Article Prose Content -->
-      <div class="prose-kala max-w-none text-base sm:text-lg">
-        {contentHtml ? <div set:html={contentHtml} /> : <slot />}
-      </div>
+      <!-- Main Content Grid: kiri ToC, tengah isi, kanan promo/newsletter/share -->
+      <div class="mt-8 grid gap-10 lg:grid-cols-[230px_minmax(0,1fr)_300px] items-start">
 
-      <!-- Midwife Author Bio Box -->
-      <div class="mt-14 p-6 sm:p-8 rounded-3xl bg-white border border-[#F6DCCD] shadow-sm">
-        <div class="flex flex-col sm:flex-row items-start sm:items-center gap-5">
-          <div class="w-16 h-16 rounded-2xl bg-[#FFEFE5] text-[#B3471E] flex items-center justify-center font-bold text-2xl flex-shrink-0 border border-[#F6DCCD]">
-            👩‍⚕️
+        <!-- Left Sidebar (desktop): pencarian artikel + Table of Contents sticky -->
+        <aside class="hidden lg:block">
+          <div class="sticky top-24 space-y-8">
+            <form action="/blog" method="get" role="search">
+              <label for="article-search" class="block text-xs font-bold tracking-widest text-[#86675A] mb-2">Cari artikel</label>
+              <div class="flex overflow-hidden rounded-xl border border-[#E5DAC6] bg-white focus-within:border-[#0E733D]">
+                <input
+                  id="article-search"
+                  name="cari"
+                  type="search"
+                  placeholder="Ketik kata kunci…"
+                  class="min-w-0 flex-1 px-3 py-2.5 text-sm outline-none"
+                />
+                <button type="submit" aria-label="Cari artikel" class="shrink-0 bg-[#0E733D] text-white px-3.5 hover:bg-[#0a5c2e] transition-colors">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                </button>
+              </div>
+            </form>
+
+            {headings.length > 0 && (
+              <nav aria-label="Di halaman ini">
+                <h2 class="text-xs font-bold tracking-widest text-[#86675A] mb-3">// DI HALAMAN INI</h2>
+                <ul class="space-y-1">
+                  {headings.map((heading) => (
+                    <li>
+                      <a
+                        href={`#${heading.id}`}
+                        data-toc-link={heading.id}
+                        class:list={['toc-link block rounded-r-xl px-3 py-1.5 text-sm text-[#86675A] hover:text-[#B3471E] transition-colors', heading.level === 3 && 'pl-6 text-[13px]']}
+                      >
+                        {heading.text}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            )}
           </div>
-          <div>
-            <div class="flex items-center gap-2 flex-wrap mb-1">
-              <h3 class="font-brand font-bold text-lg text-[#4B2E22]">{data.author}</h3>
-              <span class="text-xs px-2.5 py-0.5 bg-[#FFEFE5] text-[#B3471E] rounded-full font-semibold border border-[#F6DCCD]">
-                Bidan Resmi Ber-STR
-              </span>
+        </aside>
+
+        <!-- Center Column -->
+        <div class="min-w-0">
+          {quickSummaryPoints.length > 0 && (
+            <section class="rounded-3xl border border-[#BFE3CF] bg-[#E9F5EE] p-6 sm:p-7 mb-8" aria-label="Ringkasan cepat">
+              <h2 class="font-brand font-bold text-xl text-[#4B2E22] mb-4">Ringkasan cepat</h2>
+              <ol class="space-y-3.5">
+                {quickSummaryPoints.map((point, index) => (
+                  <li class="flex gap-3.5">
+                    <span class="w-7 h-7 rounded-lg bg-[#0E733D] text-white text-sm font-bold grid place-items-center shrink-0" aria-hidden="true">{index + 1}</span>
+                    <p class="text-[#33523F] leading-relaxed pt-0.5">{point}</p>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+
+          {headings.length > 0 && (
+            <details class="lg:hidden rounded-2xl border border-[#F6DCCD] bg-white mb-8 group">
+              <summary class="toc-summary cursor-pointer list-none flex items-center justify-between px-5 py-4 font-brand font-bold text-[#4B2E22]">
+                Di Halaman Ini
+                <span class="text-[#B3471E] transition-transform group-open:rotate-180" aria-hidden="true">▾</span>
+              </summary>
+              <ul class="px-5 pb-5 space-y-1">
+                {headings.map((heading) => (
+                  <li>
+                    <a
+                      href={`#${heading.id}`}
+                      data-toc-link={heading.id}
+                      class:list={['toc-link block py-1 text-sm text-[#86675A] hover:text-[#B3471E]', heading.level === 3 && 'pl-4 text-[13px]']}
+                    >
+                      {heading.text}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+
+          <div class="prose-kala max-w-none text-base sm:text-lg">
+            {contentHtml ? <div set:html={contentHtml} /> : <slot />}
+          </div>
+
+          {articleTags.length > 0 && (
+            <div class="mt-10 flex flex-wrap gap-2">
+              {articleTags.map((tag) => (
+                <a href={`/blog?cari=${encodeURIComponent(tag)}`} class="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full bg-[#FFEFE5] text-[#B3471E] border border-[#F6DCCD] hover:bg-[#B3471E] hover:text-white transition-all">
+                  {tag}
+                </a>
+              ))}
             </div>
-            <p class="text-xs sm:text-sm text-[#86675A] leading-relaxed">
-              Praktisi kebidanan profesional di Kala Moms and Baby Spa dengan peminatan stimulasi taktil newborn, manajemen laktasi, dan pendampingan masa nifas tanpa mom-shaming di area Surabaya & Sidoarjo.
-            </p>
+          )}
+
+          <!-- Midwife Author Bio Box -->
+          <div class="mt-12 p-6 sm:p-8 rounded-3xl bg-white border border-[#F6DCCD] shadow-sm">
+            <div class="flex flex-col sm:flex-row items-start sm:items-center gap-5">
+              <div class="w-16 h-16 rounded-2xl bg-[#FFEFE5] text-[#B3471E] flex items-center justify-center font-bold text-2xl flex-shrink-0 border border-[#F6DCCD]" aria-hidden="true">
+                {authorInitials}
+              </div>
+              <div>
+                <div class="flex items-center gap-2 flex-wrap mb-1">
+                  <h3 class="font-brand font-bold text-lg text-[#4B2E22]">{data.author}</h3>
+                  <span class="text-xs px-2.5 py-0.5 bg-[#FFEFE5] text-[#B3471E] rounded-full font-semibold border border-[#F6DCCD]">
+                    Bidan Resmi Ber-STR
+                  </span>
+                </div>
+                <p class="text-xs sm:text-sm text-[#86675A] leading-relaxed">
+                  Praktisi kebidanan profesional di Kala Moms and Baby Spa dengan peminatan stimulasi taktil newborn, manajemen laktasi, dan pendampingan masa nifas tanpa mom-shaming di area Surabaya & Sidoarjo.
+                </p>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
 
-      <!-- CTA layanan statis (tidak bergantung pada relasi database) -->
-      <div class="mt-8 p-6 rounded-3xl bg-white border border-[#F6DCCD] shadow-sm">
-        <h3 class="font-brand font-bold text-base sm:text-lg text-[#4B2E22] mb-2 flex items-center gap-2">
-          <span>🌿</span> Layanan Homecare Terkait di Surabaya & Sidoarjo
-        </h3>
-        <p class="text-xs sm:text-sm text-[#86675A] mb-4">
-          Tindakan langsung ditangani bidan ber-STR di kenyamanan rumah Bunda tanpa antre:
-        </p>
-        <div class="flex flex-wrap gap-2.5">
-          <a href="/layanan/baby-newborn" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-full bg-[#FFEFE5] text-[#B3471E] border border-[#F6DCCD] hover:bg-[#B3471E] hover:text-white transition-all">
-            👶 Pijat Ceria Newborn
-          </a>
-          <a href="/layanan/bundle-duo" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-full bg-[#FFEFE5] text-[#B3471E] border border-[#F6DCCD] hover:bg-[#B3471E] hover:text-white transition-all">
-            🤱 Kala Bundle Duo (Mom & Baby)
-          </a>
-          <a href="/layanan/bundle-selapan" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-full bg-[#FFEFE5] text-[#B3471E] border border-[#F6DCCD] hover:bg-[#B3471E] hover:text-white transition-all">
-            ✂️ Paket Cukur & Selapanan
-          </a>
-          <a href="/layanan" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-full bg-[#FAF6F0] text-[#4B2E22] border border-[#E5DAC6] hover:bg-[#E5DAC6] transition-all">
-            Lihat Semua 13+ Layanan →
-          </a>
-          <a href="/area" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-full bg-[#FAF6F0] text-[#4B2E22] border border-[#E5DAC6] hover:bg-[#E5DAC6] transition-all">
-            Cakupan Area Layanan →
-          </a>
-        </div>
+        <!-- Right Sidebar: promo placeholder, newsletter, share -->
+        <aside>
+          <div class="lg:sticky lg:top-24 space-y-6">
+            {promo?.title ? (
+              <div class="rounded-3xl bg-[#10372A] p-6 text-white shadow-sm">
+                <p class="text-[11px] font-bold tracking-widest text-emerald-200/90 mb-2">// {promo.badge || 'LAYANAN TERKAIT'}</p>
+                <h3 class="font-brand font-bold text-xl leading-snug mb-2.5">{promo.title}</h3>
+                {promo.text && <p class="text-sm text-white/80 leading-relaxed mb-5">{promo.text}</p>}
+                {promo.ctaUrl && (
+                  <a href={promo.ctaUrl} class="block text-center rounded-full bg-white text-[#10372A] font-bold text-sm px-5 py-3 hover:bg-emerald-50 transition-colors">
+                    {promo.ctaLabel || 'Lihat layanan'}
+                  </a>
+                )}
+              </div>
+            ) : (
+              <div class="rounded-3xl bg-white border border-[#F6DCCD] shadow-sm p-6">
+                <p class="text-[11px] font-bold tracking-widest text-[#0E733D] mb-2">// LAYANAN TERKAIT</p>
+                <h3 class="font-brand font-bold text-lg text-[#4B2E22] leading-snug mb-2">Butuh Bantuan Bidan di Rumah?</h3>
+                <p class="text-sm text-[#86675A] leading-relaxed mb-4">
+                  Tindakan langsung ditangani bidan ber-STR di kenyamanan rumah Bunda tanpa antre.
+                </p>
+                <div class="flex flex-wrap gap-2">
+                  <a href="/layanan/baby-newborn" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-full bg-[#FFEFE5] text-[#B3471E] border border-[#F6DCCD] hover:bg-[#B3471E] hover:text-white transition-all">👶 Pijat Ceria Newborn</a>
+                  <a href="/layanan/bundle-duo" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-full bg-[#FFEFE5] text-[#B3471E] border border-[#F6DCCD] hover:bg-[#B3471E] hover:text-white transition-all">🤱 Kala Bundle Duo</a>
+                  <a href="/layanan/bundle-selapan" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-full bg-[#FFEFE5] text-[#B3471E] border border-[#F6DCCD] hover:bg-[#B3471E] hover:text-white transition-all">✂️ Paket Cukur & Selapanan</a>
+                  <a href="/layanan" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-full bg-[#FAF6F0] text-[#4B2E22] border border-[#E5DAC6] hover:bg-[#E5DAC6] transition-all">Lihat Semua Layanan →</a>
+                </div>
+              </div>
+            )}
+
+            <div class="rounded-3xl bg-white border border-[#F6DCCD] shadow-sm p-6">
+              <p class="text-[11px] font-bold tracking-widest text-[#0E733D] mb-2">// CATATAN BARU</p>
+              <h3 class="font-brand font-bold text-lg text-[#4B2E22] leading-snug mb-2">Terima catatan baru.</h3>
+              <p class="text-sm text-[#86675A] leading-relaxed mb-4">
+                Masukkan email untuk menerima catatan edukasi terbaru dari Kala.
+              </p>
+              <form id="newsletter-form" novalidate={false}>
+                <label for="newsletter-email" class="block text-sm font-semibold text-[#4B2E22] mb-1.5">Alamat email</label>
+                <input
+                  id="newsletter-email"
+                  name="email"
+                  type="email"
+                  required
+                  autocomplete="email"
+                  placeholder="nama@email.com"
+                  class="w-full rounded-xl border border-[#E5DAC6] px-3.5 py-2.5 text-sm outline-none focus:border-[#0E733D] mb-3"
+                />
+                <label class="flex items-start gap-2.5 text-xs text-[#86675A] leading-relaxed mb-4">
+                  <input id="newsletter-consent" type="checkbox" required class="mt-0.5 shrink-0" />
+                  <span>Saya mengizinkan Kala Moms and Baby Spa mengirim email edukasi dan promo kepada saya.</span>
+                </label>
+                <button type="submit" class="w-full rounded-full bg-[#E8A33D] text-[#4B2E22] font-bold text-sm px-5 py-3 hover:bg-[#d9932c] transition-colors">
+                  Berlangganan
+                </button>
+                <p id="newsletter-msg" role="status" class="text-xs mt-3 leading-relaxed"></p>
+              </form>
+            </div>
+
+            <div>
+              <p class="text-[11px] font-bold tracking-widest text-[#0E733D] mb-1">// BAGIKAN</p>
+              <h3 class="font-brand font-bold text-[#4B2E22] mb-3">Bagikan artikel ini</h3>
+              <div class="flex items-center gap-2.5">
+                <button id="share-native" type="button" aria-label="Bagikan artikel ini" class="w-10 h-10 rounded-full border border-[#E5DAC6] bg-white grid place-items-center text-[#4B2E22] hover:border-[#B3471E] hover:text-[#B3471E] transition-colors">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>
+                </button>
+                <button id="share-copy" type="button" aria-label="Salin tautan artikel" class="w-10 h-10 rounded-full border border-[#E5DAC6] bg-white grid place-items-center text-[#4B2E22] hover:border-[#B3471E] hover:text-[#B3471E] transition-colors">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                </button>
+                <a href={`https://wa.me/?text=${shareText}`} target="_blank" rel="noopener noreferrer" aria-label="Bagikan via WhatsApp" class="w-10 h-10 rounded-full border border-[#E5DAC6] bg-white grid place-items-center text-[#4B2E22] hover:border-[#0E733D] hover:text-[#0E733D] transition-colors">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                </a>
+                <a href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`} target="_blank" rel="noopener noreferrer" aria-label="Bagikan via LinkedIn" class="w-10 h-10 rounded-full border border-[#E5DAC6] bg-white grid place-items-center text-[#4B2E22] hover:border-[#0E733D] hover:text-[#0E733D] transition-colors">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/></svg>
+                </a>
+              </div>
+              <p id="share-msg" role="status" class="text-xs text-[#0E733D] mt-2"></p>
+            </div>
+          </div>
+        </aside>
       </div>
 
       <!-- Article WhatsApp Consultation Banner -->
-      <div class="mt-10 p-8 rounded-3xl bg-gradient-to-br from-[#FFEFE5] via-[#FFF9F4] to-[#FFEFE5] border-2 border-[#F6DCCD] text-center shadow-kala">
+      <div class="mt-14 p-8 rounded-3xl bg-gradient-to-br from-[#FFEFE5] via-[#FFF9F4] to-[#FFEFE5] border-2 border-[#F6DCCD] text-center shadow-kala">
         <span class="text-xs font-bold text-[#B3471E] uppercase tracking-wider bg-white px-3 py-1 rounded-full border border-[#F6DCCD] inline-block mb-3">
           Konsultasi Hangat Langsung
         </span>
@@ -246,6 +432,36 @@ const articleHeroImage = mediaUrl(data.heroImage);
         />
       </div>
 
+      {relatedPosts.length > 0 && (
+        <section class="mt-16" aria-label="Artikel terkait">
+          <div class="flex items-end justify-between gap-4 mb-6">
+            <div>
+              <p class="text-[11px] font-bold tracking-widest text-[#0E733D] mb-1.5">// LANJUT MEMBACA</p>
+              <h2 class="font-brand font-bold text-2xl sm:text-3xl text-[#4B2E22] leading-tight">Artikel yang mungkin Anda suka</h2>
+            </div>
+            <a href="/blog" class="shrink-0 text-sm font-bold text-[#4B2E22] underline underline-offset-4 hover:text-[#B3471E]">Semua artikel →</a>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {relatedPosts.map((post) => (
+              <a href={`/blog/${post.slug}`} class="group block">
+                <span class="block aspect-[16/9] overflow-hidden rounded-2xl border border-[#F6DCCD] bg-[#FFEFE5]">
+                  {post.heroImage && (
+                    <img src={post.heroImage} alt={post.heroImageAlt || post.title} class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy" />
+                  )}
+                </span>
+                <span class="block text-[11px] font-bold tracking-widest uppercase text-[#0E733D] mt-3.5 mb-1.5">
+                  {ARTICLE_CATEGORY_LABELS[post.category] || post.category}
+                </span>
+                <span class="block font-brand font-bold text-lg text-[#4B2E22] leading-snug group-hover:text-[#B3471E] transition-colors">{post.title}</span>
+                <span class="block text-sm text-[#86675A] mt-1.5">
+                  {new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(post.pubDate)}
+                </span>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
+
       <!-- Back to Blog Navigation -->
       <div class="mt-12 pt-6 border-t border-[#F6DCCD] flex items-center justify-between text-sm">
         <a href="/blog" class="font-bold text-[#B3471E] hover:underline flex items-center gap-1">
@@ -258,4 +474,97 @@ const articleHeroImage = mediaUrl(data.heroImage);
 
     </div>
   </article>
+
+  <style>
+    .toc-link.active {
+      color: #b3471e;
+      font-weight: 700;
+      background: #ffefe5;
+    }
+    .toc-summary::-webkit-details-marker {
+      display: none;
+    }
+  </style>
+
+  <script is:inline>
+    (function initTocScrollSpy() {
+      var links = document.querySelectorAll('[data-toc-link]');
+      if (!links.length || !('IntersectionObserver' in window)) return;
+      var byId = {};
+      links.forEach(function (link) {
+        var id = link.getAttribute('data-toc-link');
+        if (!byId[id]) byId[id] = [];
+        byId[id].push(link);
+      });
+      var observer = new IntersectionObserver(
+        function (entries) {
+          entries.forEach(function (entry) {
+            if (!entry.isIntersecting) return;
+            Object.keys(byId).forEach(function (id) {
+              byId[id].forEach(function (link) { link.classList.remove('active'); });
+            });
+            var targets = byId[entry.target.id] || [];
+            targets.forEach(function (link) { link.classList.add('active'); });
+          });
+        },
+        { rootMargin: '-80px 0px -70% 0px', threshold: 0 }
+      );
+      Object.keys(byId).forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) observer.observe(el);
+      });
+    })();
+  </script>
+
+  <script define:vars={{ payloadUrl: PAYLOAD_URL, canonicalUrl: resolvedCanonical, shareTitle: data.title, articleSlug: slug }}>
+    (function initArticleWidgets() {
+      var shareMsg = document.getElementById('share-msg');
+      function copyLink() {
+        function done() { if (shareMsg) shareMsg.textContent = 'Tautan disalin.'; }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(canonicalUrl).then(done).catch(done);
+        } else { done(); }
+      }
+      var copyBtn = document.getElementById('share-copy');
+      if (copyBtn) copyBtn.addEventListener('click', copyLink);
+      var nativeBtn = document.getElementById('share-native');
+      if (nativeBtn) {
+        nativeBtn.addEventListener('click', function () {
+          if (navigator.share) {
+            navigator.share({ title: shareTitle, url: canonicalUrl }).catch(function () {});
+          } else {
+            copyLink();
+          }
+        });
+      }
+
+      var form = document.getElementById('newsletter-form');
+      var msg = document.getElementById('newsletter-msg');
+      if (form) {
+        form.addEventListener('submit', function (event) {
+          event.preventDefault();
+          var emailInput = document.getElementById('newsletter-email');
+          var consentInput = document.getElementById('newsletter-consent');
+          var email = emailInput && emailInput.value ? emailInput.value.trim() : '';
+          var consent = consentInput ? consentInput.checked : false;
+          if (!email) { if (msg) msg.textContent = 'Masukkan alamat email terlebih dahulu.'; return; }
+          if (!consent) { if (msg) msg.textContent = 'Centang persetujuan menerima email terlebih dahulu.'; return; }
+          if (msg) msg.textContent = 'Menyimpan…';
+          fetch(payloadUrl.replace(/\/$/, '') + '/api/newsletter-subscribers', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: email, consent: true, source: 'blog:' + articleSlug }),
+          })
+            .then(function (res) {
+              if (!res.ok) throw new Error('gagal');
+              if (msg) msg.textContent = 'Terima kasih, Bunda terdaftar untuk catatan terbaru Kala.';
+              form.reset();
+            })
+            .catch(function () {
+              if (msg) msg.textContent = 'Maaf, pendaftaran gagal tersimpan. Coba lagi beberapa saat.';
+            });
+        });
+      }
+    })();
+  </script>
 </BaseLayout>

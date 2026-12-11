@@ -1,21 +1,45 @@
 ---
 import { getCollection, render } from 'astro:content';
 import BlogPostLayout from '../../layouts/BlogPostLayout.astro';
-import { fetchPayloadArticles } from '../../lib/payload';
+import { fetchPayloadArticles, fetchPayloadMidwives, fetchSiteSettings, mediaUrl } from '../../lib/payload';
 import { getSiteConfig } from '../../lib/site';
-import { renderLexicalToHtml } from '../../lib/lexical';
-import { hasArticleContent, toBlogEntry } from '../../lib/blog';
+import { extractFaqItems, renderLexicalToHtml } from '../../lib/lexical';
+import {
+  addHeadingIds,
+  estimateReadingMinutes,
+  estimateReadingMinutesFromText,
+  getRelatedArticles,
+  hasArticleContent,
+  toBlogEntry,
+  type ArticleHeading,
+  type RelatedArticleInput,
+} from '../../lib/blog';
 
 export async function getStaticPaths() {
+  const authorHrefFor = (authorName: string, midwives: Array<{ name: string; slug?: string }>): string | undefined => {
+    const coreOf = (name: string) =>
+      String(name || '')
+        .replace(/,.*$/, '')
+        .replace(/^bidan\s+/i, '')
+        .trim()
+        .toLowerCase();
+    const authorCore = coreOf(authorName);
+    if (!authorCore) return undefined;
+    const match = (midwives || []).find((midwife) => midwife.slug && coreOf(midwife.name) === authorCore);
+    return match ? `/bidan/${match.slug}` : undefined;
+  };
+
   const site = await getSiteConfig();
   const articlesCmsOnly =
     process.env.ARTICLES_CMS_ONLY === 'true' || import.meta.env.ARTICLES_CMS_ONLY === 'true';
 
-  const [cmsArticles, markdownPosts] = await Promise.all([
+  const [cmsArticles, markdownPosts, midwives, siteSettings] = await Promise.all([
     fetchPayloadArticles(site.id || undefined),
     !articlesCmsOnly && site.slug === 'main'
       ? getCollection('blog', ({ data }) => !data.draft)
       : Promise.resolve([]),
+    fetchPayloadMidwives(site.id || undefined),
+    fetchSiteSettings(site.id || undefined),
   ]);
 
   if (articlesCmsOnly && cmsArticles.length === 0 && (!site.slug || site.slug === 'main')) {
@@ -47,8 +71,47 @@ export async function getStaticPaths() {
     );
   }
 
+  const promo =
+    siteSettings?.articlePromo?.enabled && siteSettings.articlePromo.title
+      ? {
+          badge: siteSettings.articlePromo.badge,
+          title: siteSettings.articlePromo.title,
+          text: siteSettings.articlePromo.text,
+          ctaLabel: siteSettings.articlePromo.ctaLabel,
+          ctaUrl: siteSettings.articlePromo.ctaUrl,
+        }
+      : null;
+
+  const relatedInputs: RelatedArticleInput[] = [
+    ...cmsArticles.map((article) => ({
+      slug: article.slug,
+      title: article.title,
+      category: article.category,
+      tags: (article.tags || []).map((t) => t.tag).filter(Boolean),
+      pubDate: new Date(article.pubDate),
+      heroImage: mediaUrl(article.heroImage, article.heroImageUrlFallback),
+      heroImageAlt: article.heroImageAlt,
+    })),
+    ...fallbackMarkdownPosts.map((post) => ({
+      slug: post.slug,
+      title: post.data.title,
+      category: post.data.category,
+      tags: post.data.tags || [],
+      pubDate: post.data.pubDate,
+      heroImage: mediaUrl(post.data.heroImage),
+      heroImageAlt: post.data.heroImageAlt,
+    })),
+  ];
+
   return [
     ...cmsArticles.map((article) => {
+      const current: RelatedArticleInput = {
+        slug: article.slug,
+        title: article.title,
+        category: article.category,
+        tags: (article.tags || []).map((t) => t.tag).filter(Boolean),
+        pubDate: new Date(article.pubDate),
+      };
       return {
         params: { slug: article.slug },
         props: {
@@ -56,29 +119,79 @@ export async function getStaticPaths() {
           article,
           // Fallback Markdown hanya aktif bila ARTICLES_CMS_ONLY !== 'true'.
           post: articlesCmsOnly ? null : markdownBySlug.get(article.slug) || null,
+          readingMinutes: estimateReadingMinutes(article),
+          faqItems: extractFaqItems(article.content),
+          relatedPosts: getRelatedArticles(current, relatedInputs, 3),
+          authorHref: authorHrefFor(article.author, midwives),
+          promo,
         },
       };
     }),
-    ...fallbackMarkdownPosts.map((post) => ({
-      params: { slug: post.slug },
-      props: { source: 'markdown' as const, article: null, post },
-    })),
+    ...fallbackMarkdownPosts.map((post) => {
+      const current: RelatedArticleInput = {
+        slug: post.slug,
+        title: post.data.title,
+        category: post.data.category,
+        tags: post.data.tags || [],
+        pubDate: post.data.pubDate,
+      };
+      return {
+        params: { slug: post.slug },
+        props: {
+          source: 'markdown' as const,
+          article: null,
+          post,
+          readingMinutes: null,
+          faqItems: [],
+          relatedPosts: getRelatedArticles(current, relatedInputs, 3),
+          authorHref: authorHrefFor(post.data.author, midwives),
+          promo,
+        },
+      };
+    }),
   ];
 }
 
-const { source, article, post } = Astro.props;
+const { source, article, post, readingMinutes: propReadingMinutes, faqItems, relatedPosts, authorHref, promo } = Astro.props;
 
 const useMarkdownFallback = source === 'markdown' || (source === 'cms' && !article?.content);
 
 let MarkdownContent: any = null;
+let headings: ArticleHeading[] = [];
+let readingMinutes: number | undefined = propReadingMinutes ?? undefined;
+
 if (useMarkdownFallback && post) {
-  MarkdownContent = (await render(post)).Content;
+  const rendered = await render(post);
+  MarkdownContent = rendered.Content;
+  headings = (rendered.headings || []).map((heading: any) => ({
+    level: (heading.depth === 3 ? 3 : 2) as 2 | 3,
+    text: heading.text,
+    id: heading.slug,
+  }));
+  if (!readingMinutes) {
+    readingMinutes = estimateReadingMinutesFromText(String((post as any).body || ''));
+  }
+}
+
+let contentHtml: string | undefined;
+if (article?.content) {
+  const withIds = addHeadingIds(renderLexicalToHtml(article.content));
+  contentHtml = withIds.html;
+  headings = withIds.headings;
 }
 
 const entry = article ? toBlogEntry(article) : post;
-const contentHtml = article?.content ? renderLexicalToHtml(article.content) : undefined;
 ---
 
-<BlogPostLayout entry={entry} contentHtml={contentHtml}>
+<BlogPostLayout
+  entry={entry}
+  contentHtml={contentHtml}
+  headings={headings}
+  readingMinutes={readingMinutes}
+  relatedPosts={relatedPosts}
+  faqItems={faqItems}
+  authorHref={authorHref}
+  promo={promo}
+>
   {MarkdownContent && <MarkdownContent />}
 </BlogPostLayout>

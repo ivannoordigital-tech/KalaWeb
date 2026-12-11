@@ -82,6 +82,7 @@ export interface Config {
     deployments: Deployment;
     redirects: Redirect;
     'help-center': HelpCenter;
+    'newsletter-subscribers': NewsletterSubscriber;
     users: User;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
@@ -106,6 +107,7 @@ export interface Config {
     deployments: DeploymentsSelect<false> | DeploymentsSelect<true>;
     redirects: RedirectsSelect<false> | RedirectsSelect<true>;
     'help-center': HelpCenterSelect<false> | HelpCenterSelect<true>;
+    'newsletter-subscribers': NewsletterSubscribersSelect<false> | NewsletterSubscribersSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
@@ -168,7 +170,7 @@ export interface Article {
    */
   title: string;
   /**
-   * Editor teks lengkap artikel. Tekan "/" untuk menyisipkan subjudul (H2/H3), daftar poin, kutipan, atau gambar.
+   * Editor teks lengkap artikel. Tekan "/" untuk menyisipkan subjudul (H2/H3), daftar poin, kutipan, tabel, atau Blok FAQ.
    */
   content?: {
     root: {
@@ -189,6 +191,24 @@ export interface Article {
    * Ringkasan isi artikel (1–2 paragraf) untuk pembuka dan cuplikan kartu blog.
    */
   description: string;
+  /**
+   * 3–4 poin utama yang tampil di kartu "Ringkasan Cepat" di awal artikel. Kosongkan bila tidak dipakai.
+   */
+  quickSummary?:
+    | {
+        point: string;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Label topik artikel. Dipakai untuk daftar artikel dan pencocokan artikel terkait di bawah artikel.
+   */
+  tags?:
+    | {
+        tag: string;
+        id?: string | null;
+      }[]
+    | null;
   /**
    * Unggah foto resmi bidan / perawatan bayi (format WebP/JPG/PNG).
    */
@@ -282,6 +302,10 @@ export interface Article {
    * Otomatis diperbarui setiap kali artikel disimpan.
    */
   updatedDate: string;
+  /**
+   * Artikel tersemat tampil paling atas di daftar blog, mendahului urutan tanggal.
+   */
+  isSticky?: boolean | null;
   /**
    * Opt-in: hanya artikel edukasi yang dicentang yang tampil di halaman loyalty customer.
    */
@@ -5357,6 +5381,17 @@ export interface SiteHomeSetting {
       buttonText?: string | null;
     };
   };
+  /**
+   * Kartu promo di sidebar kanan halaman artikel. Bila dimatikan/tidak diisi, halaman artikel memakai banner layanan lama.
+   */
+  articlePromo?: {
+    enabled?: boolean | null;
+    badge?: string | null;
+    title?: string | null;
+    text?: string | null;
+    ctaLabel?: string | null;
+    ctaUrl?: string | null;
+  };
   updatedAt: string;
   createdAt: string;
 }
@@ -5763,6 +5798,26 @@ export interface HelpCenter {
   createdAt: string;
 }
 /**
+ * Alamat email yang mendaftar lewat kartu newsletter di halaman artikel, beserta persetujuannya.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "newsletter-subscribers".
+ */
+export interface NewsletterSubscriber {
+  id: number;
+  email: string;
+  /**
+   * Wajib true. Formulir publik tidak dapat menyimpan tanpa persetujuan ini.
+   */
+  consent: boolean;
+  /**
+   * Asal pendaftaran, misalnya "blog" atau slug artikel.
+   */
+  source?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users".
  */
@@ -5974,6 +6029,10 @@ export interface PayloadLockedDocument {
         value: number | HelpCenter;
       } | null)
     | ({
+        relationTo: 'newsletter-subscribers';
+        value: number | NewsletterSubscriber;
+      } | null)
+    | ({
         relationTo: 'users';
         value: number | User;
       } | null);
@@ -6027,6 +6086,18 @@ export interface ArticlesSelect<T extends boolean = true> {
   title?: T;
   content?: T;
   description?: T;
+  quickSummary?:
+    | T
+    | {
+        point?: T;
+        id?: T;
+      };
+  tags?:
+    | T
+    | {
+        tag?: T;
+        id?: T;
+      };
   heroImage?: T;
   heroImageAlt?: T;
   heroImageUrlFallback?: T;
@@ -6059,6 +6130,7 @@ export interface ArticlesSelect<T extends boolean = true> {
   category?: T;
   pubDate?: T;
   updatedDate?: T;
+  isSticky?: T;
   showInLoyaltyGuidance?: T;
   minAgeMonths?: T;
   maxAgeMonths?: T;
@@ -7367,6 +7439,16 @@ export interface SiteHomeSettingsSelect<T extends boolean = true> {
               subheadline?: T;
               buttonText?: T;
             };
+      };
+  articlePromo?:
+    | T
+    | {
+        enabled?: T;
+        badge?: T;
+        title?: T;
+        text?: T;
+        ctaLabel?: T;
+        ctaUrl?: T;
       };
   updatedAt?: T;
   createdAt?: T;
@@ -9766,6 +9848,17 @@ export interface HelpCenterSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "newsletter-subscribers_select".
+ */
+export interface NewsletterSubscribersSelect<T extends boolean = true> {
+  email?: T;
+  consent?: T;
+  source?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
@@ -10170,6 +10263,23 @@ export interface TaskSchedulePublish {
     } | null;
   };
   output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "FaqLexicalBlock".
+ */
+export interface FaqLexicalBlock {
+  /**
+   * Tambahkan pasangan pertanyaan dan jawaban. Jawaban singkat 1–3 kalimat.
+   */
+  items: {
+    question: string;
+    answer: string;
+    id?: string | null;
+  }[];
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'faq';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

@@ -89,6 +89,9 @@ export interface PayloadArticle {
   keywords?: Array<{ keyword: string }>;
   medicalReviewer: string;
   content: any;
+  tags?: Array<{ tag: string }>;
+  quickSummary?: Array<{ point: string }>;
+  isSticky?: boolean;
   status: 'draft' | 'published';
   seo?: {
     metaTitle?: string;
@@ -253,6 +256,14 @@ export interface SiteSettingsData {
   };
   heroBadgeText?: string;
   socialProofText?: string;
+  articlePromo?: {
+    enabled?: boolean;
+    badge?: string;
+    title?: string;
+    text?: string;
+    ctaLabel?: string;
+    ctaUrl?: string;
+  };
   announcementBanner?: string;
   bannerStartDate?: string;
   bannerEndDate?: string;

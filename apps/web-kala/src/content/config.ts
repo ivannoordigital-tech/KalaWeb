@@ -15,6 +15,8 @@ const blog = defineCollection({
     keywords: z.array(z.string()).optional(),
     medicalReviewer: z.string().default('Tim Medis & Bidan Kala'),
     draft: z.boolean().default(false),
+    tags: z.array(z.string()).optional(),
+    quickSummary: z.array(z.string()).optional(),
     seo: z.object({
       metaTitle: z.string().optional(),
       ogImage: z.string().optional(),

@@ -3,13 +3,15 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getCollection } from 'astro:content';
 import { fetchPayloadArticles, mediaUrl } from '../../lib/payload';
 import { getSiteConfig } from '../../lib/site';
-import { hasArticleContent } from '../../lib/blog';
+import { ARTICLE_CATEGORY_LABELS, hasArticleContent } from '../../lib/blog';
 
 interface BlogCard {
   slug: string;
   title: string;
   description: string;
   category: 'bayi' | 'ibu-menyusui' | 'layanan' | 'kehamilan';
+  tags: string[];
+  isSticky: boolean;
   pubDate: Date;
   author: string;
   heroImage?: string;
@@ -60,6 +62,8 @@ const posts: BlogCard[] = [
       title: article.title,
       description: article.description,
       category: article.category,
+      tags: (article.tags || []).map((t) => t.tag).filter(Boolean),
+      isSticky: Boolean(article.isSticky),
       pubDate: new Date(article.pubDate),
       author: article.author,
       heroImage: mediaUrl(article.heroImage, article.heroImageUrlFallback),
@@ -71,6 +75,8 @@ const posts: BlogCard[] = [
     title: post.data.title,
     description: post.data.description,
     category: post.data.category,
+    tags: post.data.tags || [],
+    isSticky: false,
     pubDate: post.data.pubDate,
     author: post.data.author,
     heroImage: mediaUrl(post.data.heroImage),
@@ -78,7 +84,9 @@ const posts: BlogCard[] = [
   })),
 ];
 
-const sortedPosts = posts.sort((a, b) => b.pubDate.valueOf() - a.pubDate.valueOf());
+const sortedPosts = posts.sort(
+  (a, b) => Number(b.isSticky) - Number(a.isSticky) || b.pubDate.valueOf() - a.pubDate.valueOf()
+);
 
 const breadcrumbs = [
   { name: 'Beranda', url: '/' },
@@ -108,11 +116,19 @@ const breadcrumbs = [
         </p>
       </div>
 
+      <p id="blog-filter-note" class="hidden text-center text-sm text-[#86675A] mb-8"></p>
+
       <!-- Articles Grid -->
       {sortedPosts.length > 0 ? (
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+        <div id="blog-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           {sortedPosts.map((post) => (
-            <article class="bg-white rounded-3xl border border-[#F6DCCD] overflow-hidden flex flex-col justify-between hover:shadow-kala transition-all duration-300">
+            <article
+              data-blog-card
+              data-category={post.category}
+              data-author={post.author}
+              data-search={`${post.title} ${post.description} ${post.author} ${post.tags.join(' ')}`.toLowerCase()}
+              class="bg-white rounded-3xl border border-[#F6DCCD] overflow-hidden flex flex-col justify-between hover:shadow-kala transition-all duration-300"
+            >
               {post.heroImage && (
                 <a href={`/blog/${post.slug}`} class="block aspect-[16/9] overflow-hidden bg-[#FFEFE5] border-b border-[#F6DCCD]">
                   <img
@@ -126,7 +142,8 @@ const breadcrumbs = [
               <div class="p-8">
                 <div class="flex items-center justify-between text-xs text-[#86675A] mb-4">
                   <span class="px-3 py-1 bg-[#FFEFE5] text-[#B3471E] font-bold rounded-lg border border-[#F6DCCD] uppercase tracking-wider text-[10px]">
-                    {post.category}
+                    {ARTICLE_CATEGORY_LABELS[post.category] || post.category}
+                    {post.isSticky ? ' · Disematkan' : ''}
                   </span>
                   <span>
                     {new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(post.pubDate)}
@@ -161,4 +178,32 @@ const breadcrumbs = [
 
     </div>
   </div>
+
+  <script is:inline>
+    (function initBlogFilter() {
+      var params = new URLSearchParams(window.location.search);
+      var cari = (params.get('cari') || '').trim().toLowerCase();
+      var kategori = (params.get('kategori') || '').trim();
+      var penulis = (params.get('penulis') || '').trim().toLowerCase();
+      if (!cari && !kategori && !penulis) return;
+      var cards = Array.prototype.slice.call(document.querySelectorAll('[data-blog-card]'));
+      var visible = 0;
+      cards.forEach(function (card) {
+        var ok = true;
+        if (kategori && card.getAttribute('data-category') !== kategori) ok = false;
+        if (penulis && (card.getAttribute('data-author') || '').toLowerCase().indexOf(penulis) === -1) ok = false;
+        if (cari && (card.getAttribute('data-search') || '').indexOf(cari) === -1) ok = false;
+        card.style.display = ok ? '' : 'none';
+        if (ok) visible += 1;
+      });
+      var note = document.getElementById('blog-filter-note');
+      if (note) {
+        note.classList.remove('hidden');
+        var label = cari ? 'pencarian "' + params.get('cari') + '"' : kategori ? 'kategori ini' : 'penulis ini';
+        note.innerHTML =
+          'Menampilkan ' + visible + ' dari ' + cards.length + ' artikel untuk ' + label +
+          '. <a href="/blog" class="font-bold underline underline-offset-4">Lihat semua artikel</a>';
+      }
+    })();
+  </script>
 </BaseLayout>

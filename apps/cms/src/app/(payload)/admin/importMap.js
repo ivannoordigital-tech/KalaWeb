@@ -1,7 +1,7 @@
 import { RscEntryLexicalCell as RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
 import { RscEntryLexicalField as RscEntryLexicalField_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
 import { LexicalDiffComponent as LexicalDiffComponent_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
-import { TableFeatureClient as TableFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
+import { BlocksFeatureClient as BlocksFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { InlineToolbarFeatureClient as InlineToolbarFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { HorizontalRuleFeatureClient as HorizontalRuleFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { UploadFeatureClient as UploadFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
@@ -28,6 +28,8 @@ import { WhyLivePanel as WhyLivePanel_84ce74b9c63c263651c6fda7ff462978 } from '.
 import { OneClickRollbackButton as OneClickRollbackButton_a242a9b0fd71b117b19581f2d586871c } from '../../../components/admin/OneClickRollbackButton'
 import { SeoScoreCell as SeoScoreCell_2ea760479321e603308d6fc1ef48049f } from '../../../components/admin/SeoScoreCell'
 import { SiteContextBanner as SiteContextBanner_ecfa708235c21e2648a75011bd8e4b25 } from '../../../components/admin/SiteContextBanner'
+import { ArticleListView as ArticleListView_4482f90ab63269b44f998d52f31edad8 } from '../../../components/admin/ArticleListView'
+import { TableFeatureClient as TableFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { BuilderField as BuilderField_2c98b36521b906af460e963a683bb5a9 } from '../../../components/admin/builder/BuilderField'
 import { TemplatePickerField as TemplatePickerField_ca45391334fbbe32ed108b05093a6926 } from '../../../components/admin/TemplatePickerField'
 import { PriceCell as PriceCell_d96a76b8370ca7c1f6af323c4250ccc0 } from '../../../components/admin/PriceCell'
@@ -41,7 +43,7 @@ export const importMap = {
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalCell": RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalField": RscEntryLexicalField_44fe37237e0ebf4470c9990d8cb7b07e,
   "@payloadcms/richtext-lexical/rsc#LexicalDiffComponent": LexicalDiffComponent_44fe37237e0ebf4470c9990d8cb7b07e,
-  "@payloadcms/richtext-lexical/client#TableFeatureClient": TableFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
+  "@payloadcms/richtext-lexical/client#BlocksFeatureClient": BlocksFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#InlineToolbarFeatureClient": InlineToolbarFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#HorizontalRuleFeatureClient": HorizontalRuleFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#UploadFeatureClient": UploadFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
@@ -68,6 +70,8 @@ export const importMap = {
   "/components/admin/OneClickRollbackButton#OneClickRollbackButton": OneClickRollbackButton_a242a9b0fd71b117b19581f2d586871c,
   "/components/admin/SeoScoreCell#SeoScoreCell": SeoScoreCell_2ea760479321e603308d6fc1ef48049f,
   "/components/admin/SiteContextBanner#SiteContextBanner": SiteContextBanner_ecfa708235c21e2648a75011bd8e4b25,
+  "/components/admin/ArticleListView#ArticleListView": ArticleListView_4482f90ab63269b44f998d52f31edad8,
+  "@payloadcms/richtext-lexical/client#TableFeatureClient": TableFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "/components/admin/builder/BuilderField#BuilderField": BuilderField_2c98b36521b906af460e963a683bb5a9,
   "/components/admin/TemplatePickerField#TemplatePickerField": TemplatePickerField_ca45391334fbbe32ed108b05093a6926,
   "/components/admin/PriceCell#PriceCell": PriceCell_d96a76b8370ca7c1f6af323c4250ccc0,

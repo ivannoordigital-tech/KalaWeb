@@ -83,6 +83,56 @@ function renderChildren(node: any): string {
   return Array.isArray(node?.children) ? node.children.map(renderNode).join('') : '';
 }
 
+export interface FaqItem {
+  question: string;
+  answer: string;
+}
+
+/** Ambil item FAQ dari node blok Lexical (type "block", blockType "faq"). */
+export function getFaqBlockItems(node: any): FaqItem[] | null {
+  if (!node || typeof node !== 'object') return null;
+  const fields = node.fields && typeof node.fields === 'object' ? node.fields : {};
+  const blockType = fields.blockType || node.blockType;
+  if (blockType !== 'faq') return null;
+  const rawItems = fields.items || fields.block?.items || node.block?.items || node.items;
+  if (!Array.isArray(rawItems)) return null;
+  const items = rawItems
+    .map((item: any) => ({
+      question: String(item?.question || '').trim(),
+      answer: String(item?.answer || '').trim(),
+    }))
+    .filter((item) => item.question && item.answer);
+  return items.length > 0 ? items : null;
+}
+
+/** Render blok FAQ sebagai accordion semantik <details>/<summary>. */
+export function renderFaqBlock(items: FaqItem[]): string {
+  const rendered = items
+    .map(
+      (item) =>
+        `<details class="faq-item group border border-[#F6DCCD] rounded-2xl bg-white overflow-hidden">` +
+        `<summary class="cursor-pointer list-none flex items-center justify-between gap-4 px-5 py-4 font-brand font-bold text-[#4B2E22] hover:text-[#B3471E]">${escapeHtml(item.question)}<span class="faq-chevron shrink-0 text-[#B3471E] transition-transform group-open:rotate-180" aria-hidden="true">▾</span></summary>` +
+        `<div class="px-5 pb-5"><p class="leading-relaxed text-[#4B2E22]">${escapeHtml(item.answer)}</p></div>` +
+        `</details>`
+    )
+    .join('');
+  return `<section class="faq-block my-8" aria-label="Pertanyaan yang sering diajukan"><div class="space-y-3">${rendered}</div></section>`;
+}
+
+/** Kumpulkan semua item FAQ dari satu dokumen Lexical untuk JSON-LD FAQPage. */
+export function extractFaqItems(content: any): FaqItem[] {
+  if (!content || typeof content !== 'object') return [];
+  const found: FaqItem[] = [];
+  const walk = (node: any): void => {
+    if (!node || typeof node !== 'object') return;
+    const items = node.type === 'block' ? getFaqBlockItems(node) : null;
+    if (items) found.push(...items);
+    if (Array.isArray(node.children)) node.children.forEach(walk);
+  };
+  walk(content.root || content);
+  return found;
+}
+
 function renderTableCellChildren(node: any): string {
   if (!Array.isArray(node?.children)) return '';
   return node.children
@@ -191,6 +241,12 @@ function renderNode(node: any): string {
 
     case 'tab':
       return '<span class="inline-block w-4" aria-hidden="true"></span>';
+
+    case 'block': {
+      const block = getFaqBlockItems(node);
+      if (!block) return renderChildren(node);
+      return renderFaqBlock(block);
+    }
 
     default:
       return renderChildren(node);

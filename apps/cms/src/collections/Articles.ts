@@ -1,4 +1,6 @@
 import { APIError, type CollectionConfig } from 'payload'
+import { BlocksFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
+import { faqBlock } from '../blocks/faqBlock'
 import { validateArticleDoc } from '../utilities/pageBuilderValidators'
 import { triggerCloudflareDeploy } from '../utilities/triggerDeployHook'
 import { buildSeoFields } from '../fields/seoFields'
@@ -22,8 +24,13 @@ export const Articles: CollectionConfig = {
     baseFilter: activeSiteFilter(),
     components: {
       beforeList: ['/components/admin/SiteContextBanner#SiteContextBanner'],
+      views: {
+        list: {
+          Component: '/components/admin/ArticleListView#ArticleListView',
+        },
+      },
     },
-    defaultColumns: ['title', 'site', 'category', 'seoScore', 'pubDate', '_status'],
+    defaultColumns: ['title', 'author', 'category', 'tags', 'pubDate', '_status'],
     hidden: ({ user }) => {
       const role = getUserRole(user)
       return role === 'midwife_coordinator'
@@ -190,10 +197,18 @@ export const Articles: CollectionConfig = {
               name: 'content',
               type: 'richText',
               label: 'Isi Konten Artikel Lengkap',
+              // Blok FAQ didaftarkan khusus untuk editor artikel sehingga otomatis
+              // muncul di slash menu "/" Payload Lexical.
+              editor: lexicalEditor({
+                features: ({ defaultFeatures }) => [
+                  ...defaultFeatures,
+                  BlocksFeature({ blocks: [faqBlock] }),
+                ],
+              }),
               admin: {
                 disableListColumn: true,
                 disableListFilter: true,
-                description: 'Editor teks lengkap artikel. Tekan "/" untuk menyisipkan subjudul (H2/H3), daftar poin, kutipan, atau gambar.',
+                description: 'Editor teks lengkap artikel. Tekan "/" untuk menyisipkan subjudul (H2/H3), daftar poin, kutipan, tabel, atau Blok FAQ.',
               },
             },
             {
@@ -207,6 +222,43 @@ export const Articles: CollectionConfig = {
                 description: 'Ringkasan isi artikel (1–2 paragraf) untuk pembuka dan cuplikan kartu blog.',
                 placeholder: 'Tulis ringkasan singkat artikel di sini...',
               },
+            },
+            {
+              name: 'quickSummary',
+              type: 'array',
+              label: 'Ringkasan Cepat',
+              maxRows: 4,
+              admin: {
+                disableListColumn: true,
+                disableListFilter: true,
+                description:
+                  '3–4 poin utama yang tampil di kartu "Ringkasan Cepat" di awal artikel. Kosongkan bila tidak dipakai.',
+              },
+              fields: [
+                {
+                  name: 'point',
+                  type: 'textarea',
+                  required: true,
+                  label: 'Poin Ringkasan',
+                },
+              ],
+            },
+            {
+              name: 'tags',
+              type: 'array',
+              label: 'Tags',
+              admin: {
+                disableListFilter: true,
+                description: 'Label topik artikel. Dipakai untuk daftar artikel dan pencocokan artikel terkait di bawah artikel.',
+              },
+              fields: [
+                {
+                  name: 'tag',
+                  type: 'text',
+                  required: true,
+                  label: 'Tag',
+                },
+              ],
             },
             {
               name: 'heroImage',
@@ -409,6 +461,16 @@ export const Articles: CollectionConfig = {
         position: 'sidebar',
         readOnly: true,
         description: 'Otomatis diperbarui setiap kali artikel disimpan.',
+      },
+    },
+    {
+      name: 'isSticky',
+      type: 'checkbox',
+      defaultValue: false,
+      label: 'Sematkan di Atas (Sticky)',
+      admin: {
+        position: 'sidebar',
+        description: 'Artikel tersemat tampil paling atas di daftar blog, mendahului urutan tanggal.',
       },
     },
     // [AG] Target panduan untuk halaman Loyalty Program (/loyalty/:phone)

@@ -25,6 +25,7 @@ import { Deployments } from './collections/Deployments'
 import { Sites } from './collections/Sites'
 import { SiteHomeSettings } from './collections/SiteHomeSettings'
 import { SiteSettings } from './globals/SiteSettings'
+import { NewsletterSubscribers } from './collections/NewsletterSubscribers'
 import { migrations } from './migrations'
 import { getDeployStatus, fetchRealCloudflareDeployStatus } from './utilities/triggerDeployHook'
 import { getUserRole } from './access/roles'
@@ -372,6 +373,7 @@ export default buildConfig({
     Deployments,
     Redirects,
     HelpCenter,
+    NewsletterSubscribers,
     Users,
   ],
   globals: [SiteSettings],

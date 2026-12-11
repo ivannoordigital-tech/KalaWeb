@@ -128,5 +128,56 @@ export const SiteHomeSettings: CollectionConfig = {
       type: 'tabs',
       tabs: buildSiteSettingsTabs({ whatsappRequired: false }),
     },
+    {
+      name: 'articlePromo',
+      type: 'group',
+      label: 'Banner Promo Artikel (Sidebar Kanan)',
+      admin: {
+        description:
+          'Kartu promo di sidebar kanan halaman artikel. Bila dimatikan/tidak diisi, halaman artikel memakai banner layanan lama.',
+      },
+      fields: [
+        {
+          name: 'enabled',
+          type: 'checkbox',
+          defaultValue: false,
+          label: 'Tampilkan Banner Ini di Artikel',
+        },
+        {
+          name: 'badge',
+          type: 'text',
+          label: 'Badge',
+          admin: {
+            placeholder: 'LAYANAN TERKAIT',
+          },
+        },
+        {
+          name: 'title',
+          type: 'text',
+          label: 'Judul',
+        },
+        {
+          name: 'text',
+          type: 'textarea',
+          label: 'Deskripsi',
+        },
+        {
+          name: 'ctaLabel',
+          type: 'text',
+          label: 'Label Tombol',
+          admin: {
+            placeholder: 'Lihat layanan',
+          },
+        },
+        {
+          name: 'ctaUrl',
+          type: 'text',
+          label: 'URL Tombol',
+          admin: {
+            placeholder: '/layanan/baby-newborn',
+          },
+        },
+      ],
+    },
   ],
 }
