@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import { useField } from '@payloadcms/ui'
+import { TextareaInput, useField } from '@payloadcms/ui'
 
 /**
  * Field Ringkasan Cepat: textarea biasa, satu poin per baris.
@@ -17,7 +17,6 @@ export const QuickSummaryField: React.FC<any> = (props) => {
   const path: string = props?.path || 'quickSummary'
   const field = useField<string>({ path })
   const value = typeof field.value === 'string' ? field.value : ''
-  const description: string | undefined = props?.admin?.description
 
   const generateWithAi = async () => {
     // Kontrak endpoint masa depan:
@@ -29,18 +28,18 @@ export const QuickSummaryField: React.FC<any> = (props) => {
 
   return (
     <div>
-      <label htmlFor={path} style={{ display: 'block', marginBottom: 6 }}>
-        {props?.label || 'Ringkasan Cepat'}
-      </label>
-      <textarea
-        id={path}
-        value={value}
+      <TextareaInput
+        path={path}
+        label={props?.label || 'Ringkasan Cepat'}
+        required={Boolean(props?.required)}
+        description={props?.admin?.description}
         rows={5}
         placeholder={'Satu poin per baris, contoh:\nPoin pertama…\nPoin kedua…\nPoin ketiga…'}
-        onChange={(e) => field.setValue(e.target.value)}
-        style={{ width: '100%', minHeight: 96 }}
+        value={value}
+        onChange={(event) => field.setValue(event.target.value)}
+        showError={field.showError}
+        readOnly={field.disabled}
       />
-      {description ? <p style={{ marginTop: 6, fontSize: 12 }}>{description}</p> : null}
       {AI_SUMMARY_ENABLED ? (
         <button
           type="button"
