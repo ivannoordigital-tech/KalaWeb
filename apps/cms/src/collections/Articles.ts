@@ -1,5 +1,5 @@
 import { APIError, type CollectionConfig } from 'payload'
-import { BlocksFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
+import { BlocksFeature, EXPERIMENTAL_TableFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
 import { faqBlock } from '../blocks/faqBlock'
 import { validateArticleDoc } from '../utilities/pageBuilderValidators'
 import { triggerCloudflareDeploy } from '../utilities/triggerDeployHook'
@@ -199,11 +199,20 @@ export const Articles: CollectionConfig = {
               label: 'Isi Konten Artikel Lengkap',
               // Blok FAQ didaftarkan khusus untuk editor artikel sehingga otomatis
               // muncul di slash menu "/" Payload Lexical.
+              // PENTING: editor tingkat field menggantikan konfigurasi global,
+              // jadi EXPERIMENTAL_TableFeature wajib disertakan ulang di sini
+              // (sama seperti payload.config.ts) — tanpa itu artikel bertabel
+              // crash di admin: "Minified Lexical error #17" (@lexical/table).
               editor: lexicalEditor({
                 features: ({ defaultFeatures }) => [
                   ...defaultFeatures,
+                  EXPERIMENTAL_TableFeature(),
                   BlocksFeature({ blocks: [faqBlock] }),
                 ],
+                admin: {
+                  placeholder:
+                    'Mulai menulis konten di sini... (Tekan "/" untuk opsi format teks, subjudul, daftar poin, tabel, FAQ, atau kutipan)',
+                },
               }),
               admin: {
                 disableListColumn: true,
