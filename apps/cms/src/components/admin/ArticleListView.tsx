@@ -80,6 +80,31 @@ function stripImmutable(doc: Record<string, any>): Record<string, any> {
   return copy
 }
 
+/** Buang id baris array agar Payload membuat baris baru (tidak menabrak unik) saat dokumen diduplikasi. */
+function stripArrayRowIds(doc: Record<string, any>): Record<string, any> {
+  const copy: Record<string, any> = { ...doc }
+  for (const field of ['tags', 'quickSummary', 'keywords']) {
+    if (Array.isArray(copy[field])) {
+      copy[field] = copy[field].map((row: any) => {
+        if (!row || typeof row !== 'object') return row
+        const { id: _rowId, ...rest } = row
+        return rest
+      })
+    }
+  }
+  if (copy.seoAudit && Array.isArray(copy.seoAudit.issues)) {
+    copy.seoAudit = {
+      ...copy.seoAudit,
+      issues: copy.seoAudit.issues.map((row: any) => {
+        if (!row || typeof row !== 'object') return row
+        const { id: _rowId, ...rest } = row
+        return rest
+      }),
+    }
+  }
+  return copy
+}
+
 interface QuickEditForm {
   title: string
   slug: string
@@ -239,7 +264,7 @@ export const ArticleListView: React.FC = () => {
     try {
       const { ok: getOk, json: current } = await fetchJson(`/api/articles/${doc.id}?depth=0&draft=true`)
       if (!getOk) throw new Error(parseApiError(current, 'Gagal membaca artikel untuk diduplikasi.'))
-      const copy = stripImmutable(current || {})
+      const copy = stripArrayRowIds(stripImmutable(current || {}))
       copy.title = `${String(copy.title || 'Artikel')} (Salinan)`
       copy._status = 'draft'
       const baseSlug = String(copy.slug || 'artikel').replace(/-\d+$/, '')
