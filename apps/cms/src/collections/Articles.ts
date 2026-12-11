@@ -234,40 +234,29 @@ export const Articles: CollectionConfig = {
             },
             {
               name: 'quickSummary',
-              type: 'array',
+              type: 'textarea',
               label: 'Ringkasan Cepat',
-              maxRows: 4,
               admin: {
                 disableListColumn: true,
                 disableListFilter: true,
-                description:
-                  '3–4 poin utama yang tampil di kartu "Ringkasan Cepat" di awal artikel. Kosongkan bila tidak dipakai.',
-              },
-              fields: [
-                {
-                  name: 'point',
-                  type: 'textarea',
-                  required: true,
-                  label: 'Poin Ringkasan',
+                components: {
+                  Field: '/components/admin/QuickSummaryField#QuickSummaryField',
                 },
-              ],
+                description:
+                  'Satu poin per baris (maksimal 4). Tampil sebagai kartu "Ringkasan Cepat" di awal artikel. Kosongkan bila tidak dipakai.',
+              },
             },
             {
               name: 'tags',
-              type: 'array',
+              type: 'textarea',
               label: 'Tags',
               admin: {
                 disableListFilter: true,
-                description: 'Label topik artikel. Dipakai untuk daftar artikel dan pencocokan artikel terkait di bawah artikel.',
+                rows: 2,
+                description:
+                  'Label topik artikel. Cukup satu field teks, pisahkan tiap tag dengan koma. Dipakai untuk daftar artikel dan pencocokan artikel terkait.',
+                placeholder: 'pijat bayi, kolik, tidur bayi',
               },
-              fields: [
-                {
-                  name: 'tag',
-                  type: 'text',
-                  required: true,
-                  label: 'Tag',
-                },
-              ],
             },
             {
               name: 'heroImage',
@@ -314,21 +303,15 @@ export const Articles: CollectionConfig = {
             }),
             {
               name: 'keywords',
-              type: 'array',
+              type: 'textarea',
               label: 'Target Kata Kunci Tambahan',
               admin: {
                 disableListColumn: true,
                 disableListFilter: true,
-                description: 'Daftar variasi kata kunci sekunder untuk pengayaan semantik konten.',
+                rows: 2,
+                description: 'Satu field teks, pisahkan tiap kata kunci dengan koma.',
+                placeholder: 'pijat bayi homecare, pijat kolik ILU, bidan homecare surabaya',
               },
-              fields: [
-                {
-                  name: 'keyword',
-                  type: 'text',
-                  required: true,
-                  label: 'Kata Kunci',
-                },
-              ],
             },
           ],
         },
@@ -368,48 +351,6 @@ export const Articles: CollectionConfig = {
             },
           ],
         },
-        {
-          label: 'Review Medis',
-          fields: [
-            {
-              name: 'reviewedByMidwife',
-              type: 'relationship',
-              relationTo: 'midwives',
-              label: 'Bidan Peninjau Medis (Medical Reviewer)',
-              admin: {
-                description: 'Pilih profil bidan ber-STR resmi yang meninjau akurasi klinis isi artikel.',
-              },
-            },
-            {
-              name: 'medicalReviewer',
-              type: 'text',
-              required: true,
-              label: 'Peninjau Medis (Nama Display)',
-              admin: {
-                description: 'Otoritas medis (nama bidan bergelar) yang memvalidasi kebenaran klinis isi artikel.',
-                placeholder: 'Contoh: Bidan Ayu Lestari, A.Md.Keb (STR: STR-KEMENKES-3578-2022-08912)',
-              },
-            },
-            {
-              name: 'reviewedAt',
-              type: 'date',
-              label: 'Tanggal Peninjauan Medis (Sign-off)',
-              admin: {
-                description: 'Tanggal saat artikel selesai divalidasi oleh reviewer medis. Wajib sebelum terbit.',
-              },
-            },
-            {
-              name: 'reviewNotes',
-              type: 'textarea',
-              label: 'Catatan Peninjau Medis (Internal)',
-              admin: {
-                disableListColumn: true,
-                disableListFilter: true,
-                description: 'Catatan verifikasi klinis internal dari bidan peninjau (tidak tampil di publik).',
-              },
-            },
-          ],
-        },
       ],
     },
     // Sidebar fields (Selalu terlihat di sisi kanan saat mengedit tab apapun)
@@ -428,25 +369,22 @@ export const Articles: CollectionConfig = {
     },
     {
       name: 'category',
-      type: 'select',
+      type: 'text',
       required: true,
       defaultValue: 'bayi',
-      options: [
-        { label: 'Bayi & Newborn', value: 'bayi' },
-        { label: 'Ibu Menyusui & Postpartum', value: 'ibu-menyusui' },
-        { label: 'Layanan & Paket Homecare', value: 'layanan' },
-        { label: 'Kehamilan & Persiapan Lahir', value: 'kehamilan' },
-      ],
       label: 'Kategori Artikel',
       admin: {
         position: 'sidebar',
         components: {
+          Field: '/components/admin/CategoryField#CategoryField',
           afterInput: [
             '/components/admin/PublishChecklistPanel#PublishChecklistPanel',
             '/components/admin/WhyLivePanel#WhyLivePanel',
             '/components/admin/OneClickRollbackButton#OneClickRollbackButton',
           ],
         },
+        description:
+          'Pilih kategori yang ada atau ketik kategori baru (tambah kategori): huruf kecil dengan tanda hubung, mis. "balita-sehat".',
       },
     },
     {

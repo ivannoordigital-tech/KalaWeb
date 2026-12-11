@@ -70,8 +70,8 @@ export async function WhyLivePanel(props?: WhyLivePanelProps) {
   const reasons: string[] = []
   if (!isPublished) reasons.push('Status masih Draf (tekan Publish untuk menayangkan)')
   if (!siteId) reasons.push('Situs belum dipilih')
-  if (props?.collectionSlug === 'articles' && !doc?.medicalReviewer) {
-    reasons.push('Peninjau medis belum diisi')
+  if (props?.collectionSlug === 'articles' && !doc?.author) {
+    reasons.push('Penulis belum diisi')
   }
 
   return (
@@ -96,7 +96,7 @@ export async function WhyLivePanel(props?: WhyLivePanelProps) {
         </div>
         {props?.collectionSlug === 'articles' && (
           <div>
-            Reviewer: <strong>{doc?.medicalReviewer || 'Belum diisi'}</strong>
+            Penulis: <strong>{doc?.author || 'Belum diisi'}</strong>
           </div>
         )}
         <div>

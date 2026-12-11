@@ -50,6 +50,7 @@ interface Props {
   };
   breadcrumbs?: Array<{ name: string; url: string }>;
   showFloatingWa?: boolean;
+  showMobileStickyBar?: boolean;
   pageLayout?: 'default' | 'canvas' | 'full_width';
   hideHeader?: boolean;
   hideFooter?: boolean;
@@ -72,6 +73,7 @@ const {
   personData,
   breadcrumbs,
   showFloatingWa = true,
+  showMobileStickyBar = true,
   pageLayout = 'default',
   hideHeader = false,
   hideFooter = false,
@@ -148,7 +150,7 @@ function isBannerScheduleActive(text?: string, startStr?: string, endStr?: strin
 
 const showAnnouncement = !isCanvas && isBannerScheduleActive(siteSettings.announcementBanner, siteSettings.bannerStartDate, siteSettings.bannerEndDate);
 const showFloating = !isCanvas && showFloatingWa;
-const showMobileBar = !isCanvas;
+const showMobileBar = !isCanvas && showMobileStickyBar;
 ---
 
 <!DOCTYPE html>

@@ -79,18 +79,17 @@ export interface PayloadArticle {
   updatedDate: string;
   author: string;
   authorTitle: string;
-  category: 'bayi' | 'ibu-menyusui' | 'layanan' | 'kehamilan';
+  category: string;
   heroImage?: {
     url?: string;
     alt?: string;
   };
   heroImageUrlFallback?: string;
   heroImageAlt?: string;
-  keywords?: Array<{ keyword: string }>;
-  medicalReviewer: string;
+  keywords?: string;
   content: any;
-  tags?: Array<{ tag: string }>;
-  quickSummary?: Array<{ point: string }>;
+  tags?: string;
+  quickSummary?: string;
   isSticky?: boolean;
   status: 'draft' | 'published';
   seo?: {

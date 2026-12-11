@@ -177,13 +177,14 @@ assert(
   res2A.fieldErrors.some((fe) => fe.code === 'EMPTY_ARTICLE_CONTENT')
 );
 
-// Case 2B: Publish artikel tanpa reviewer medis harus DITOLAK (ED-003/ED-006)
+// Case 2B: Publish artikel tanpa reviewer medis harus DITERIMA (keputusan bisnis rev doc2:
+// tidak ada lagi validasi reviewer terpisah; semua artikel ditulis bidan, identitas di field author)
 const articleWithoutReviewer = {
   title: 'Panduan Menyusui',
   slug: 'panduan-menyusui',
   description: 'Ringkasan panduan menyusui bagi ibu baru melahirkan di Surabaya',
   category: 'ibu-menyusui',
-  medicalReviewer: '',
+  author: 'Bidan Annisa, S.Tr.Keb',
   _status: 'published',
   content: {
     root: {
@@ -197,11 +198,7 @@ const articleWithoutReviewer = {
   },
 };
 const res2B = validateArticleDoc(articleWithoutReviewer);
-assert('Artikel tanpa Reviewer Medis DITOLAK', !res2B.isValid);
-assert(
-  'Error memiliki kode MISSING_MEDICAL_REVIEWER',
-  res2B.fieldErrors.some((fe) => fe.code === 'MISSING_MEDICAL_REVIEWER')
-);
+assert('Artikel tanpa reviewer medis DITERIMA (rev doc2)', res2B.isValid);
 
 // Case 2C: Artikel dengan klaim "dijamin sembuh" harus DIBLOKIR (ED-003)
 const articleWithForbiddenClaim = {
@@ -250,9 +247,9 @@ const validArticle = {
   },
 };
 const res2D = validateArticleDoc(validArticle);
-assert('Artikel lengkap dengan reviewer medis DITERIMA (isValid: true)', res2D.isValid);
+assert('Artikel lengkap DITERIMA (isValid: true)', res2D.isValid);
 
-// Case 2E: Artikel dengan reviewer generik placeholder tanpa relasi bidan DITOLAK (Gap 7 fix)
+// Case 2E: Field reviewer lama tidak lagi memblokir publikasi (rev doc2, diabaikan validator)
 const articleWithGenericReviewer = {
   ...validArticle,
   slug: 'panduan-pelekatan-generik',
@@ -260,24 +257,16 @@ const articleWithGenericReviewer = {
   reviewedByMidwife: null,
 };
 const res2E = validateArticleDoc(articleWithGenericReviewer);
-assert('Artikel dengan reviewer generik tanpa relasi bidan ber-STR DITOLAK', !res2E.isValid);
-assert(
-  'Error 2E berkode INVALID_MEDICAL_REVIEWER',
-  res2E.fieldErrors.some((fe) => fe.code === 'INVALID_MEDICAL_REVIEWER')
-);
+assert('Artikel dengan teks tujuan lama apa pun tetap DITERIMA (rev doc2)', res2E.isValid);
 
-// Case 2E-2: Artikel tanpa tanggal peninjauan klinis (reviewedAt) DITOLAK (Rekomendasi 6 fix)
+// Case 2E-2: Tanpa tanggal peninjauan tetap DITERIMA (rev doc2)
 const articleWithoutReviewDate = {
   ...validArticle,
   slug: 'panduan-pelekatan-tanpa-tanggal',
   reviewedAt: null,
 };
 const res2E2 = validateArticleDoc(articleWithoutReviewDate);
-assert('Artikel tanpa tanggal peninjauan klinis (reviewedAt) DITOLAK', !res2E2.isValid);
-assert(
-  'Error 2E-2 berkode MISSING_REVIEW_DATE',
-  res2E2.fieldErrors.some((fe) => fe.code === 'MISSING_REVIEW_DATE')
-);
+assert('Artikel tanpa tanggal peninjauan tetap DITERIMA (rev doc2)', res2E2.isValid);
 
 // Case 2F: Artikel edukatif dengan negasi klaim medis DISETUJUI (Gap 8 fix)
 const articleWithNegatedClaim = {
@@ -334,7 +323,7 @@ assert('Pages memiliki konfigurasi autosave aktif (ED-004)', isPageAutosave);
 assert('Pages memiliki konfigurasi schedulePublish aktif (ED-004)', isPageSchedule);
 assert('Pages memiliki fitur trash (soft-delete) aktif (ED-005)', isPageTrash);
 
-// Cek relasi penulis & reviewer medis pada Articles (ED-006)
+// Cek struktur tab artikel (rev doc2): tab Review Medis dihapus, author cukup
 const articleTabs = (Articles.fields as any)?.[0]?.tabs || [];
 const advancedTab =
   articleTabs.find((t: any) => t.label === 'Pengaturan Lanjutan') ||
@@ -343,10 +332,14 @@ const articleFieldNames = collectFieldNames(Articles.fields as any[]);
 const hasAuthorMidwife = articleFieldNames.includes('authorMidwife');
 const hasReviewedByMidwife = articleFieldNames.includes('reviewedByMidwife');
 const hasReviewedAt = articleFieldNames.includes('reviewedAt');
+const hasReviewTab = articleTabs.some((t: any) => t.label === 'Review Medis');
 
 assert('Articles memiliki field relationship authorMidwife (ED-006)', hasAuthorMidwife);
-assert('Articles memiliki field relationship reviewedByMidwife (ED-006)', hasReviewedByMidwife);
-assert('Articles memiliki field tanggal reviewedAt (ED-006)', hasReviewedAt);
+assert('Tab Review Medis dihapus (rev doc2)', !hasReviewTab);
+assert('Field reviewedByMidwife dihapus (rev doc2)', !hasReviewedByMidwife);
+assert('Field reviewedAt dihapus (rev doc2)', !hasReviewedAt);
+assert('Articles memiliki field tags teks (rev doc2)', articleFieldNames.includes('tags'));
+assert('Articles memiliki field quickSummary teks (rev doc2)', articleFieldNames.includes('quickSummary'));
 assert(
   'Tab penulis hanya menampilkan field author',
   Boolean(advancedTab) &&

@@ -3,9 +3,10 @@
  *
  * Kasus yang ditangkap:
  * - content kosong (artikel "cangkang" seperti hasil seed lama)
- * - reviewer generik tanpa relasi bidan
- * - reviewedAt kosong
+ * - author kosong
  * - meta title > 70 atau meta description > 160 karakter
+ *
+ * (Kriteria reviewer medis dihapus mengikuti rev doc2.)
  *
  * Jalankan dari apps/cms:
  *   npx tsx --env-file=.env src/scripts/audit-publish.ts
@@ -29,11 +30,6 @@ function hasContent(doc: any): boolean {
   return collectText(doc?.content?.root).trim().length > 0
 }
 
-function isGenericReviewer(value: string): boolean {
-  const v = String(value || '').toLowerCase().trim()
-  return v.includes('tim medis & kebidanan kala') || v === 'tim medis kala' || v === 'tim medis'
-}
-
 async function run() {
   const payload = await getPayload({ config })
   const res = await payload.find({
@@ -49,11 +45,7 @@ async function run() {
   for (const doc of res.docs as any[]) {
     const reasons: string[] = []
     if (!hasContent(doc)) reasons.push('content kosong')
-
-    const reviewer = String(doc.medicalReviewer || '').trim()
-    if (!reviewer && !doc.reviewedByMidwife) reasons.push('reviewer kosong')
-    else if (!doc.reviewedByMidwife && isGenericReviewer(reviewer)) reasons.push('reviewer generik tanpa relasi bidan')
-    if (!doc.reviewedAt) reasons.push('reviewedAt kosong')
+    if (!String(doc.author || '').trim()) reasons.push('author kosong')
 
     const metaTitle = String(doc.seo?.metaTitle || '')
     const metaDesc = String(doc.seo?.metaDescription || '')

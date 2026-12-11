@@ -15,6 +15,7 @@ import * as migration_20261211_120000_article_tags_summary_promo_subscribers fro
 import * as migration_20261211_130000_add_article_array_uuid from './20261211_130000_add_article_array_uuid';
 import * as migration_20261211_140000_add_newsletter_locked_rel from './20261211_140000_add_newsletter_locked_rel';
 import * as migration_20261211_150000_fix_article_version_array_tables from './20261211_150000_fix_article_version_array_tables';
+import * as migration_20261211_160000_article_text_fields from './20261211_160000_article_text_fields';
 
 export const migrations = [
   {
@@ -101,5 +102,10 @@ export const migrations = [
     up: migration_20261211_150000_fix_article_version_array_tables.up,
     down: migration_20261211_150000_fix_article_version_array_tables.down,
     name: '20261211_150000_fix_article_version_array_tables',
+  },
+  {
+    up: migration_20261211_160000_article_text_fields.up,
+    down: migration_20261211_160000_article_text_fields.down,
+    name: '20261211_160000_article_text_fields',
   },
 ];

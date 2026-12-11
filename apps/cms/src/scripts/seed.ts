@@ -245,15 +245,10 @@ export async function seed() {
       author: 'Bidan Annisa, S.Tr.Keb',
       authorTitle: 'Bidan Praktisi Homecare Kala',
       category: 'bayi' as const,
-      medicalReviewer: 'Tim Medis & Kebidanan Kala Moms and Baby Spa',
       heroImageUrlFallback: '/images/blog/bayi-kolik.svg',
       heroImageAlt: 'Bidan mengedukasi Bunda teknik relaksasi bayi kembung dan kolik di rumah',
-      keywords: [
-        { keyword: 'cara mengatasi bayi kolik malam hari' },
-        { keyword: 'bayi kolik menangis terus' },
-        { keyword: 'pijat kolik bayi ILU' },
-        { keyword: 'bayi kembung malam hari' },
-      ],
+      keywords: 'cara mengatasi bayi kolik malam hari, bayi kolik menangis terus, pijat kolik bayi ILU, bayi kembung malam hari',
+
       // Sengaja draft: artikel seed hanya metadata, belum punya body.
       // Isi artikel dengan `npm run import:articles` di apps/cms.
     },
@@ -264,14 +259,10 @@ export async function seed() {
       author: 'Bidan Annisa, S.Tr.Keb',
       authorTitle: 'Bidan Praktisi Homecare Kala',
       category: 'ibu-menyusui' as const,
-      medicalReviewer: 'Tim Medis & Kebidanan Kala Moms and Baby Spa',
       heroImageUrlFallback: '/images/blog/pijat-oksitosin.svg',
       heroImageAlt: 'Sentuhan pijat oksitosin di area punggung ibu menyusui dengan suasana tenang',
-      keywords: [
-        { keyword: 'manfaat pijat oksitosin ibu menyusui' },
-        { keyword: 'cara melancarkan ASI mampet' },
-        { keyword: 'titik pijat oksitosin punggung' },
-      ],
+      keywords: 'manfaat pijat oksitosin ibu menyusui, cara melancarkan ASI mampet, titik pijat oksitosin punggung',
+
       // Sengaja draft: artikel seed hanya metadata, belum punya body.
       // Isi artikel dengan `npm run import:articles` di apps/cms.
     },
@@ -282,14 +273,10 @@ export async function seed() {
       author: 'Bidan Annisa, S.Tr.Keb',
       authorTitle: 'Bidan Praktisi Homecare Kala',
       category: 'layanan' as const,
-      medicalReviewer: 'Tim Medis & Kebidanan Kala Moms and Baby Spa',
       heroImageUrlFallback: '/images/blog/homecare-surabaya.svg',
       heroImageAlt: 'Bidan homecare Kala memeriksa kondisi bayi dengan hangat di kamar tidur pasien',
-      keywords: [
-        { keyword: 'pijat bayi homecare surabaya' },
-        { keyword: 'baby spa panggilan surabaya sidoarjo' },
-        { keyword: 'bidan homecare bayi bersertifikat' },
-      ],
+      keywords: 'pijat bayi homecare surabaya, baby spa panggilan surabaya sidoarjo, bidan homecare bayi bersertifikat',
+
       // Sengaja draft: artikel seed hanya metadata, belum punya body.
       // Isi artikel dengan `npm run import:articles` di apps/cms.
     },

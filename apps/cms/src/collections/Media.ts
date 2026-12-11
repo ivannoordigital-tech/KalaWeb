@@ -137,5 +137,15 @@ export const Media: CollectionConfig = {
         description: 'Keterangan singkat yang tampil di bawah foto jika disematkan dalam artikel.',
       },
     },
+    {
+      name: 'description',
+      type: 'textarea',
+      label: 'Deskripsi Media (Opsional)',
+      admin: {
+        rows: 3,
+        description:
+          'Catatan internal tentang aset ini (konteks foto, izin pakai, sumber). Tidak tampil di publik.',
+      },
+    },
   ],
 }

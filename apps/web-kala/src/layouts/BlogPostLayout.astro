@@ -2,7 +2,7 @@
 import BaseLayout from './BaseLayout.astro';
 import WhatsAppButton from '../components/WhatsAppButton.astro';
 import { mediaUrl, PAYLOAD_URL } from '../lib/payload';
-import { ARTICLE_CATEGORY_LABELS, type ArticleHeading, type RelatedArticleInput } from '../lib/blog';
+import { articleCategoryLabel, type ArticleHeading, type RelatedArticleInput } from '../lib/blog';
 import type { FaqItem } from '../lib/lexical';
 
 interface PromoSlot {
@@ -23,13 +23,12 @@ interface Props {
       updatedDate: Date;
       author: string;
       authorTitle?: string;
-      category: 'bayi' | 'ibu-menyusui' | 'layanan' | 'kehamilan';
+      category: string;
       tags?: string[];
       quickSummary?: string[];
       heroImage?: string;
       heroImageAlt?: string;
       keywords?: string[];
-      medicalReviewer?: string;
       draft?: boolean;
       seo?: {
         metaTitle?: string;
@@ -79,7 +78,7 @@ const formattedUpdateDate = new Intl.DateTimeFormat('id-ID', {
   year: 'numeric',
 }).format(data.updatedDate);
 
-const categoryLabel = ARTICLE_CATEGORY_LABELS[data.category] || data.category;
+const categoryLabel = articleCategoryLabel(data.category);
 
 const breadcrumbs = [
   { name: 'Beranda', url: '/' },
@@ -147,6 +146,8 @@ const shareText = encodeURIComponent(`${data.title} ${shareUrl}`);
     heroImage: finalOgImage,
   }}
   breadcrumbs={breadcrumbs}
+  showFloatingWa={false}
+  showMobileStickyBar={false}
 >
   {faqJsonLd && <script type="application/ld+json" set:html={JSON.stringify(faqJsonLd)} />}
 
@@ -169,51 +170,49 @@ const shareText = encodeURIComponent(`${data.title} ${shareUrl}`);
         <a href={`/blog?kategori=${data.category}`} class="underline underline-offset-4 hover:text-[#B3471E] transition-colors">{categoryLabel}</a>
       </nav>
 
-      <!-- Article Header -->
-      <header class="max-w-3xl">
-        <h1 class="font-brand font-bold text-4xl md:text-5xl text-[#4B2E22] tracking-tight leading-[1.12] mb-5">
-          {data.title}
-        </h1>
-        <p class="text-lg text-[#86675A] leading-relaxed mb-6">{data.description}</p>
+      <!-- Article Header: desktop judul/detail di kiri, gambar utama di kanan (tinggi seimbang, center). Mobile menumpuk. -->
+      <header class:list={[articleHeroImage && 'grid gap-8 lg:grid-cols-2 lg:gap-12 lg:items-stretch']}>
+        <div class="flex flex-col justify-center max-w-none">
+          <h1 class="font-brand font-bold text-4xl md:text-5xl text-[#4B2E22] tracking-tight leading-[1.12] mb-5">
+            {data.title}
+          </h1>
+          <p class="text-lg text-[#86675A] leading-relaxed mb-6">{data.description}</p>
 
-        <div class="flex flex-wrap items-center gap-3 text-sm text-[#4B2E22]">
-          <span class="w-10 h-10 rounded-full bg-[#0E733D] text-white flex items-center justify-center font-bold text-sm shrink-0" aria-hidden="true">
-            {authorInitials}
-          </span>
-          {authorHref ? (
-            <a href={authorHref} class="font-semibold underline underline-offset-4 hover:text-[#B3471E]">{data.author}</a>
-          ) : (
-            <span class="font-semibold">{data.author}</span>
+          <div class="flex flex-wrap items-center gap-3 text-sm text-[#4B2E22]">
+            <span class="w-10 h-10 rounded-full bg-[#0E733D] text-white flex items-center justify-center font-bold text-sm shrink-0" aria-hidden="true">
+              {authorInitials}
+            </span>
+            {authorHref ? (
+              <a href={authorHref} class="font-semibold underline underline-offset-4 hover:text-[#B3471E]">{data.author}</a>
+            ) : (
+              <span class="font-semibold">{data.author}</span>
+            )}
+            <span aria-hidden="true">·</span>
+            <span>{formattedPubDate}</span>
+            {readingMinutes ? (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{readingMinutes} menit baca</span>
+              </>
+            ) : null}
+          </div>
+          {data.updatedDate > data.pubDate && (
+            <p class="text-xs text-[#B3471E] mt-2">Diperbarui: {formattedUpdateDate}</p>
           )}
-          <span aria-hidden="true">·</span>
-          <span>{formattedPubDate}</span>
-          {readingMinutes ? (
-            <>
-              <span aria-hidden="true">·</span>
-              <span>{readingMinutes} menit baca</span>
-            </>
-          ) : null}
-          <span aria-hidden="true">·</span>
-          <span class="text-[#86675A]">
-            Reviewer: <span class="font-semibold text-[#4B2E22]">{data.medicalReviewer || 'Tim Medis Kala'}</span>
-          </span>
         </div>
-        {data.updatedDate > data.pubDate && (
-          <p class="text-xs text-[#B3471E] mt-2">Diperbarui: {formattedUpdateDate}</p>
+
+        {articleHeroImage && (
+          <div class="relative rounded-3xl overflow-hidden shadow-sm border border-[#F6DCCD] aspect-[16/9] lg:aspect-auto lg:min-h-[280px]">
+            <img
+              src={articleHeroImage}
+              alt={data.heroImageAlt || data.title}
+              class="absolute inset-0 w-full h-full object-cover"
+              loading="eager"
+              decoding="async"
+            />
+          </div>
         )}
       </header>
-
-      {articleHeroImage && (
-        <div class="mt-8 mb-4 max-w-4xl rounded-3xl overflow-hidden shadow-sm border border-[#F6DCCD] aspect-[16/9] max-h-[450px]">
-          <img
-            src={articleHeroImage}
-            alt={data.heroImageAlt || data.title}
-            class="w-full h-full object-cover"
-            loading="eager"
-            decoding="async"
-          />
-        </div>
-      )}
 
       <!-- Main Content Grid: kiri ToC, tengah isi, kanan promo/newsletter/share -->
       <div class="mt-8 grid gap-10 lg:grid-cols-[230px_minmax(0,1fr)_300px] items-start">
@@ -382,7 +381,7 @@ const shareText = encodeURIComponent(`${data.title} ${shareUrl}`);
                   <input id="newsletter-consent" type="checkbox" required class="mt-0.5 shrink-0" />
                   <span>Saya mengizinkan Kala Moms and Baby Spa mengirim email edukasi dan promo kepada saya.</span>
                 </label>
-                <button type="submit" class="w-full rounded-full bg-[#E8A33D] text-[#4B2E22] font-bold text-sm px-5 py-3 hover:bg-[#d9932c] transition-colors">
+                <button type="submit" class="w-full rounded-full bg-[#0E733D] text-white font-bold text-sm px-5 py-3 hover:bg-[#0B582F] transition-colors">
                   Berlangganan
                 </button>
                 <p id="newsletter-msg" role="status" class="text-xs mt-3 leading-relaxed"></p>
@@ -450,7 +449,7 @@ const shareText = encodeURIComponent(`${data.title} ${shareUrl}`);
                   )}
                 </span>
                 <span class="block text-[11px] font-bold tracking-widest uppercase text-[#0E733D] mt-3.5 mb-1.5">
-                  {ARTICLE_CATEGORY_LABELS[post.category] || post.category}
+                  {articleCategoryLabel(post.category)}
                 </span>
                 <span class="block font-brand font-bold text-lg text-[#4B2E22] leading-snug group-hover:text-[#B3471E] transition-colors">{post.title}</span>
                 <span class="block text-sm text-[#86675A] mt-1.5">
@@ -474,6 +473,42 @@ const shareText = encodeURIComponent(`${data.title} ${shareUrl}`);
 
     </div>
   </article>
+
+  <!-- Floating WA khusus artikel: pill kanan-bawah (mobile=desktop, tidak full-width), muncul setelah scroll 60%.
+       Tombol global (desktop floating + mobile sticky bar) dimatikan untuk halaman artikel lewat BaseLayout props. -->
+  <div
+    id="article-floating-wa"
+    class="fixed bottom-5 right-5 z-50 transition-all duration-300 ease-in-out transform translate-y-4 opacity-0 pointer-events-none"
+  >
+    <WhatsAppButton
+      refCode={artRefCode}
+      message={artWaMessage}
+      text="Chat Bidan"
+      variant="floating"
+    />
+  </div>
+
+  <script is:inline>
+    (function initArticleFloatingWa() {
+      var el = document.getElementById('article-floating-wa');
+      if (!el) return;
+      var visible = false;
+      function check() {
+        var doc = document.documentElement;
+        var total = doc.scrollHeight - window.innerHeight;
+        var percent = total > 0 ? (window.scrollY / total) * 100 : 0;
+        var shouldShow = percent >= 60;
+        if (shouldShow !== visible) {
+          visible = shouldShow;
+          el.classList.toggle('opacity-0', !visible);
+          el.classList.toggle('translate-y-4', !visible);
+          el.classList.toggle('pointer-events-none', !visible);
+        }
+      }
+      window.addEventListener('scroll', check, { passive: true });
+      check();
+    })();
+  </script>
 
   <style>
     .toc-link.active {

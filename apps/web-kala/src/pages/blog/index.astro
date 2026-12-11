@@ -3,13 +3,13 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getCollection } from 'astro:content';
 import { fetchPayloadArticles, mediaUrl } from '../../lib/payload';
 import { getSiteConfig } from '../../lib/site';
-import { ARTICLE_CATEGORY_LABELS, hasArticleContent } from '../../lib/blog';
+import { articleCategoryLabel, hasArticleContent, splitCommaList } from '../../lib/blog';
 
 interface BlogCard {
   slug: string;
   title: string;
   description: string;
-  category: 'bayi' | 'ibu-menyusui' | 'layanan' | 'kehamilan';
+  category: string;
   tags: string[];
   isSticky: boolean;
   pubDate: Date;
@@ -62,7 +62,7 @@ const posts: BlogCard[] = [
       title: article.title,
       description: article.description,
       category: article.category,
-      tags: (article.tags || []).map((t) => t.tag).filter(Boolean),
+      tags: splitCommaList(article.tags),
       isSticky: Boolean(article.isSticky),
       pubDate: new Date(article.pubDate),
       author: article.author,
@@ -142,7 +142,7 @@ const breadcrumbs = [
               <div class="p-8">
                 <div class="flex items-center justify-between text-xs text-[#86675A] mb-4">
                   <span class="px-3 py-1 bg-[#FFEFE5] text-[#B3471E] font-bold rounded-lg border border-[#F6DCCD] uppercase tracking-wider text-[10px]">
-                    {ARTICLE_CATEGORY_LABELS[post.category] || post.category}
+                    {articleCategoryLabel(post.category)}
                     {post.isSticky ? ' · Disematkan' : ''}
                   </span>
                   <span>

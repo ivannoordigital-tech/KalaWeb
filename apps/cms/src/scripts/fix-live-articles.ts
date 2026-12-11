@@ -110,14 +110,12 @@ async function run() {
   const editorConfig = resolvedConfig.editor?.editorConfig
   if (!editorConfig) throw new Error('Editor config Lexical tidak ditemukan.')
 
-  const [articlesRes, midwivesRes, sitesRes] = await Promise.all([
+  const [articlesRes, sitesRes] = await Promise.all([
     api('/articles?limit=200&depth=0'),
-    api('/midwives?limit=100&depth=0'),
     api('/sites?limit=10&depth=0'),
   ])
 
   const articles = articlesRes.docs || []
-  const midwives = midwivesRes.docs || []
   const mainSite = (sitesRes.docs || []).find((s: any) => s.slug === 'main')
   if (!mainSite) throw new Error('Site "main" tidak ditemukan di CMS live.')
 
@@ -148,23 +146,6 @@ async function run() {
         markdown: normalizeMarkdown(body),
       })
 
-      const rawReviewer = String(data.medicalReviewer || '').trim()
-      if (!rawReviewer) throw new Error('medicalReviewer kosong di frontmatter')
-
-      const strMatch = rawReviewer.match(/STR[\w-]+/i)?.[0]
-      const midwife = midwives.find((m: any) => {
-        if (strMatch && m.strNumber && String(m.strNumber).toLowerCase() === strMatch.toLowerCase()) return true
-        if (m.name && rawReviewer.includes(m.name)) return true
-        const clean = String(m.name || '').replace(/^Bidan\s+/i, '').replace(/,.*$/, '').trim()
-        return clean.length > 3 && rawReviewer.includes(clean)
-      })
-
-      if (!midwife) {
-        // Profil bidan belum terdaftar di CMS live. Teks reviewer tetap disimpan
-        // (validator menerima nama spesifik tanpa relasi), relasi dibiarkan kosong.
-        console.warn(`  PERINGATAN: profil bidan "${rawReviewer}" belum ada di koleksi midwives; relasi dikosongkan.`)
-      }
-
       const reviewDate = data.updatedDate || data.pubDate
       const payload = {
         site: mainSite.id,
@@ -175,12 +156,9 @@ async function run() {
         content: lexical,
         heroImageAlt: doc.heroImageAlt || data.heroImageAlt || `Ilustrasi artikel ${data.title}`,
         heroImageUrlFallback: doc.heroImageUrlFallback || data.heroImage || undefined,
-        keywords: (data.keywords || []).map((keyword) => ({ keyword })),
+        keywords: (data.keywords || []).join(', '),
         author: doc.author || data.author,
         authorTitle: doc.authorTitle || data.authorTitle || 'Bidan Praktisi Homecare Kala',
-        medicalReviewer: rawReviewer,
-        reviewedByMidwife: midwife?.id || undefined,
-        reviewedAt: toIsoDate(reviewDate),
         pubDate: doc.pubDate || toIsoDate(data.pubDate),
         updatedDate: new Date().toISOString(),
         seo: {
@@ -200,7 +178,7 @@ async function run() {
 
       const size = JSON.stringify(payload).length
       console.log(
-        `- ${slug}: ${nodeCount(lexical)} node, ${(size / 1024).toFixed(1)} KB, reviewer=${midwife?.name || rawReviewer}, reviewedAt=${payload.reviewedAt}`
+        `- ${slug}: ${nodeCount(lexical)} node, ${(size / 1024).toFixed(1)} KB`
       )
 
       if (DRY_RUN) continue

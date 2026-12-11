@@ -10,6 +10,7 @@ import {
   estimateReadingMinutesFromText,
   getRelatedArticles,
   hasArticleContent,
+  splitCommaList,
   toBlogEntry,
   type ArticleHeading,
   type RelatedArticleInput,
@@ -87,7 +88,7 @@ export async function getStaticPaths() {
       slug: article.slug,
       title: article.title,
       category: article.category,
-      tags: (article.tags || []).map((t) => t.tag).filter(Boolean),
+      tags: splitCommaList(article.tags),
       pubDate: new Date(article.pubDate),
       heroImage: mediaUrl(article.heroImage, article.heroImageUrlFallback),
       heroImageAlt: article.heroImageAlt,
@@ -109,7 +110,7 @@ export async function getStaticPaths() {
         slug: article.slug,
         title: article.title,
         category: article.category,
-        tags: (article.tags || []).map((t) => t.tag).filter(Boolean),
+        tags: splitCommaList(article.tags),
         pubDate: new Date(article.pubDate),
       };
       return {

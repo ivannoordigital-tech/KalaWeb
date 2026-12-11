@@ -21,13 +21,12 @@ export interface BlogEntryData {
   updatedDate: Date;
   author: string;
   authorTitle?: string;
-  category: 'bayi' | 'ibu-menyusui' | 'layanan' | 'kehamilan';
+  category: string;
   tags?: string[];
   quickSummary?: string[];
   heroImage?: string;
   heroImageAlt?: string;
   keywords?: string[];
-  medicalReviewer?: string;
   seo?: {
     metaTitle?: string;
     ogImage?: { url?: string; alt?: string } | string;
@@ -39,6 +38,27 @@ export interface BlogEntryData {
 export interface BlogEntry {
   slug: string;
   data: BlogEntryData;
+}
+
+/** Pecah teks koma (tags/keywords dari CMS) menjadi daftar bersih. Toleran bentuk lama (array). */
+export function splitCommaList(value: string | Array<{ tag?: string; keyword?: string }> | null | undefined): string[] {
+  if (!value) return [];
+  if (Array.isArray(value)) {
+    return value.map((item) => String(item?.tag || item?.keyword || '')).map((s) => s.trim()).filter(Boolean);
+  }
+  return String(value).split(',').map((s) => s.trim()).filter(Boolean);
+}
+
+/** Pecah teks ringkasan cepat (satu poin per baris) menjadi daftar bersih. */
+export function splitLineList(value: string | Array<{ point?: string }> | null | undefined): string[] {
+  if (!value) return [];
+  if (Array.isArray(value)) {
+    return value.map((item) => String(item?.point || '')).map((s) => s.trim()).filter(Boolean);
+  }
+  return String(value)
+    .split(/\r?\n/)
+    .map((s) => s.replace(/^[\s•\-*]\s*/, '').trim())
+    .filter(Boolean);
 }
 
 /** Ubah artikel CMS menjadi bentuk yang dipahami BlogPostLayout. */
@@ -53,12 +73,11 @@ export function toBlogEntry(article: PayloadArticle): BlogEntry {
       author: article.author,
       authorTitle: article.authorTitle,
       category: article.category,
-      tags: (article.tags || []).map((t) => t.tag).filter(Boolean),
-      quickSummary: (article.quickSummary || []).map((q) => q.point).filter(Boolean),
+      tags: splitCommaList(article.tags),
+      quickSummary: splitLineList(article.quickSummary),
       heroImage: mediaUrl(article.heroImage, article.heroImageUrlFallback || '/images/hero-baby.jpg'),
       heroImageAlt: article.heroImageAlt,
-      keywords: article.keywords?.map((item) => item.keyword),
-      medicalReviewer: article.medicalReviewer,
+      keywords: splitCommaList(article.keywords),
       seo: article.seo
         ? {
             metaTitle: article.seo.metaTitle,
@@ -73,12 +92,20 @@ export function toBlogEntry(article: PayloadArticle): BlogEntry {
   };
 }
 
-export const ARTICLE_CATEGORY_LABELS: Record<BlogEntryData['category'], string> = {
+export const ARTICLE_CATEGORY_LABELS: Record<string, string> = {
   bayi: 'Bayi & Newborn',
   'ibu-menyusui': 'Ibu Menyusui & Postpartum',
   layanan: 'Layanan & Paket Homecare',
   kehamilan: 'Kehamilan & Persiapan Lahir',
 };
+
+/** Label kategori: pakai label resmi bila ada, selain itu rapikan slug bebas editor. */
+export function articleCategoryLabel(value: string): string {
+  const key = String(value || '').trim();
+  if (!key) return 'Umum';
+  if (ARTICLE_CATEGORY_LABELS[key]) return ARTICLE_CATEGORY_LABELS[key];
+  return key.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
 
 /** Plain text dari pohon Lexical (untuk hitung waktu baca). */
 export function lexicalPlainText(content: any): string {
@@ -154,7 +181,7 @@ export function addHeadingIds(html: string): { html: string; headings: ArticleHe
 export interface RelatedArticleInput {
   slug: string;
   title: string;
-  category: BlogEntryData['category'];
+  category: string;
   tags?: string[];
   pubDate: Date;
   heroImage?: string;

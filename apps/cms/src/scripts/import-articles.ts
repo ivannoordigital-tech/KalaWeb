@@ -149,74 +149,10 @@ async function run() {
       markdown: normalizeMarkdown(body),
     });
 
-    // ED-003 & ED-006: Validasi ketat Peninjau Medis (Medical Reviewer) ber-STR
-    const rawReviewer = String(data.medicalReviewer || '').trim();
-    if (!rawReviewer) {
-      throw new Error(
-        `Artikel "${slug}" gagal diimpor: Field frontmatter 'medicalReviewer' wajib diisi dengan identitas bidan peninjau resmi.`
-      );
-    }
-
-    const reviewerLower = rawReviewer.toLowerCase();
-    if (
-      reviewerLower.includes('tim medis & kebidanan kala') ||
-      reviewerLower === 'tim medis kala' ||
-      reviewerLower === 'tim medis'
-    ) {
-      throw new Error(
-        `Artikel "${slug}" gagal diimpor: 'medicalReviewer' tidak boleh menggunakan nama generik ("${rawReviewer}"). ` +
-        `Wajib mencantumkan nama bidan penanggung jawab klinis beserta gelar/STR.`
-      );
-    }
-
+    // Rev doc2: tidak ada validasi reviewer medis terpisah; semua artikel ditulis bidan (field author).
     const reviewDate = data.updatedDate || data.pubDate;
     if (!reviewDate) {
-      throw new Error(
-        `Artikel "${slug}" gagal diimpor: Tanggal peninjauan klinis (updatedDate atau pubDate) wajib dicantumkan.`
-      );
-    }
-
-    let reviewedByMidwifeId: any = undefined;
-    if (payload) {
-      const midwifeRes = await payload.find({
-        collection: 'midwives',
-        limit: 100,
-        overrideAccess: true,
-      });
-
-      if (midwifeRes.docs.length === 0) {
-        throw new Error(
-          `Artikel "${slug}" gagal diimpor: Database koleksi midwives masih kosong. Harap jalankan seed midwives terlebih dahulu.`
-        );
-      }
-
-      // Ekstrak nomor STR jika ada dalam teks medicalReviewer
-      const strMatch = rawReviewer.match(/STR[\w-]+/i)?.[0];
-
-      // Cocokkan bidan terdaftar berdasarkan nomor STR atau kecocokan nama
-      const matched = midwifeRes.docs.find((m: any) => {
-        if (strMatch && m.strNumber && m.strNumber.toLowerCase() === strMatch.toLowerCase()) {
-          return true;
-        }
-        if (m.name && rawReviewer.includes(m.name)) {
-          return true;
-        }
-        // Cek nama pokok tanpa gelar depan/belakang
-        const cleanMidwifeName = m.name?.replace(/^(Bidan\s+)|(,\s*.*)$/gi, '').trim();
-        if (cleanMidwifeName && cleanMidwifeName.length > 3 && rawReviewer.includes(cleanMidwifeName)) {
-          return true;
-        }
-        return false;
-      });
-
-      if (!matched) {
-        throw new Error(
-          `Artikel "${slug}" gagal diimpor: Bidan peninjau "${rawReviewer}" tidak terdaftar di database midwives. ` +
-          `Dilarang menetapkan id bidan sembarangan secara acak/fallback.`
-        );
-      }
-
-      reviewedByMidwifeId = matched.id;
+      throw new Error(`Artikel "${slug}" gagal diimpor: Tanggal (updatedDate atau pubDate) wajib dicantumkan.`);
     }
 
     const articleData = {
@@ -228,12 +164,9 @@ async function run() {
       category: data.category,
       heroImageAlt: data.heroImageAlt || `Ilustrasi artikel ${data.title}`,
       heroImageUrlFallback: data.heroImage || undefined,
-      keywords: (data.keywords || []).map((keyword) => ({ keyword })),
+      keywords: (data.keywords || []).join(', '),
       author: data.author,
       authorTitle: data.authorTitle || 'Bidan Praktisi Homecare Kala',
-      medicalReviewer: rawReviewer,
-      reviewedByMidwife: reviewedByMidwifeId,
-      reviewedAt: toIsoDate(reviewDate),
       pubDate: toIsoDate(data.pubDate),
       updatedDate: toIsoDate(reviewDate),
       seo: {
@@ -274,9 +207,6 @@ async function run() {
       }
 
       // Pertahankan metadata CMS yang sudah ada; isi konten dan field yang masih kosong.
-      const hasGenericExistingReviewer =
-        existingDoc.medicalReviewer &&
-        existingDoc.medicalReviewer.toLowerCase().includes('tim medis & kebidanan kala');
 
       const mergedData = force
         ? articleData
@@ -287,19 +217,13 @@ async function run() {
             category: existingDoc.category || articleData.category,
             author: existingDoc.author || articleData.author,
             authorTitle: existingDoc.authorTitle || articleData.authorTitle,
-            medicalReviewer:
-              !hasGenericExistingReviewer && existingDoc.medicalReviewer
-                ? existingDoc.medicalReviewer
-                : articleData.medicalReviewer,
-            reviewedByMidwife: existingDoc.reviewedByMidwife || articleData.reviewedByMidwife,
-            reviewedAt: existingDoc.reviewedAt || articleData.reviewedAt,
             pubDate: existingDoc.pubDate || articleData.pubDate,
             heroImageAlt: existingDoc.heroImageAlt || articleData.heroImageAlt,
             heroImageUrlFallback:
               existingDoc.heroImage?.url ||
               existingDoc.heroImageUrlFallback ||
               articleData.heroImageUrlFallback,
-            keywords: existingDoc.keywords?.length ? existingDoc.keywords : articleData.keywords,
+            keywords: existingDoc.keywords || articleData.keywords,
             seo: {
               ...articleData.seo,
               ...(existingDoc.seo || {}),

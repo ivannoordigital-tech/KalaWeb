@@ -27,7 +27,7 @@ export const PublishChecklistPanel: React.FC = () => {
     const metaTitle = String(getVal('seo.metaTitle') || '').trim()
     const metaDesc = String(getVal('seo.metaDescription') || '').trim()
     const heroAlt = String(getVal('heroImageAlt') || '').trim()
-    const reviewer = String(getVal('medicalReviewer') || '').trim()
+    const reviewer = String(getVal('author') || '').trim()
 
     const isArticle = collectionSlug === 'articles'
     const layoutVal = getVal('layout')
@@ -66,12 +66,12 @@ export const PublishChecklistPanel: React.FC = () => {
       },
       {
         id: 'compliance',
-        label: isArticle ? 'Peninjau medis & alt gambar terisi' : 'Deskripsi / alt gambar terisi',
+        label: isArticle ? 'Penulis & alt gambar terisi' : 'Deskripsi / alt gambar terisi',
         passed: isArticle
           ? reviewer.length > 0 && heroAlt.length > 0
           : Boolean(String(getVal('description') || '').trim() || hasBlocks),
         hint: isArticle
-          ? 'Isi Nama Bidan Peninjau (STR) dan Teks Alt Gambar Hero.'
+          ? 'Isi Nama Penulis (Bidan) dan Teks Alt Gambar Hero.'
           : 'Tambahkan ringkasan deskripsi halaman.',
       },
     ]

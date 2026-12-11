@@ -528,38 +528,9 @@ export function validateArticleDoc(doc: any): ValidationResult {
     addError('content', 'EMPTY_ARTICLE_CONTENT', 'Isi konten artikel tidak boleh kosong saat diterbitkan.');
   }
 
-  // 6. ED-003 & ED-006: Validasi Reviewer Medis (Sign-off)
-  const reviewer = String(doc.medicalReviewer || '').trim();
-  const hasReviewerRelation = Boolean(doc.reviewedByMidwife);
-  const isGenericReviewer =
-    reviewer.toLowerCase().includes('tim medis & kebidanan kala') ||
-    reviewer.toLowerCase() === 'tim medis kala' ||
-    reviewer.toLowerCase() === 'tim medis';
-
-  if (!reviewer && !hasReviewerRelation) {
-    addError(
-      'medicalReviewer',
-      'MISSING_MEDICAL_REVIEWER',
-      'Artikel edukasi kesehatan wajib mencantumkan Reviewer Medis (bidan ber-STR resmi) sebelum dipublikasikan.'
-    );
-  } else if (isGenericReviewer && !hasReviewerRelation) {
-    addError(
-      'medicalReviewer',
-      'INVALID_MEDICAL_REVIEWER',
-      'Reviewer Medis tidak boleh hanya menggunakan nama generik ("Tim Medis..."). Wajib memilih profil Bidan terverifikasi (reviewedByMidwife) atau mencantumkan nama bidan penanggung jawab beserta gelar/STR.'
-    );
-  }
-
-  // Wajibkan tanggal peninjauan klinis (reviewedAt) saat publikasi demi akuntabilitas
-  if (!doc.reviewedAt) {
-    addError(
-      'reviewedAt',
-      'MISSING_REVIEW_DATE',
-      'Tanggal peninjauan medis (reviewedAt) wajib diisi sebelum artikel diterbitkan demi akuntabilitas klinis.'
-    );
-  }
-
-  // 7. ED-003: Deteksi Klaim Medis Terlarang dalam Artikel (dengan pengecekan negasi edukatif)
+  // 6. ED-003: Deteksi Klaim Medis Terlarang dalam Artikel (dengan pengecekan negasi edukatif)
+  // Keputusan bisnis (rev doc2): tidak ada lagi validasi reviewer medis terpisah.
+  // Semua artikel ditulis bidan; identitas penulis ada di field author.
   const fullTextToScan = (
     title + ' ' +
     description + ' ' +

@@ -192,23 +192,13 @@ export interface Article {
    */
   description: string;
   /**
-   * 3–4 poin utama yang tampil di kartu "Ringkasan Cepat" di awal artikel. Kosongkan bila tidak dipakai.
+   * Satu poin per baris (maksimal 4). Tampil sebagai kartu "Ringkasan Cepat" di awal artikel. Kosongkan bila tidak dipakai.
    */
-  quickSummary?:
-    | {
-        point: string;
-        id?: string | null;
-      }[]
-    | null;
+  quickSummary?: string | null;
   /**
-   * Label topik artikel. Dipakai untuk daftar artikel dan pencocokan artikel terkait di bawah artikel.
+   * Label topik artikel. Cukup satu field teks, pisahkan tiap tag dengan koma. Dipakai untuk daftar artikel dan pencocokan artikel terkait.
    */
-  tags?:
-    | {
-        tag: string;
-        id?: string | null;
-      }[]
-    | null;
+  tags?: string | null;
   /**
    * Unggah foto resmi bidan / perawatan bayi (format WebP/JPG/PNG).
    */
@@ -255,36 +245,15 @@ export interface Article {
     isSubstantiveUpdate?: boolean | null;
   };
   /**
-   * Daftar variasi kata kunci sekunder untuk pengayaan semantik konten.
+   * Satu field teks, pisahkan tiap kata kunci dengan koma.
    */
-  keywords?:
-    | {
-        keyword: string;
-        id?: string | null;
-      }[]
-    | null;
+  keywords?: string | null;
   /**
    * Otomatis mengikuti akun yang sedang login. Ubah hanya jika artikel ditulis oleh orang lain.
    */
   author: string;
   authorMidwife?: (number | null) | Midwife;
   authorTitle: string;
-  /**
-   * Pilih profil bidan ber-STR resmi yang meninjau akurasi klinis isi artikel.
-   */
-  reviewedByMidwife?: (number | null) | Midwife;
-  /**
-   * Otoritas medis (nama bidan bergelar) yang memvalidasi kebenaran klinis isi artikel.
-   */
-  medicalReviewer: string;
-  /**
-   * Tanggal saat artikel selesai divalidasi oleh reviewer medis. Wajib sebelum terbit.
-   */
-  reviewedAt?: string | null;
-  /**
-   * Catatan verifikasi klinis internal dari bidan peninjau (tidak tampil di publik).
-   */
-  reviewNotes?: string | null;
   /**
    * Situs pemilik dokumen. Otomatis mengikuti situs aktif saat dibuat.
    */
@@ -293,7 +262,10 @@ export interface Article {
    * Alamat URL artikel (otomatis terisi dari judul jika kosong).
    */
   slug: string;
-  category: 'bayi' | 'ibu-menyusui' | 'layanan' | 'kehamilan';
+  /**
+   * Pilih kategori yang ada atau ketik kategori baru (tambah kategori): huruf kecil dengan tanda hubung, mis. "balita-sehat".
+   */
+  category: string;
   /**
    * Tanggal artikel mulai tayang di blog.
    */
@@ -377,6 +349,10 @@ export interface Media {
    * Keterangan singkat yang tampil di bawah foto jika disematkan dalam artikel.
    */
   caption?: string | null;
+  /**
+   * Catatan internal tentang aset ini (konteks foto, izin pakai, sumber). Tidak tampil di publik.
+   */
+  description?: string | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -6086,18 +6062,8 @@ export interface ArticlesSelect<T extends boolean = true> {
   title?: T;
   content?: T;
   description?: T;
-  quickSummary?:
-    | T
-    | {
-        point?: T;
-        id?: T;
-      };
-  tags?:
-    | T
-    | {
-        tag?: T;
-        id?: T;
-      };
+  quickSummary?: T;
+  tags?: T;
   heroImage?: T;
   heroImageAlt?: T;
   heroImageUrlFallback?: T;
@@ -6112,19 +6078,10 @@ export interface ArticlesSelect<T extends boolean = true> {
         noIndex?: T;
         isSubstantiveUpdate?: T;
       };
-  keywords?:
-    | T
-    | {
-        keyword?: T;
-        id?: T;
-      };
+  keywords?: T;
   author?: T;
   authorMidwife?: T;
   authorTitle?: T;
-  reviewedByMidwife?: T;
-  medicalReviewer?: T;
-  reviewedAt?: T;
-  reviewNotes?: T;
   site?: T;
   slug?: T;
   category?: T;
@@ -6181,6 +6138,7 @@ export interface MediaSelect<T extends boolean = true> {
   folder?: T;
   tags?: T;
   caption?: T;
+  description?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;
@@ -10269,6 +10227,10 @@ export interface TaskSchedulePublish {
  * via the `definition` "FaqLexicalBlock".
  */
 export interface FaqLexicalBlock {
+  /**
+   * Tampil sebagai sub-heading (H2) di halaman artikel mengikuti isi. Ubah sesuai topik, mis. "FAQ Seputar Pijat Oksitosin".
+   */
+  title?: string | null;
   /**
    * Tambahkan pasangan pertanyaan dan jawaban. Jawaban singkat 1–3 kalimat.
    */

@@ -80,18 +80,9 @@ function stripImmutable(doc: Record<string, any>): Record<string, any> {
   return copy
 }
 
-/** Buang id baris array agar Payload membuat baris baru (tidak menabrak unik) saat dokumen diduplikasi. */
+/** Buang id baris array tersisa (seoAudit.issues) agar duplikasi membuat baris baru. Tags/keywords kini text field. */
 function stripArrayRowIds(doc: Record<string, any>): Record<string, any> {
   const copy: Record<string, any> = { ...doc }
-  for (const field of ['tags', 'quickSummary', 'keywords']) {
-    if (Array.isArray(copy[field])) {
-      copy[field] = copy[field].map((row: any) => {
-        if (!row || typeof row !== 'object') return row
-        const { id: _rowId, ...rest } = row
-        return rest
-      })
-    }
-  }
   if (copy.seoAudit && Array.isArray(copy.seoAudit.issues)) {
     copy.seoAudit = {
       ...copy.seoAudit,
@@ -211,7 +202,12 @@ export const ArticleListView: React.FC = () => {
       slug: String(doc.slug || ''),
       pubDateLocal: toLocalInputValue(doc.pubDate),
       category: String(doc.category || 'bayi'),
-      tagsText: Array.isArray(doc.tags) ? doc.tags.map((t: any) => t?.tag).filter(Boolean).join(', ') : '',
+      tagsText:
+        typeof doc.tags === 'string'
+          ? doc.tags
+          : Array.isArray(doc.tags)
+            ? doc.tags.map((t: any) => t?.tag).filter(Boolean).join(', ')
+            : '',
       status: (doc._publishedDisplay ?? doc._status === 'published') ? 'published' : 'draft',
       isSticky: Boolean(doc.isSticky),
     })
@@ -228,12 +224,8 @@ export const ArticleListView: React.FC = () => {
       merged.title = form.title.trim()
       merged.slug = form.slug.trim()
       merged.pubDate = new Date(form.pubDateLocal).toISOString()
-      merged.category = form.category
-      merged.tags = form.tagsText
-        .split(',')
-        .map((t) => t.trim())
-        .filter(Boolean)
-        .map((tag) => ({ tag }))
+      merged.category = form.category.trim()
+      merged.tags = form.tagsText.trim()
       merged.isSticky = form.isSticky
       merged._status = form.status
       merged._expectedUpdatedAt = current?.updatedAt
@@ -461,9 +453,12 @@ export const ArticleListView: React.FC = () => {
             {docs.map((doc) => {
               const id = String(doc.id)
               const isEditing = editingId === id
-              const tagsText = Array.isArray(doc.tags)
-                ? doc.tags.map((t: any) => t?.tag).filter(Boolean).join(', ')
-                : ''
+              const tagsText =
+                typeof doc.tags === 'string'
+                  ? doc.tags
+                  : Array.isArray(doc.tags)
+                    ? doc.tags.map((t: any) => t?.tag).filter(Boolean).join(', ')
+                    : ''
               return (
                 <React.Fragment key={id}>
                   <tr>
@@ -552,21 +547,24 @@ export const ArticleListView: React.FC = () => {
                             </div>
                           </div>
                           <div>
-                            <label>Categories</label>
-                            <div className="checklist">
+                            <label htmlFor={`qe-category-${id}`}>Categories</label>
+                            <input
+                              id={`qe-category-${id}`}
+                              type="text"
+                              list="qe-category-suggestions"
+                              value={form.category}
+                              placeholder="Pilih atau ketik kategori baru…"
+                              onChange={(e) => setForm({ ...form, category: e.target.value.trim() })}
+                            />
+                            <datalist id="qe-category-suggestions">
                               {CATEGORIES.map((cat) => (
-                                <label key={cat.value}>
-                                  <input
-                                    type="radio"
-                                    name={`qe-category-${id}`}
-                                    checked={form.category === cat.value}
-                                    onChange={() => setForm({ ...form, category: cat.value })}
-                                  />
-                                  {cat.label}
-                                </label>
+                                <option key={cat.value} value={cat.value} label={cat.label} />
                               ))}
+                            </datalist>
+                            <div className="hint">
+                              Satu kategori utama per artikel (dipakai breadcrumb). Belum ada kategorinya? Ketik slug
+                              kategori baru, mis. "balita-sehat".
                             </div>
-                            <div className="hint">Satu kategori utama per artikel (dipakai breadcrumb).</div>
                           </div>
                           <div>
                             <div className="field">
