@@ -154,7 +154,17 @@ export const ArticleListView: React.FC = () => {
         setError(parseApiError(json, 'Gagal memuat daftar artikel.'))
         setDocs([])
       } else {
-        setDocs(Array.isArray(json?.docs) ? json.docs : [])
+        const rows: ArticleRow[] = Array.isArray(json?.docs) ? json.docs : []
+        // Status tampil harus mencerminkan versi terbit di tabel utama, bukan
+        // autosave draft terakhir. Query terpisah khusus dokumen published.
+        const pubRes = await fetchJson('/api/articles?where[_status][equals]=published&limit=500&depth=0')
+        const publishedIds = new Set<string>(
+          pubRes.ok && Array.isArray(pubRes.json?.docs) ? pubRes.json.docs.map((d: any) => String(d.id)) : []
+        )
+        rows.forEach((row) => {
+          row._publishedDisplay = publishedIds.has(String(row.id))
+        })
+        setDocs(rows)
         setTotalDocs(Number(json?.totalDocs || 0))
         setTotalPages(Number(json?.totalPages || 1))
         setPage(Number(json?.page || pageNum))
@@ -202,7 +212,7 @@ export const ArticleListView: React.FC = () => {
       pubDateLocal: toLocalInputValue(doc.pubDate),
       category: String(doc.category || 'bayi'),
       tagsText: Array.isArray(doc.tags) ? doc.tags.map((t: any) => t?.tag).filter(Boolean).join(', ') : '',
-      status: doc._status === 'published' ? 'published' : 'draft',
+      status: (doc._publishedDisplay ?? doc._status === 'published') ? 'published' : 'draft',
       isSticky: Boolean(doc.isSticky),
     })
   }
@@ -469,8 +479,8 @@ export const ArticleListView: React.FC = () => {
                       <a href={`/admin/collections/articles/${id}`} style={{ fontWeight: 600, color: '#1d2327', textDecoration: 'none' }}>
                         {doc.title || '(no title)'}
                       </a>{' '}
-                      <span className={`kala-badge ${doc._status === 'published' ? 'published' : 'draft'}`}>
-                        {doc._status === 'published' ? 'Published' : 'Draft'}
+                      <span className={`kala-badge ${(doc._publishedDisplay ?? doc._status === 'published') ? 'published' : 'draft'}`}>
+                        {(doc._publishedDisplay ?? doc._status === 'published') ? 'Published' : 'Draft'}
                       </span>
                       {doc.isSticky ? <span className="kala-badge draft">Sticky</span> : null}
                       <div className="kala-row-actions">
@@ -501,7 +511,7 @@ export const ArticleListView: React.FC = () => {
                       </div>
                     </td>
                     <td>
-                      <div>{doc._status === 'published' ? 'Published' : 'Draft'}</div>
+                      <div>{(doc._publishedDisplay ?? doc._status === 'published') ? 'Published' : 'Draft'}</div>
                       <div className="kala-muted">Last Modified</div>
                       <div>{formatModified(doc.updatedAt)}</div>
                     </td>
