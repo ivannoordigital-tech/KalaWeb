@@ -70,6 +70,16 @@ export const operationsEndpoints: Endpoint[] = [
       if (!user) {
         return Response.json({ error: 'Unauthorized' }, { status: 401 })
       }
+      // Akun mesin (automation) tidak boleh memicu rollback/deploy.
+      // Guard Articles tetap menolak restore versi published, tetapi endpoint ini
+      // juga memicu deploy Cloudflare — batasi ke manusia.
+      const role = getUserRole(user)
+      if (role !== 'superadmin' && role !== 'operator') {
+        return Response.json(
+          { error: 'Forbidden: Hanya superadmin atau operator yang dapat melakukan rollback.' },
+          { status: 403 },
+        )
+      }
 
       let body: any = {}
       try {
