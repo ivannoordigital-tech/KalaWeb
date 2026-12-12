@@ -28,7 +28,6 @@ import { SiteSettings } from './globals/SiteSettings'
 import { NewsletterSubscribers } from './collections/NewsletterSubscribers'
 import { migrations } from './migrations'
 import { getDeployStatus, fetchRealCloudflareDeployStatus } from './utilities/triggerDeployHook'
-import { getUserRole } from './access/roles'
 import { validatePageBuilderDoc, validateArticleDoc, type ValidationResult } from './utilities/pageBuilderValidators'
 import { previewEndpoints } from './endpoints/preview'
 import { operationsEndpoints } from './endpoints/operations'
@@ -266,54 +265,6 @@ export default buildConfig({
         }
         await fetchRealCloudflareDeployStatus((req as any).payload);
         return Response.json(getDeployStatus());
-      },
-    },
-    // AUT-008: HTTP Server Gateway untuk OpenAPI & Agen AI
-    {
-      path: '/tools/:tool',
-      method: 'post',
-      handler: async (req: any) => {
-        const userRole = getUserRole(req.user);
-        if (!req.user || (userRole !== 'superadmin' && userRole !== 'operator' && userRole !== 'automation')) {
-          return Response.json(
-            { error: 'Forbidden: Endpoint tools otomasi hanya dapat diakses oleh akun agen berizin (role: automation/operator/superadmin).' },
-            { status: 403 }
-          );
-        }
-        const toolName = req.routeParams?.tool;
-        let body: any = {};
-        try {
-          if (typeof req.json === 'function') body = await req.json();
-        } catch (e) {}
-
-        const ctx = {
-          actor: req.user.email || 'agent:api',
-          ip: (typeof req.headers?.get === 'function' ? req.headers.get('x-forwarded-for') : '') || '127.0.0.1',
-          payloadInstance: req.payload,
-        };
-
-        try {
-          // Path dirakit dinamis agar bundler Next tidak mewajibkan folder
-          // `automation/dist` saat build image CMS (konteks build hanya apps/cms).
-          const automationModulePath = ['..', '..', 'automation', 'dist', 'services', 'toolService.js'].join('/');
-          const { toolService } = await import(automationModulePath);
-          if (toolName === 'get_articles') return Response.json(await toolService.getArticles(body, ctx));
-          if (toolName === 'get_article_by_slug') return Response.json(await toolService.getArticleBySlug(body, ctx));
-          if (toolName === 'create_article') return Response.json(await toolService.createArticle(body, ctx));
-          if (toolName === 'update_article') return Response.json(await toolService.updateArticle(body, ctx));
-          if (toolName === 'validate_content') return Response.json(await toolService.validateContent(body));
-          if (toolName === 'get_services') return Response.json(await toolService.getServices(body, ctx));
-          if (toolName === 'get_service_areas') return Response.json(await toolService.getServiceAreas(body, ctx));
-          if (toolName === 'get_faq') return Response.json(await toolService.getFaq(body, ctx));
-          if (toolName === 'upload_media') return Response.json(await toolService.uploadMedia(body, ctx));
-          if (toolName === 'get_seo_audit') return Response.json(await toolService.getSeoAudit(body));
-          if (toolName === 'trigger_deploy') return Response.json(await toolService.triggerDeploy(body, ctx));
-          if (toolName === 'get_deploy_status') return Response.json(await toolService.getDeployStatus(body, ctx));
-
-          return Response.json({ error: 'Tool "' + toolName + '" tidak ditemukan.' }, { status: 404 });
-        } catch (err: any) {
-          return Response.json({ error: err.message }, { status: 500 });
-        }
       },
     },
   ],

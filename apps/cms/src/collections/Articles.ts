@@ -90,6 +90,21 @@ export const Articles: CollectionConfig = {
     ],
     beforeChange: [
       async ({ data, req, operation, originalDoc }) => {
+        // P0-2b: akun agen otomasi (bot) hanya boleh bekerja sebagai DRAF.
+        // Menolak publish langsung dan edit artikel terbit tanpa mode draf.
+        // Job schedulePublish juga dijalankan sebagai pengguna penjadwal,
+        // sehingga penjadwalan oleh bot ikut gagal (fail-closed) di sini.
+        if (getUserRole(req?.user) === 'automation') {
+          const isDraftRequest = Boolean((req as any)?.query?.draft)
+          const wantsPublished = (data as any)?._status === 'published'
+          const editsPublishedLive = originalDoc?._status === 'published' && !isDraftRequest
+          if (wantsPublished || editsPublishedLive) {
+            throw new APIError(
+              'Akun agen otomasi tidak boleh mempublikasikan atau mengubah artikel yang sudah terbit. Simpan sebagai draf (?draft=true); publish dilakukan manusia.',
+              403,
+            )
+          }
+        }
         // Otomatis perbarui tanggal pembaruan saat dokumen diubah
         if (operation === 'update') {
           data.updatedDate = new Date().toISOString()
@@ -131,6 +146,14 @@ export const Articles: CollectionConfig = {
           req.payload.logger.error({ err }, 'Error auditing SEO for article')
         }
         return data
+      },
+    ],
+    // P0-2b: bot otomasi tidak boleh menghapus artikel apa pun.
+    beforeDelete: [
+      async ({ req }) => {
+        if (getUserRole(req?.user) === 'automation') {
+          throw new APIError('Akun agen otomasi tidak boleh menghapus artikel.', 403)
+        }
       },
     ],
     afterChange: [

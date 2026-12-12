@@ -1,4 +1,11 @@
 /**
+ * DEPRECATED (P0-2b, 2026-12-12): script ini memperbarui artikel LIVE lewat
+ * Admin API. Akun bot kini role `automation` dan ditolak guard publish di
+ * Articles.beforeChange. Gunakan alur draf Hermes
+ * (scripts/publish-cms-article.py) + publish manual oleh manusia di panel.
+ */
+
+/**
  * Sinkronisasi isi artikel Markdown -> CMS LIVE (via REST API).
  *
  * Latar belakang: tiga artikel live dibuat oleh `seed.ts` hanya dengan metadata
