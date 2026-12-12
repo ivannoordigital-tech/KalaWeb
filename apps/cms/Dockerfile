@@ -39,6 +39,10 @@ COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 
+# Jangan pernah membawa file .env (berisi PAYLOAD_SECRET, API key, DB password)
+# ke image final. Runtime memakai `env_file: .env` dari docker compose.
+RUN rm -f /app/.env /app/.env.*
+
 USER nextjs
 
 EXPOSE 3000
