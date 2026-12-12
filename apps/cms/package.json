@@ -10,6 +10,7 @@
     "prebuild": "npm run build --workspace=automation-kala",
     "build": "cross-env NODE_OPTIONS=--no-deprecation next build",
     "start": "cross-env NODE_OPTIONS=--no-deprecation next start -p 3005",
+    "test:guard": "cross-env NODE_OPTIONS=--no-deprecation tsx src/scripts/test-automation-guard.ts",
     "seed": "cross-env NODE_OPTIONS=--no-deprecation tsx --env-file=.env src/scripts/seed.ts",
     "seed:homepage": "cross-env NODE_OPTIONS=--no-deprecation tsx --env-file=.env src/scripts/seed-homepage.ts",
     "seed:homepage:force": "cross-env OVERWRITE=true NODE_OPTIONS=--no-deprecation tsx --env-file=.env src/scripts/seed-homepage.ts",
