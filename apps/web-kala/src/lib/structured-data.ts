@@ -228,8 +228,12 @@ export function organizationLogoUrl(site: StructuredDataSite): string {
 }
 
 /**
- * Node Organization/MedicalBusiness. Field opsional hanya dari data
+ * Node Organization/LocalBusiness. Field opsional hanya dari data
  * site/settings yang sudah ada; tidak mengarang harga/rating baru.
+ *
+ * Catatan keputusan bisnis (lihat `docs/adr-002-schema-non-medis.md`):
+ * layanan Kala adalah pijat rekreasi/wellness, bukan entitas medis, sehingga
+ * schema sengaja TIDAK memakai tipe `MedicalBusiness`/`MedicalWebPage`.
  */
 export function buildOrganizationNode(input: {
   site: StructuredDataSite;
@@ -242,7 +246,9 @@ export function buildOrganizationNode(input: {
   const closes = cleanText(settings?.structuredHours?.closes || '') || '17:00';
 
   const node: Record<string, any> = {
-    '@type': ['Organization', 'MedicalBusiness', 'HealthAndBeautyBusiness'],
+    // LocalBusiness rekreasional/wellness. Tanpa MedicalBusiness, tanpa
+    // subtipe yang mengklaim kompetensi medis.
+    '@type': ['Organization', 'LocalBusiness'],
     '@id': organizationId(site),
     name: cleanText(site?.name) || siteConfig.name,
     legalName: siteConfig.legalName,
@@ -568,7 +574,7 @@ export interface ArticleGraphInput {
   site: StructuredDataSite;
   settings?: StructuredDataSettings;
   canonical: string;
-  /** Judul SEO (metaTitle) untuk nama MedicalWebPage. */
+  /** Judul SEO (metaTitle) untuk nama WebPage. */
   title: string;
   /** Headline BlogPosting: teks H1 artikel (bukan metaTitle). */
   headline: string;
@@ -586,7 +592,7 @@ export interface ArticleGraphInput {
   keywords?: string[];
 }
 
-/** Graph artikel: Organization, Person (bila profil ada), MedicalWebPage, BlogPosting, BreadcrumbList, FAQPage (bila ada). */
+/** Graph artikel: Organization, Person (bila profil ada), WebPage, BlogPosting, BreadcrumbList, FAQPage (bila ada). */
 export function buildArticleGraph(input: ArticleGraphInput): Record<string, any> {
   const { site } = input;
   const canonical = absCanonical(input.canonical, site);
@@ -598,7 +604,8 @@ export function buildArticleGraph(input: ArticleGraphInput): Record<string, any>
   const categoryAbs = absUrl(input.categoryUrl, site);
 
   const webpage: Record<string, any> = {
-    '@type': 'MedicalWebPage',
+    /* WebPage biasa, bukan MedicalWebPage: konten bersifat edukasi/rekreasi. */
+    '@type': 'WebPage',
     '@id': webpageId,
     url: canonical,
     name: cleanText(input.title) || cleanText(input.headline),

@@ -464,7 +464,7 @@ if (runSchemaPhase) {
     }
 
     // Tidak ada node singleton ganda.
-    for (const singleton of ['Organization', 'WebSite', 'MedicalWebPage', 'BlogPosting', 'BreadcrumbList', 'FAQPage']) {
+    for (const singleton of ['Organization', 'WebSite', 'WebPage', 'BlogPosting', 'BreadcrumbList', 'FAQPage']) {
       const count = nodes.filter((node) => hasType(node, singleton)).length;
       if (count > 1) fail(rel, `node ${singleton} muncul ${count} kali (schema ganda)`);
     }
@@ -522,13 +522,13 @@ if (runSchemaPhase) {
       if (scripts.length !== 1 || !Array.isArray(parsedList[0]?.['@graph'])) {
         fail(rel, 'artikel harus tepat 1 script JSON-LD berisi @graph');
       }
-      for (const requiredType of ['Organization', 'MedicalWebPage', 'BlogPosting', 'BreadcrumbList']) {
+      for (const requiredType of ['Organization', 'WebPage', 'BlogPosting', 'BreadcrumbList']) {
         if (!nodes.some((node) => hasType(node, requiredType))) fail(rel, `artikel kekurangan node ${requiredType}`);
       }
       const posting = nodes.find((node) => hasType(node, 'BlogPosting'));
-      const webpage = nodes.find((node) => hasType(node, 'MedicalWebPage'));
+      const webpage = nodes.find((node) => hasType(node, 'WebPage'));
       if (posting && webpage && posting.mainEntityOfPage?.['@id'] !== webpage['@id']) {
-        fail(rel, 'BlogPosting.mainEntityOfPage harus menunjuk MedicalWebPage di graph yang sama');
+        fail(rel, 'BlogPosting.mainEntityOfPage harus menunjuk WebPage di graph yang sama');
       }
       if (posting) {
         const h1 = h1TextOf(html);

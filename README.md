@@ -55,8 +55,8 @@ Konten dikelola melalui **Astro Content Collections** dengan validasi skema fron
 - **Sitemap XML:** Otomatis digenerasi ke `/sitemap-index.xml` dan `/sitemap-0.xml`.
 - **`robots.txt`:** Mengizinkan Googlebot, Bingbot, dan AI Crawlers (GPTBot, PerplexityBot, ClaudeBot), serta mengecualikan halaman sementara dan 404.
 - **Schema JSON-LD Terintegrasi:**
-  - `MedicalBusiness` & `HealthAndBeautyBusiness` di beranda dengan area layanan, jam buka, koordinat Waru Sidoarjo, dan daftar harga resmi yang cocok 100% dengan teks halaman.
-  - `MedicalWebPage` & `BreadcrumbList` pada setiap artikel blog.
+  - `LocalBusiness` di beranda dengan area layanan, jam buka, koordinat Waru Sidoarjo, dan daftar harga resmi yang cocok 100% dengan teks halaman. **Tanpa `MedicalBusiness`** — lihat `docs/adr-002-schema-non-medis.md`.
+  - `WebPage` & `BreadcrumbList` pada setiap artikel blog (bukan `MedicalWebPage`).
 - **`llms.txt`:** Profil ringkas entitas Kala untuk mesin pencari AI (Perplexity, ChatGPT, Gemini).
 
 ### E. WhatsApp Lead Attribution & Click Tracker
@@ -151,7 +151,7 @@ KalaWeb/
             │   ├── FeaturedServices.astro# Menu layanan dengan link ke /layanan/
             │   ├── Footer.astro
             │   ├── Hero.astro
-            │   ├── JsonLd.astro          # Schema MedicalBusiness, Service, Person, Article
+            │   ├── JsonLd.astro          # Schema LocalBusiness, Service, Person, Article
             │   ├── MobileStickyBar.astro # Sticky bottom CTA bar mobile
             │   ├── Navbar.astro
             │   ├── SEO.astro
