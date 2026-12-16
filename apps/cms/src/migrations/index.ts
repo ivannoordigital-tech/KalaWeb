@@ -16,6 +16,8 @@ import * as migration_20261211_130000_add_article_array_uuid from './20261211_13
 import * as migration_20261211_140000_add_newsletter_locked_rel from './20261211_140000_add_newsletter_locked_rel';
 import * as migration_20261211_150000_fix_article_version_array_tables from './20261211_150000_fix_article_version_array_tables';
 import * as migration_20261211_160000_article_text_fields from './20261211_160000_article_text_fields';
+import * as migration_20261216_120000_midwife_optional_fields from './20261216_120000_midwife_optional_fields';
+import * as migration_20261216_130000_drop_legacy_reviewer_columns from './20261216_130000_drop_legacy_reviewer_columns';
 
 export const migrations = [
   {
@@ -107,5 +109,15 @@ export const migrations = [
     up: migration_20261211_160000_article_text_fields.up,
     down: migration_20261211_160000_article_text_fields.down,
     name: '20261211_160000_article_text_fields',
+  },
+  {
+    up: migration_20261216_120000_midwife_optional_fields.up,
+    down: migration_20261216_120000_midwife_optional_fields.down,
+    name: '20261216_120000_midwife_optional_fields',
+  },
+  {
+    up: migration_20261216_130000_drop_legacy_reviewer_columns.up,
+    down: migration_20261216_130000_drop_legacy_reviewer_columns.down,
+    name: '20261216_130000_drop_legacy_reviewer_columns',
   },
 ];

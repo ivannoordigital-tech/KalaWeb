@@ -110,6 +110,42 @@ export const Articles: CollectionConfig = {
           data.updatedDate = new Date().toISOString()
         }
 
+        // Penulis otomatis mengikuti profil bidan terpilih (relasi authorMidwife):
+        // nama byline dan gelar diambil dari dokumen midwives agar tidak perlu
+        // edit teks manual per artikel. Bila relasi kosong, teks author/title
+        // yang sudah ada dipertahankan apa adanya (tidak ditimpa kosong).
+        const authorRel = (data as any)?.authorMidwife
+        const authorRelId =
+          authorRel && typeof authorRel === 'object' ? authorRel.id : authorRel
+        if (authorRelId != null && authorRelId !== '') {
+          try {
+            const midwife: any = await req.payload.findByID({
+              collection: 'midwives',
+              id: authorRelId,
+              depth: 0,
+              overrideAccess: true,
+            })
+            if (midwife?.name) {
+              data.author = midwife.name
+            }
+            const midwifeTitle =
+              typeof midwife?.title === 'string' ? midwife.title.trim() : ''
+            if (midwifeTitle) {
+              data.authorTitle = midwife.title
+            } else if ((originalDoc as any)?.authorTitle) {
+              data.authorTitle = (originalDoc as any).authorTitle
+            } else if (!String((data as any).authorTitle || '').trim()) {
+              data.authorTitle = 'Bidan'
+            }
+          } catch (err) {
+            // Relasi tidak valid ditangani validasi field Payload; jangan crash.
+            req.payload.logger.warn(
+              { err },
+              '[Articles] Gagal mengambil profil bidan penulis dari authorMidwife',
+            )
+          }
+        }
+
         // DAT-008: Cegah overwrite antar editor (Optimistic Lock)
         if (originalDoc?.updatedAt && (data as any)?._expectedUpdatedAt) {
           const originalTime = new Date(originalDoc.updatedAt).getTime()
@@ -354,17 +390,17 @@ export const Articles: CollectionConfig = {
               label: 'Nama Penulis (Bidan Ber-STR)',
               admin: {
                 description:
-                  'Otomatis mengikuti akun yang sedang login. Ubah hanya jika artikel ditulis oleh orang lain.',
+                  'Otomatis diisi dari relasi "Bidan Penulis (Relasi Profil)" bila dipilih; bila tidak, mengikuti akun yang sedang login. Ubah hanya jika artikel ditulis oleh orang lain.',
               },
             },
-            // Disimpan untuk kompatibilitas data & otomasi, tidak ditampilkan di form.
             {
               name: 'authorMidwife',
               type: 'relationship',
               relationTo: 'midwives',
-              label: 'Pilih Bidan Penulis (Opsional)',
+              label: 'Bidan Penulis (Relasi Profil)',
               admin: {
-                hidden: true,
+                description:
+                  'Nama penulis, gelar, byline, dan schema mengikuti profil /bidan/{slug}/. Kosongkan bila penulis belum punya profil.',
               },
             },
             {

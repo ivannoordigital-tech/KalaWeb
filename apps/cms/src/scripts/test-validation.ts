@@ -341,9 +341,10 @@ assert('Field reviewedAt dihapus (rev doc2)', !hasReviewedAt);
 assert('Articles memiliki field tags teks (rev doc2)', articleFieldNames.includes('tags'));
 assert('Articles memiliki field quickSummary teks (rev doc2)', articleFieldNames.includes('quickSummary'));
 assert(
-  'Tab penulis hanya menampilkan field author',
+  'Tab penulis menampilkan field author & authorMidwife (authorTitle tetap hidden/otomatis)',
   Boolean(advancedTab) &&
-    (advancedTab.fields || []).filter((f: any) => !f?.admin?.hidden).map((f: any) => f.name).join(',') === 'author'
+    (advancedTab.fields || []).filter((f: any) => !f?.admin?.hidden).map((f: any) => f.name).join(',') ===
+      'author,authorMidwife'
 );
 
 // --- 4. Pengujian Blok Basic Page Builder (Section, Heading, Image, dst.) ---

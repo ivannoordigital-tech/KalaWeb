@@ -249,9 +249,12 @@ export interface Article {
    */
   keywords?: string | null;
   /**
-   * Otomatis mengikuti akun yang sedang login. Ubah hanya jika artikel ditulis oleh orang lain.
+   * Otomatis diisi dari relasi "Bidan Penulis (Relasi Profil)" bila dipilih; bila tidak, mengikuti akun yang sedang login. Ubah hanya jika artikel ditulis oleh orang lain.
    */
   author: string;
+  /**
+   * Nama penulis, gelar, byline, dan schema mengikuti profil /bidan/{slug}/. Kosongkan bila penulis belum punya profil.
+   */
   authorMidwife?: (number | null) | Midwife;
   authorTitle: string;
   /**
@@ -483,13 +486,13 @@ export interface Midwife {
    */
   name: string;
   /**
-   * Contoh: S.Tr.Keb, Bdn
+   * Boleh kosong. Bila kosong, halaman profil /bidan/{slug}/ dan /tim-bidan/ menyembunyikan badge gelar. Contoh: S.Tr.Keb, Bdn
    */
-  title: string;
+  title?: string | null;
   /**
-   * Bukti legalitas nakes resmi Kemenkes untuk membangun otoritas medis (E-E-A-T) di Google dan foreign key bot klinik.
+   * Boleh kosong; bila kosong badge STR disembunyikan di website. Bukti legalitas nakes resmi Kemenkes untuk membangun otoritas medis (E-E-A-T) di Google dan foreign key bot klinik.
    */
-  strNumber: string;
+  strNumber?: string | null;
   /**
    * Unggah foto profil seragam bidan (resolusi tajam, rasio 1:1 atau 3:4).
    */
@@ -508,9 +511,9 @@ export interface Midwife {
       }[]
     | null;
   /**
-   * Komitmen pelayanan hangat tanpa mom-shaming kepada Bunda dan si kecil.
+   * Boleh kosong; bila kosong halaman profil menampilkan biodata yang tersedia saja. Komitmen pelayanan hangat tanpa mom-shaming kepada Bunda dan si kecil.
    */
-  bio: string;
+  bio?: string | null;
   /**
    * Huruf kecil dan strip. Contoh: bidan-annisa
    */

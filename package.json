@@ -13,6 +13,7 @@
     "build": "npm run build --workspace=web-kala",
     "build:cms": "npm run build --workspace=cms-kala",
     "set:superadmin": "npm run set:superadmin --workspace=cms-kala",
+    "sync:bidan-yusi": "npm run sync:bidan-yusi --workspace=cms-kala",
     "audit:seo": "node scripts/audit-seo.mjs",
     "test:role": "npm run test:role --workspace=cms-kala",
     "test:validation": "npm run test:validation --workspace=cms-kala",

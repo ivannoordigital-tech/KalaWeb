@@ -30,7 +30,6 @@ interface Frontmatter {
   heroImage?: string;
   heroImageAlt?: string;
   keywords?: string[];
-  medicalReviewer?: string;
   seo?: {
     metaTitle?: string;
     metaDescription?: string;

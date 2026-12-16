@@ -24,6 +24,7 @@
     "migrate:landing:publish": "cross-env NODE_OPTIONS=--no-deprecation tsx --env-file=.env src/scripts/migrate-landing-pages.ts --publish",
     "migrate:page-content": "cross-env NODE_OPTIONS=--no-deprecation tsx --env-file=.env src/scripts/migrate-page-content.ts",
     "set:superadmin": "cross-env NODE_OPTIONS=--no-deprecation tsx --env-file=.env src/scripts/set-superadmin.ts",
+    "sync:bidan-yusi": "cross-env NODE_OPTIONS=--no-deprecation tsx --env-file-if-exists=.env src/scripts/sync-bidan-yusi.ts",
     "audit:backfill": "cross-env NODE_OPTIONS=--no-deprecation tsx --env-file=.env src/scripts/audit-backfill.ts",
     "audit:publish": "cross-env NODE_OPTIONS=--no-deprecation tsx --env-file=.env src/scripts/audit-publish.ts",
     "fix:live-articles": "cross-env NODE_OPTIONS=--no-deprecation tsx --env-file=.env src/scripts/fix-live-articles.ts",
