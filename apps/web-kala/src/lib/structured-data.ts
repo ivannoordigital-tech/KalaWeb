@@ -267,6 +267,14 @@ export function buildOrganizationNode(input: {
       },
     ],
     areaServed: areaServedNodes(areaNames(settings)),
+    // Bisnis homecare tanpa alamat publik: cukup locality/region/country
+    // (bukan alamat fiktif). Lengkapi streetAddress bila nanti tersedia.
+    address: {
+      '@type': 'PostalAddress',
+      addressLocality: 'Surabaya',
+      addressRegion: 'Jawa Timur',
+      addressCountry: 'ID',
+    },
     geo: {
       '@type': 'GeoCoordinates',
       latitude: siteConfig.geo.latitude,
