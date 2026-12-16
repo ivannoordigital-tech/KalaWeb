@@ -4,7 +4,9 @@ import WhatsAppButton from '../components/WhatsAppButton.astro';
 import BlockRenderer from '../components/blocks/BlockRenderer.astro';
 import { allowFallback, fetchPayloadPages, mediaUrl, mediaAlt, type PayloadPage } from '../lib/payload';
 import { getSiteConfig } from '../lib/site';
-import { renderLexicalToHtml } from '../lib/lexical';
+import { normalizePageUrl, pageHref } from '../lib/url';
+import { extractFaqItems, renderLexicalToHtml } from '../lib/lexical';
+import { buildPageGraph, collectFaqsFromLayout } from '../lib/structured-data';
 
 export async function getStaticPaths() {
   const site = await getSiteConfig();
@@ -75,17 +77,30 @@ const site = await getSiteConfig();
 
 const breadcrumbs = [
   { name: 'Beranda', url: '/' },
-  { name: page.title, url: `/${page.slug}` },
+  { name: page.title, url: pageHref(`/${page.slug}`) },
 ];
 
 const resolvedTitle = page.seo?.metaTitle || `${page.title} | ${site.name}`;
 const resolvedDesc = page.description || site.seo.defaultDescription;
-const resolvedCanonical = page.seo?.canonicalUrl || `${site.baseUrl}/${page.slug}`;
+const resolvedCanonical = normalizePageUrl(page.seo?.canonicalUrl || `/${page.slug}`, site.baseUrl);
 const resolvedOgImage = mediaUrl(page.seo?.ogImage?.url || page.heroImage?.url, '/images/hero-baby.jpg');
 
-const renderedHtml = renderLexicalToHtml(page.content);
+const renderedHtml = renderLexicalToHtml(page.content, site.baseUrl);
 const isCanvas = page.pageLayout === 'canvas';
 const isFullWidth = page.pageLayout === 'full_width';
+
+// FAQPage hanya bila blok FAQ benar-benar tampil di halaman ini.
+const renderedFaqs = page.layout?.length
+  ? collectFaqsFromLayout(page.layout)
+  : extractFaqItems(page.content);
+const pageGraph = buildPageGraph({
+  site,
+  canonical: resolvedCanonical,
+  title: resolvedTitle,
+  description: resolvedDesc,
+  breadcrumbs: isCanvas ? undefined : breadcrumbs,
+  faqs: renderedFaqs,
+});
 ---
 
 <BaseLayout
@@ -94,7 +109,7 @@ const isFullWidth = page.pageLayout === 'full_width';
   canonical={resolvedCanonical}
   image={resolvedOgImage}
   noindex={page.seo?.noIndex || site.seo.robots === 'noindex'}
-  breadcrumbs={isCanvas ? undefined : breadcrumbs}
+  structuredData={pageGraph}
   pageLayout={page.pageLayout || 'default'}>
   {page.layout && page.layout.length > 0 ? (
     <div class={isFullWidth || isCanvas ? 'w-full' : ''}>

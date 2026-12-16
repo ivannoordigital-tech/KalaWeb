@@ -77,8 +77,13 @@ export interface PayloadArticle {
   description: string;
   pubDate: string;
   updatedDate: string;
+  publishedAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
   author: string;
   authorTitle: string;
+  /** Relasi penulis ke koleksi Midwives (Fase 4 CMS); belum tentu ada di data lama. */
+  authorMidwife?: PayloadMidwife | string | number | null;
   category: string;
   heroImage?: {
     url?: string;
@@ -164,10 +169,14 @@ export interface PayloadMidwife {
   experienceYears?: number;
   specialties?: Array<{ specialty: string }>;
   bio: string;
-  photo?: {
-    url?: string;
-    alt?: string;
-  };
+  photo?:
+    | string
+    | {
+        url?: string;
+        alt?: string;
+      };
+  /** Status aktif bidan di CMS (daftar yang di-fetch sudah difilter active=true). */
+  active?: boolean;
 }
 
 export interface PayloadRedirect {

@@ -1,7 +1,10 @@
 ---
 import BaseLayout from './BaseLayout.astro';
 import WhatsAppButton from '../components/WhatsAppButton.astro';
-import { mediaUrl, PAYLOAD_URL } from '../lib/payload';
+import { mediaUrl, PAYLOAD_URL, type PayloadMidwife } from '../lib/payload';
+import { getSiteConfig } from '../lib/site';
+import { normalizePageUrl, pageHref } from '../lib/url';
+import { buildArticleGraph } from '../lib/structured-data';
 import { articleCategoryLabel, type ArticleHeading, type RelatedArticleInput } from '../lib/blog';
 import type { FaqItem } from '../lib/lexical';
 
@@ -45,11 +48,16 @@ interface Props {
   relatedPosts?: RelatedArticleInput[];
   faqItems?: FaqItem[];
   authorHref?: string;
+  /** Profil midwife penulis yang ter-resolve dari CMS; null bila belum ada profil. */
+  authorMidwife?: PayloadMidwife | null;
+  /** Citation eksternal otomatis dari konten artikel (builder yang mengisi). */
+  citations?: string[];
   promo?: PromoSlot | null;
 }
 
-const { entry, contentHtml, previewBanner = false, headings = [], readingMinutes, relatedPosts = [], faqItems = [], authorHref, promo } = Astro.props;
+const { entry, contentHtml, previewBanner = false, headings = [], readingMinutes, relatedPosts = [], faqItems = [], authorHref, authorMidwife = null, citations = [], promo } = Astro.props;
 const { data, slug } = entry;
+const site = await getSiteConfig();
 
 // Determine specific refCode and message per article
 let artRefCode = 'KALA-ART';
@@ -79,12 +87,7 @@ const formattedUpdateDate = new Intl.DateTimeFormat('id-ID', {
 }).format(data.updatedDate);
 
 const categoryLabel = articleCategoryLabel(data.category);
-
-const breadcrumbs = [
-  { name: 'Beranda', url: '/' },
-  { name: 'Blog Edukasi', url: '/blog' },
-  { name: categoryLabel, url: `/blog?kategori=${data.category}` },
-];
+const categoryUrl = pageHref(`/blog?kategori=${data.category}`);
 
 const resolvedOgImage = typeof data.seo?.ogImage === 'object' && data.seo?.ogImage !== null
   ? (data.seo.ogImage.url || data.heroImage)
@@ -92,32 +95,54 @@ const resolvedOgImage = typeof data.seo?.ogImage === 'object' && data.seo?.ogIma
     ? data.seo.ogImage
     : data.heroImage;
 
-const resolvedCanonical = data.seo?.canonicalUrl || `https://kalababyspa.com/blog/${slug}`;
+const normalizedCanonical = normalizePageUrl(data.seo?.canonicalUrl || `/blog/${slug}`, site.baseUrl);
+const resolvedCanonical = normalizedCanonical.startsWith('/')
+  ? `${site.baseUrl.replace(/\/+$/, '')}${normalizedCanonical}`
+  : normalizedCanonical;
 const finalOgImage = mediaUrl(resolvedOgImage, '/images/og-kala-homecare.png');
 const articleHeroImage = mediaUrl(data.heroImage);
 
+const authorDisplayName = authorMidwife?.name || data.author;
 const authorInitials =
-  data.author
+  authorDisplayName
     .split(/\s+/)
     .filter((word) => /[A-Za-z]/.test(word))
     .slice(0, 2)
     .map((word) => word[0].toUpperCase())
     .join('') || 'K';
+const authorPhotoUrl = authorMidwife?.photo ? mediaUrl(authorMidwife.photo as any) : '';
+const authorStrNumber = String(authorMidwife?.strNumber || '').trim();
+const authorProfileHref = authorMidwife?.slug ? pageHref(`/bidan/${authorMidwife.slug}`) : undefined;
 
 const quickSummaryPoints = (data.quickSummary || []).map((point) => String(point).trim()).filter(Boolean);
 const articleTags = (data.tags || []).map((tag) => String(tag).trim()).filter(Boolean);
 
-const faqJsonLd = faqItems.length > 0
-  ? {
-      '@context': 'https://schema.org',
-      '@type': 'FAQPage',
-      mainEntity: faqItems.map((item) => ({
-        '@type': 'Question',
-        name: item.question,
-        acceptedAnswer: { '@type': 'Answer', text: item.answer },
-      })),
-    }
-  : null;
+// Satu graph artikel lewat builder terpusat; preview tidak memasang schema publik.
+const articleGraph = previewBanner
+  ? null
+  : buildArticleGraph({
+      site,
+      canonical: resolvedCanonical,
+      title: data.seo?.metaTitle || data.title,
+      headline: data.title,
+      description: data.description,
+      image: finalOgImage,
+      datePublished: data.pubDate,
+      dateModified: data.updatedDate,
+      authorName: authorDisplayName,
+      authorMidwife,
+      articleSection: categoryLabel,
+      categoryUrl,
+      breadcrumbs: [
+        { name: 'Beranda', url: '/' },
+        { name: 'Blog Edukasi', url: pageHref('/blog') },
+        { name: categoryLabel, url: categoryUrl },
+        { name: data.title, url: resolvedCanonical },
+      ],
+      faqs: faqItems,
+      citations,
+      keywords: data.keywords,
+    });
 
 const shareUrl = resolvedCanonical;
 const shareText = encodeURIComponent(`${data.title} ${shareUrl}`);
@@ -134,22 +159,10 @@ const shareText = encodeURIComponent(`${data.title} ${shareUrl}`);
   author={data.author}
   keywords={data.keywords}
   noindex={data.seo?.noIndex || false}
-  schemaType="article"
-  articleData={{
-    title: data.seo?.metaTitle || data.title,
-    description: data.description,
-    pubDate: data.pubDate,
-    updatedDate: data.updatedDate,
-    author: data.author,
-    authorTitle: data.authorTitle,
-    url: resolvedCanonical,
-    heroImage: finalOgImage,
-  }}
-  breadcrumbs={breadcrumbs}
+  structuredData={articleGraph}
   showFloatingWa={false}
   showMobileStickyBar={false}
 >
-  {faqJsonLd && <script type="application/ld+json" set:html={JSON.stringify(faqJsonLd)} />}
 
   <article class="py-10 md:py-14 bg-[#FFF9F4]">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -165,9 +178,9 @@ const shareText = encodeURIComponent(`${data.title} ${shareUrl}`);
       <nav class="flex items-center gap-2 text-sm text-[#86675A] mb-8 overflow-x-auto whitespace-nowrap" aria-label="Breadcrumb">
         <a href="/" class="underline underline-offset-4 hover:text-[#B3471E] transition-colors">Beranda</a>
         <span aria-hidden="true">/</span>
-        <a href="/blog" class="underline underline-offset-4 hover:text-[#B3471E] transition-colors">Blog</a>
+        <a href={pageHref('/blog')} class="underline underline-offset-4 hover:text-[#B3471E] transition-colors">Blog</a>
         <span aria-hidden="true">/</span>
-        <a href={`/blog?kategori=${data.category}`} class="underline underline-offset-4 hover:text-[#B3471E] transition-colors">{categoryLabel}</a>
+        <a href={pageHref(`/blog?kategori=${data.category}`)} class="underline underline-offset-4 hover:text-[#B3471E] transition-colors">{categoryLabel}</a>
       </nav>
 
       <!-- Article Header: desktop judul/detail di kiri, gambar utama di kanan (tinggi seimbang, center). Mobile menumpuk. -->
@@ -183,9 +196,9 @@ const shareText = encodeURIComponent(`${data.title} ${shareUrl}`);
               {authorInitials}
             </span>
             {authorHref ? (
-              <a href={authorHref} class="font-semibold underline underline-offset-4 hover:text-[#B3471E]">{data.author}</a>
+              <a href={pageHref(authorHref)} class="font-semibold underline underline-offset-4 hover:text-[#B3471E]">{authorDisplayName}</a>
             ) : (
-              <span class="font-semibold">{data.author}</span>
+              <span class="font-semibold">{authorDisplayName}</span>
             )}
             <span aria-hidden="true">·</span>
             <span>{formattedPubDate}</span>
@@ -220,7 +233,7 @@ const shareText = encodeURIComponent(`${data.title} ${shareUrl}`);
         <!-- Left Sidebar (desktop): pencarian artikel + Table of Contents sticky -->
         <aside class="hidden lg:block">
           <div class="sticky top-24 space-y-8">
-            <form action="/blog" method="get" role="search">
+            <form action={pageHref('/blog')} method="get" role="search">
               <label for="article-search" class="block text-xs font-bold tracking-widest text-[#86675A] mb-2">Cari artikel</label>
               <div class="flex overflow-hidden rounded-xl border border-[#E5DAC6] bg-white focus-within:border-[#0E733D]">
                 <input
@@ -302,29 +315,53 @@ const shareText = encodeURIComponent(`${data.title} ${shareUrl}`);
           {articleTags.length > 0 && (
             <div class="mt-10 flex flex-wrap gap-2">
               {articleTags.map((tag) => (
-                <a href={`/blog?cari=${encodeURIComponent(tag)}`} class="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full bg-[#FFEFE5] text-[#B3471E] border border-[#F6DCCD] hover:bg-[#B3471E] hover:text-white transition-all">
+                <a href={pageHref(`/blog?cari=${encodeURIComponent(tag)}`)} class="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full bg-[#FFEFE5] text-[#B3471E] border border-[#F6DCCD] hover:bg-[#B3471E] hover:text-white transition-all">
                   {tag}
                 </a>
               ))}
             </div>
           )}
 
-          <!-- Midwife Author Bio Box -->
+          <!-- Author Bio Box: data CMS bila profil penulis ter-resolve; tanpa klaim karangan bila belum ada. -->
           <div class="mt-12 p-6 sm:p-8 rounded-3xl bg-white border border-[#F6DCCD] shadow-sm">
             <div class="flex flex-col sm:flex-row items-start sm:items-center gap-5">
-              <div class="w-16 h-16 rounded-2xl bg-[#FFEFE5] text-[#B3471E] flex items-center justify-center font-bold text-2xl flex-shrink-0 border border-[#F6DCCD]" aria-hidden="true">
-                {authorInitials}
+              <div class="w-16 h-16 rounded-2xl bg-[#FFEFE5] text-[#B3471E] flex items-center justify-center font-bold text-2xl flex-shrink-0 border border-[#F6DCCD] overflow-hidden" aria-hidden="true">
+                {authorPhotoUrl ? (
+                  <img src={authorPhotoUrl} alt={authorDisplayName} class="w-full h-full object-cover" loading="lazy" />
+                ) : (
+                  authorInitials
+                )}
               </div>
               <div>
                 <div class="flex items-center gap-2 flex-wrap mb-1">
-                  <h3 class="font-brand font-bold text-lg text-[#4B2E22]">{data.author}</h3>
-                  <span class="text-xs px-2.5 py-0.5 bg-[#FFEFE5] text-[#B3471E] rounded-full font-semibold border border-[#F6DCCD]">
-                    Bidan Resmi Ber-STR
-                  </span>
+                  {authorProfileHref ? (
+                    <h3 class="font-brand font-bold text-lg text-[#4B2E22]"><a href={authorProfileHref} class="underline underline-offset-4 hover:text-[#B3471E]">{authorDisplayName}</a></h3>
+                  ) : (
+                    <h3 class="font-brand font-bold text-lg text-[#4B2E22]">{authorDisplayName}</h3>
+                  )}
+                  {authorStrNumber && (
+                    <span class="text-xs px-2.5 py-0.5 bg-[#FFEFE5] text-[#B3471E] rounded-full font-semibold border border-[#F6DCCD]">
+                      Bidan Resmi Ber-STR
+                    </span>
+                  )}
                 </div>
-                <p class="text-xs sm:text-sm text-[#86675A] leading-relaxed">
-                  Praktisi kebidanan profesional di Kala Moms and Baby Spa dengan peminatan stimulasi taktil newborn, manajemen laktasi, dan pendampingan masa nifas tanpa mom-shaming di area Surabaya & Sidoarjo.
-                </p>
+                {authorMidwife?.title && (
+                  <p class="text-xs font-semibold text-[#B3471E] mb-1">{authorMidwife.title}</p>
+                )}
+                {!authorMidwife && data.authorTitle && (
+                  <p class="text-xs font-semibold text-[#B3471E] mb-1">{data.authorTitle}</p>
+                )}
+                {authorMidwife?.bio && (
+                  <p class="text-xs sm:text-sm text-[#86675A] leading-relaxed">{authorMidwife.bio}</p>
+                )}
+                {authorStrNumber && (
+                  <p class="text-xs text-[#86675A] mt-1">STR: <span class="font-mono font-bold text-[#4B2E22]">{authorStrNumber}</span></p>
+                )}
+                {authorProfileHref && (
+                  <p class="mt-2">
+                    <a href={authorProfileHref} class="text-xs font-bold text-[#B3471E] underline underline-offset-4 hover:text-[#A3431F]">Lihat profil</a>
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -339,7 +376,7 @@ const shareText = encodeURIComponent(`${data.title} ${shareUrl}`);
                 <h3 class="font-brand font-bold text-xl leading-snug mb-2.5">{promo.title}</h3>
                 {promo.text && <p class="text-sm text-white/80 leading-relaxed mb-5">{promo.text}</p>}
                 {promo.ctaUrl && (
-                  <a href={promo.ctaUrl} class="block text-center rounded-full bg-white text-[#10372A] font-bold text-sm px-5 py-3 hover:bg-emerald-50 transition-colors">
+                  <a href={pageHref(promo.ctaUrl)} class="block text-center rounded-full bg-white text-[#10372A] font-bold text-sm px-5 py-3 hover:bg-emerald-50 transition-colors">
                     {promo.ctaLabel || 'Lihat layanan'}
                   </a>
                 )}
@@ -352,10 +389,10 @@ const shareText = encodeURIComponent(`${data.title} ${shareUrl}`);
                   Tindakan langsung ditangani bidan ber-STR di kenyamanan rumah Bunda tanpa antre.
                 </p>
                 <div class="flex flex-wrap gap-2">
-                  <a href="/layanan/baby-newborn" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-full bg-[#FFEFE5] text-[#B3471E] border border-[#F6DCCD] hover:bg-[#B3471E] hover:text-white transition-all">👶 Pijat Ceria Newborn</a>
-                  <a href="/layanan/bundle-duo" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-full bg-[#FFEFE5] text-[#B3471E] border border-[#F6DCCD] hover:bg-[#B3471E] hover:text-white transition-all">🤱 Kala Bundle Duo</a>
-                  <a href="/layanan/bundle-selapan" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-full bg-[#FFEFE5] text-[#B3471E] border border-[#F6DCCD] hover:bg-[#B3471E] hover:text-white transition-all">✂️ Paket Cukur & Selapanan</a>
-                  <a href="/layanan" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-full bg-[#FAF6F0] text-[#4B2E22] border border-[#E5DAC6] hover:bg-[#E5DAC6] transition-all">Lihat Semua Layanan →</a>
+                  <a href={pageHref('/layanan/baby-newborn')} class="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-full bg-[#FFEFE5] text-[#B3471E] border border-[#F6DCCD] hover:bg-[#B3471E] hover:text-white transition-all">👶 Pijat Ceria Newborn</a>
+                  <a href={pageHref('/layanan/bundle-duo')} class="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-full bg-[#FFEFE5] text-[#B3471E] border border-[#F6DCCD] hover:bg-[#B3471E] hover:text-white transition-all">🤱 Kala Bundle Duo</a>
+                  <a href={pageHref('/layanan/bundle-selapan')} class="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-full bg-[#FFEFE5] text-[#B3471E] border border-[#F6DCCD] hover:bg-[#B3471E] hover:text-white transition-all">✂️ Paket Cukur & Selapanan</a>
+                  <a href={pageHref('/layanan')} class="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-full bg-[#FAF6F0] text-[#4B2E22] border border-[#E5DAC6] hover:bg-[#E5DAC6] transition-all">Lihat Semua Layanan →</a>
                 </div>
               </div>
             )}
@@ -438,11 +475,11 @@ const shareText = encodeURIComponent(`${data.title} ${shareUrl}`);
               <p class="text-[11px] font-bold tracking-widest text-[#0E733D] mb-1.5">// LANJUT MEMBACA</p>
               <h2 class="font-brand font-bold text-2xl sm:text-3xl text-[#4B2E22] leading-tight">Artikel yang mungkin Anda suka</h2>
             </div>
-            <a href="/blog" class="shrink-0 text-sm font-bold text-[#4B2E22] underline underline-offset-4 hover:text-[#B3471E]">Semua artikel →</a>
+            <a href={pageHref('/blog')} class="shrink-0 text-sm font-bold text-[#4B2E22] underline underline-offset-4 hover:text-[#B3471E]">Semua artikel →</a>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {relatedPosts.map((post) => (
-              <a href={`/blog/${post.slug}`} class="group block">
+              <a href={pageHref(`/blog/${post.slug}`)} class="group block">
                 <span class="block aspect-[16/9] overflow-hidden rounded-2xl border border-[#F6DCCD] bg-[#FFEFE5]">
                   {post.heroImage && (
                     <img src={post.heroImage} alt={post.heroImageAlt || post.title} class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy" />
@@ -463,10 +500,10 @@ const shareText = encodeURIComponent(`${data.title} ${shareUrl}`);
 
       <!-- Back to Blog Navigation -->
       <div class="mt-12 pt-6 border-t border-[#F6DCCD] flex items-center justify-between text-sm">
-        <a href="/blog" class="font-bold text-[#B3471E] hover:underline flex items-center gap-1">
+        <a href={pageHref('/blog')} class="font-bold text-[#B3471E] hover:underline flex items-center gap-1">
           ← Kembali ke Semua Artikel
         </a>
-        <a href="/#layanan" class="font-bold text-[#4B2E22] hover:text-[#B3471E]">
+        <a href={pageHref('/#layanan')} class="font-bold text-[#4B2E22] hover:text-[#B3471E]">
           Lihat Menu Layanan Homecare →
         </a>
       </div>

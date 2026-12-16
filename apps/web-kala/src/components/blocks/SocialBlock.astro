@@ -1,4 +1,7 @@
 ---
+import { siteConfig } from '../../config/site';
+import { pageHref } from '../../lib/url';
+
 interface Props {
   block: {
     variant: 'icons' | 'share' | 'both';
@@ -68,7 +71,7 @@ const shareLabel = block.shareLabel || 'Bagikan halaman ini';
       <div class="flex flex-wrap items-center justify-center gap-3">
         {items.map((item) => (
           <a
-            href={item.url}
+            href={pageHref(item.url, siteConfig.url)}
             target="_blank"
             rel="noopener noreferrer"
             aria-label={platformLabels[item.platform] || item.platform}

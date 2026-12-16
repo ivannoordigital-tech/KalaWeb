@@ -4,6 +4,7 @@ export const siteConfig = {
   tagline: 'Bunda Juga Berhak Dirawat dan Ditemani 🤍',
   description: 'Layanan perawatan ibu dan bayi di rumah (homecare) oleh bidan profesional ber-STR resmi di area Surabaya dan Sidoarjo. Menghadirkan kenyamanan, higienitas steril, dan pendampingan yang hangat.',
   url: 'https://kalababyspa.com',
+  logoUrl: '/images/logo-icon.webp',
   whatsappNumber: '6285794210526',
   whatsappNumberFormatted: '+62 857-9421-0526',
   instagram: '@kala.babyspa',

@@ -151,24 +151,169 @@ function payloadRedirectsIntegration() {
       'astro:build:done': async ({ dir }) => {
         try {
           const { fetchPayloadRedirects } = await import('./src/lib/payload.ts');
+          const { normalizePagePath } = await import('./src/lib/url.ts');
           const redirects = await fetchPayloadRedirects(siteId || undefined);
           if (redirects && redirects.length > 0) {
             const outPath = path.join(fileURLToPath(dir), '_redirects');
             let content = '';
+            const seenFrom = new Set();
             if (fs.existsSync(outPath)) {
               content = fs.readFileSync(outPath, 'utf-8');
-            }
-            content += '\n# Dynamic redirects managed via Payload CMS\n';
-            for (const r of redirects) {
-              if (r.from && r.to) {
-                content += `${r.from} ${r.to} ${r.type || '301'}\n`;
+              for (const line of content.split(/\r?\n/)) {
+                const trimmed = line.trim();
+                if (!trimmed || trimmed.startsWith('#')) continue;
+                const from = trimmed.split(/\s+/)[0];
+                if (from) seenFrom.add(from);
               }
             }
+
+            // Path root-relative "page-like": tanpa wildcard/splat, bukan
+            // protocol-relative. File dan /api dibiarkan oleh helper.
+            const isPageLike = (value) =>
+              typeof value === 'string' &&
+              value.startsWith('/') &&
+              !value.startsWith('//') &&
+              !value.includes('*') &&
+              !value.includes(':');
+
+            // Target dinormalisasi sama untuk root-relative maupun absolut
+            // same-origin (origin === siteBaseUrl): pathname diberi trailing
+            // slash kanonis agar redirect CMS langsung ke URL final (satu
+            // lompatan, bukan CMS -> tanpa slash -> 308 slash). Target
+            // eksternal (origin berbeda) dibiarkan apa adanya.
+            const normalizeTarget = (value) => {
+              if (isPageLike(value)) return normalizePagePath(value);
+              if (/^https?:\/\//i.test(value)) {
+                try {
+                  const url = new URL(value);
+                  if (url.origin === new URL(siteBaseUrl).origin) {
+                    url.pathname = normalizePagePath(url.pathname);
+                    return url.href;
+                  }
+                } catch {
+                  // URL tidak valid: biarkan apa adanya seperti sebelumnya.
+                }
+              }
+              return value;
+            };
+
+            const appended = [];
+            for (const r of redirects) {
+              if (!r.from || !r.to) continue;
+              const type = r.type || '301';
+              const to = normalizeTarget(r.to);
+
+              const froms = [r.from];
+              if (isPageLike(r.from) && r.from !== '/') {
+                const slashed = normalizePagePath(r.from);
+                if (slashed !== r.from) {
+                  // from tanpa slash: tambahkan varian ber-slash -> CMS langsung.
+                  froms.push(slashed);
+                } else if (r.from.endsWith('/')) {
+                  // from ber-slash: tambahkan varian tanpa slash -> target
+                  // CMS langsung, agar tidak menciptakan 2-hop lewat aturan
+                  // trailing-slash 308 (/x -> /x/ -> target CMS). Syarat
+                  // normalizePagePath(bare) === from memastikan hanya
+                  // path page-like yang divariasikan (bukan /api, file, dsb).
+                  const bare = r.from.slice(0, -1);
+                  if (bare && bare !== '/' && normalizePagePath(bare) === r.from) {
+                    froms.push(bare);
+                  }
+                }
+              }
+
+              for (const from of froms) {
+                if (seenFrom.has(from)) continue;
+                if (from === to) continue;
+                seenFrom.add(from);
+                appended.push(`${from} ${to} ${type}`);
+              }
+            }
+
+            if (appended.length > 0) {
+              if (content && !content.endsWith('\n')) content += '\n';
+              content += '\n# Dynamic redirects managed via Payload CMS\n';
+              content += appended.join('\n') + '\n';
+            }
             fs.writeFileSync(outPath, content, 'utf-8');
-            console.log(`[Redirects] Injected ${redirects.length} dynamic CMS redirects into _redirects.`);
+            console.log(`[Redirects] Injected ${appended.length} dynamic CMS redirects into _redirects.`);
           }
         } catch (err) {
           console.warn('[Redirects] Notice: Failed to sync dynamic redirects during build:', err.message);
+        }
+      },
+    },
+  };
+}
+
+/**
+ * Fase 1: satu lompatan ke URL kanonis trailing slash.
+ *
+ * Memindai dist setelah integrasi lain selesai: setiap direktori yang
+ * memiliki `index.html` (selain root dan `/api/*`) mendapat aturan exact
+ * `/<rel> /<rel>/ 308`. Aturan dan komentar lama di `_redirects` yang sudah
+ * ada dipertahankan; `from` yang sudah ada tidak diduplikasi.
+ */
+function trailingSlashRedirectsIntegration() {
+  return {
+    name: 'trailing-slash-redirects',
+    hooks: {
+      'astro:build:done': async ({ dir }) => {
+        try {
+          const root = fileURLToPath(dir);
+          const outPath = path.join(root, '_redirects');
+          let content = '';
+          const seenFrom = new Set();
+          if (fs.existsSync(outPath)) {
+            content = fs.readFileSync(outPath, 'utf-8');
+            for (const line of content.split(/\r?\n/)) {
+              const trimmed = line.trim();
+              if (!trimmed || trimmed.startsWith('#')) continue;
+              const from = trimmed.split(/\s+/)[0];
+              if (from) seenFrom.add(from);
+            }
+          }
+
+          const pages = [];
+          const walk = (currentDir, relBase) => {
+            let entries;
+            try {
+              entries = fs.readdirSync(currentDir, { withFileTypes: true });
+            } catch {
+              return;
+            }
+            for (const entry of entries) {
+              if (!entry.isDirectory()) continue;
+              if (entry.name.startsWith('_')) continue;
+              const rel = relBase ? `${relBase}/${entry.name}` : entry.name;
+              if (fs.existsSync(path.join(currentDir, entry.name, 'index.html'))) {
+                pages.push(rel);
+              }
+              walk(path.join(currentDir, entry.name), rel);
+            }
+          };
+          walk(root, '');
+          pages.sort();
+
+          const appended = [];
+          for (const rel of pages) {
+            if (!rel || rel === 'api' || rel.startsWith('api/')) continue;
+            const from = `/${rel}`;
+            const to = `/${rel}/`;
+            if (seenFrom.has(from)) continue;
+            seenFrom.add(from);
+            appended.push(`${from} ${to} 308`);
+          }
+
+          if (appended.length > 0) {
+            if (content && !content.endsWith('\n')) content += '\n';
+            content += '\n# Fase 1: trailing slash 308 (satu lompatan ke URL kanonis)\n';
+            content += appended.join('\n') + '\n';
+            fs.writeFileSync(outPath, content, 'utf-8');
+          }
+          console.log(`[TrailingSlash] Added ${appended.length} trailing-slash 308 redirects.`);
+        } catch (err) {
+          console.warn('[TrailingSlash] Notice: Failed to add trailing-slash redirects during build:', err.message);
         }
       },
     },
@@ -179,6 +324,10 @@ function payloadRedirectsIntegration() {
 export default defineConfig({
   site: siteBaseUrl,
   output: 'static',
+  trailingSlash: 'always',
+  build: {
+    format: 'directory',
+  },
   adapter: cloudflare({
     imageService: 'compile',
   }),
@@ -204,53 +353,19 @@ export default defineConfig({
           pathname !== '/home'
         );
       },
-      changefreq: 'weekly',
-      priority: 0.8,
       async serialize(item) {
         const dateMap = await getDynamicDateMap();
-        const urlObj = new URL(item.url);
-        const pathname = urlObj.pathname;
-
-        // Cari tanggal dinamis dari map (berdasarkan URL path)
-        const dynamicDate =
-          dateMap.get(pathname) ||
-          dateMap.get(pathname.replace(/\/$/, '')) ||
-          dateMap.get(pathname.endsWith('/') ? pathname : `${pathname}/`);
-
-        if (pathname === '/' || pathname === '') {
-          item.priority = 1.0;
-          item.changefreq = 'daily';
-          item.lastmod = dynamicDate || new Date();
-        } else if (pathname.startsWith('/blog/')) {
-          item.priority = 0.9;
-          item.changefreq = 'monthly';
-          item.lastmod = dynamicDate || new Date();
-        } else if (pathname.startsWith('/layanan/')) {
-          item.priority = 0.85;
-          item.changefreq = 'monthly';
-          item.lastmod = dynamicDate || new Date();
-        } else if (pathname.startsWith('/area/')) {
-          item.priority = 0.8;
-          item.changefreq = 'monthly';
-          item.lastmod = dynamicDate || new Date();
-        } else if (pathname.startsWith('/bidan/')) {
-          item.priority = 0.75;
-          item.changefreq = 'monthly';
-          item.lastmod = dynamicDate || new Date();
-        } else if (pathname.includes('/kebijakan-privasi') || pathname.includes('/syarat-ketentuan')) {
-          item.priority = 0.3;
-          item.changefreq = 'yearly';
-          item.lastmod = dynamicDate || new Date();
-        } else {
-          item.priority = 0.7;
-          item.changefreq = 'weekly';
-          item.lastmod = dynamicDate || new Date();
-        }
-        return item;
+        const pathname = new URL(item.url).pathname;
+        const key = pathname === '/' ? '/' : pathname.endsWith('/') ? pathname : `${pathname}/`;
+        const date = dateMap.get(key);
+        const clean = { url: item.url };
+        if (date instanceof Date && !Number.isNaN(date.getTime())) clean.lastmod = date;
+        return clean;
       },
     })] : []),
     pruneNonMainRoutesIntegration(),
     payloadRedirectsIntegration(),
+    trailingSlashRedirectsIntegration(),
   ],
   image: {
     domains: [

@@ -8,6 +8,8 @@ import BlockRenderer from '../../components/blocks/BlockRenderer.astro';
 import { siteConfig } from '../../config/site';
 import { allowFallback, fetchPayloadLandingPages, fetchPayloadPages, type PayloadLandingPage } from '../../lib/payload';
 import { getSiteConfig, getAnalyticsFromSite } from '../../lib/site';
+import { buildLandingGraph, collectFaqsFromLayout, serializeJsonLd } from '../../lib/structured-data';
+import { normalizePageUrl } from '../../lib/url';
 import '../../styles/global.css';
 
 export async function getStaticPaths() {
@@ -368,6 +370,7 @@ const analyticsConfig = {
   ...Object.fromEntries(Object.entries(siteAnalytics).filter(([, v]) => Boolean(v))),
 };
 const metaDescription = campaign.subheadline || `${campaign.title} - Layanan perawatan dan pijat bayi homecare profesional oleh bidan bersertifikat di Surabaya dan Sidoarjo.`;
+const salesCanonical = normalizePageUrl(`${site.baseUrl}/sales/${campaign.slug}`, site.baseUrl);
 const externalTrackerSrc =
   site.tracking.mode === 'external-tracker'
     ? `${site.tracking.externalTrackerUrl}${
@@ -380,44 +383,23 @@ const externalTrackerSrc =
     : '';
 const areMarketingScriptsGated = site.tracking.consentMode === 'after-consent';
 
-const structuredData = {
-  '@context': 'https://schema.org',
-  '@graph': [
-    {
-      '@type': 'HealthAndBeautyBusiness',
-      '@id': `${site.baseUrl}/#business`,
-      name: site.name,
-      legalName: siteConfig.legalName,
-      url: site.baseUrl,
-      image: `${site.baseUrl}/images/logo-kala.webp`,
-      logo: `${site.baseUrl}/images/logo-kala.webp`,
-      telephone: `+${site.whatsapp.number || siteConfig.whatsappNumber}`,
-      priceRange: siteConfig.priceRange,
-      areaServed: ['Surabaya', 'Sidoarjo'],
-      geo: {
-        '@type': 'GeoCoordinates',
-        latitude: siteConfig.geo.latitude,
-        longitude: siteConfig.geo.longitude,
-      },
-      openingHours: 'Mo-Su 08:00-17:00',
-      sameAs: [siteConfig.instagramUrl],
-    },
-    {
-      '@type': 'Service',
-      '@id': `${site.baseUrl}/#baby-spa-homecare`,
-      name: 'Baby Spa & Homecare',
-      serviceType: 'Baby massage, newborn care, kids massage, postpartum care',
-      provider: { '@id': `${site.baseUrl}/#business` },
-      areaServed: ['Surabaya', 'Sidoarjo'],
-      offers: {
-        '@type': 'Offer',
-        price: siteConfig.promotion.numericPrice,
-        priceCurrency: 'IDR',
-        availability: 'https://schema.org/InStock',
-      },
-    },
-  ],
-};
+// FAQPage hanya dari FAQ yang benar-benar dirender: layout builder bila ada,
+// selain itu `campaign.faqs` legacy yang memang ditampilkan di bawah.
+const renderedFaqs = campaign.layout?.length
+  ? collectFaqsFromLayout(campaign.layout)
+  : (campaign.faqs?.length
+    ? campaign.faqs.map((faq) => ({ question: faq.q, answer: faq.a }))
+    : []);
+const structuredData = buildLandingGraph({
+  site,
+  settings: cmsSettings,
+  canonical: salesCanonical,
+  description: metaDescription,
+  faqs: renderedFaqs,
+  campaign: campaign as any,
+});
+// Logo yang dirender header harus sama dengan logo schema Organization.
+const logoUrl = site.brand.logoUrl || '/images/logo-icon.webp';
 ---
 
 <!DOCTYPE html>
@@ -428,18 +410,19 @@ const structuredData = {
     <meta name="robots" content="noindex, nofollow" />
     <title>{campaign.title}</title>
     <meta name="description" content={metaDescription} />
-    <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
-    <link rel="canonical" href={`${site.baseUrl}/sales/${campaign.slug}`} />
+    <script type="application/ld+json" set:html={serializeJsonLd(structuredData)} />
+    <link rel="canonical" href={salesCanonical} />
 
     <!-- Open Graph / Social preview -->
     <meta property="og:type" content="website" />
-    <meta property="og:url" content={`${site.baseUrl}/sales/${campaign.slug}`} />
+    <meta property="og:url" content={salesCanonical} />
     <meta property="og:title" content={campaign.title} />
     <meta property="og:description" content={metaDescription} />
     <meta property="og:image" content={`${site.baseUrl}/images/og-kala-homecare.png`} />
     <meta property="og:site_name" content={site.name} />
     <meta property="og:locale" content="id_ID" />
     <meta property="twitter:card" content="summary_large_image" />
+    <meta property="twitter:url" content={salesCanonical} />
     <meta property="twitter:title" content={campaign.title} />
     <meta property="twitter:description" content={metaDescription} />
     <meta property="twitter:image" content={`${site.baseUrl}/images/og-kala-homecare.png`} />
@@ -517,7 +500,7 @@ const structuredData = {
       <div class="max-w-4xl mx-auto flex items-center justify-between">
         <a href="/" class="flex items-center gap-2.5">
           <img
-            src="/images/logo-icon.webp"
+            src={logoUrl}
             alt="Logo Kala Homecare"
             width="36"
             height="36"
@@ -672,7 +655,7 @@ const structuredData = {
               </h2>
               <div class="space-y-4">
                 {campaign.faqs.map((faq) => (
-                  <details class="group p-5 bg-[#FFF9F4] rounded-2xl border border-[#F6DCCD] cursor-pointer">
+                  <details data-faq-item class="group p-5 bg-[#FFF9F4] rounded-2xl border border-[#F6DCCD] cursor-pointer">
                     <summary class="font-brand font-bold text-sm sm:text-base text-[#4B2E22] flex items-center justify-between list-none">
                       <span>{faq.q}</span>
                       <span class="text-[#B3471E] font-bold text-lg group-open:rotate-45 transition-transform">+</span>

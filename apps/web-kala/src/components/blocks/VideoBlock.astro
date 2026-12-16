@@ -1,4 +1,7 @@
 ---
+import { siteConfig } from '../../config/site';
+import { pageHref } from '../../lib/url';
+
 interface Props {
   block: {
     url: string;
@@ -57,7 +60,7 @@ const widthClasses: Record<string, string> = {
         </div>
       ) : (
         <a
-          href={block.url}
+          href={pageHref(block.url, siteConfig.url)}
           target="_blank"
           rel="noopener noreferrer"
           class="flex items-center justify-center gap-3 rounded-2xl border border-[#F6DCCD] bg-white p-6 text-[#B3471E] font-semibold hover:bg-[#FFF9F4] transition-colors"

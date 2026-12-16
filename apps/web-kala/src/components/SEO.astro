@@ -1,5 +1,6 @@
 ---
 import { siteConfig } from '../config/site';
+import { normalizePageUrl } from '../lib/url';
 
 interface Props {
   title?: string;
@@ -41,7 +42,9 @@ const pageTitle = title === siteName
   ? `${siteName} | ${siteConfig.tagline}`
   : `${title} | ${titleSuffix}`;
 
-const canonicalUrl = new URL(canonical, siteUrl).href;
+// Resolusi ke absolut dulu (canonical boleh root-relative), lalu satu
+// normalisasi trailing slash dipakai canonical, og:url, dan twitter:url.
+const canonicalUrl = normalizePageUrl(new URL(canonical, siteUrl).href, siteUrl);
 const imageUrl = new URL(image, siteUrl).href;
 ---
 

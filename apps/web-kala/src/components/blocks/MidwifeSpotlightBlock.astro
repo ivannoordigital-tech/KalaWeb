@@ -1,4 +1,6 @@
 ---
+import { pageHref } from '../../lib/url';
+
 interface MidwifeItem {
   id?: string;
   name: string;
@@ -103,7 +105,7 @@ const midwives = block.midwives && block.midwives.length > 0
 
           <div class="pt-4 border-t border-[#F6DCCD]/60">
             <a
-              href={`/bidan/${m.slug || 'tim-bidan'}`}
+              href={m.slug ? pageHref(`/bidan/${m.slug}`) : pageHref('/tim-bidan')}
               class="text-xs font-bold text-[#B3471E] hover:underline flex items-center justify-between min-h-[44px] py-2"
             >
               <span>Lihat Profil Lengkap Bidan</span>

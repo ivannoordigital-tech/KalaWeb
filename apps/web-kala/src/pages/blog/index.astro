@@ -4,6 +4,7 @@ import { getCollection } from 'astro:content';
 import { fetchPayloadArticles, mediaUrl } from '../../lib/payload';
 import { getSiteConfig } from '../../lib/site';
 import { articleCategoryLabel, hasArticleContent, splitCommaList } from '../../lib/blog';
+import { normalizePageUrl, pageHref } from '../../lib/url';
 
 interface BlogCard {
   slug: string;
@@ -90,14 +91,14 @@ const sortedPosts = posts.sort(
 
 const breadcrumbs = [
   { name: 'Beranda', url: '/' },
-  { name: 'Blog Edukasi', url: '/blog' },
+  { name: 'Blog Edukasi', url: pageHref('/blog') },
 ];
 ---
 
 <BaseLayout
   title="Blog Edukasi Ibu & Bayi"
   description="Kumpulan artikel ilmiah dan panduan praktis kebidanan: pijat bayi kolik, let-down reflex ASI oksitosin, stimulasi newborn, dan standar homecare medis di Surabaya & Sidoarjo."
-  canonical="https://kalababyspa.com/blog"
+  canonical={normalizePageUrl(`${site.baseUrl}/blog`, site.baseUrl)}
   breadcrumbs={breadcrumbs}
 >
   <div class="py-14 md:py-20 bg-[#FFF9F4]">
@@ -130,7 +131,7 @@ const breadcrumbs = [
               class="bg-white rounded-3xl border border-[#F6DCCD] overflow-hidden flex flex-col justify-between hover:shadow-kala transition-all duration-300"
             >
               {post.heroImage && (
-                <a href={`/blog/${post.slug}`} class="block aspect-[16/9] overflow-hidden bg-[#FFEFE5] border-b border-[#F6DCCD]">
+                <a href={pageHref(`/blog/${post.slug}`)} class="block aspect-[16/9] overflow-hidden bg-[#FFEFE5] border-b border-[#F6DCCD]">
                   <img
                     src={post.heroImage}
                     alt={post.heroImageAlt || post.title}
@@ -151,7 +152,7 @@ const breadcrumbs = [
                 </div>
 
                 <h2 class="font-brand font-bold text-xl text-[#4B2E22] mb-3 leading-snug hover:text-[#B3471E] transition-colors">
-                  <a href={`/blog/${post.slug}`}>
+                  <a href={pageHref(`/blog/${post.slug}`)}>
                     {post.title}
                   </a>
                 </h2>
@@ -163,7 +164,7 @@ const breadcrumbs = [
 
               <div class="p-8 pt-0 border-t border-[#F6DCCD]/60 mt-4 flex items-center justify-between text-xs">
                 <span class="text-[#86675A]">Penulis: <strong class="text-[#4B2E22]">{post.author}</strong></span>
-                <a href={`/blog/${post.slug}`} class="font-bold text-[#B3471E] hover:underline flex items-center gap-1">
+                <a href={pageHref(`/blog/${post.slug}`)} class="font-bold text-[#B3471E] hover:underline flex items-center gap-1">
                   Baca Artikel →
                 </a>
               </div>
@@ -202,7 +203,7 @@ const breadcrumbs = [
         var label = cari ? 'pencarian "' + params.get('cari') + '"' : kategori ? 'kategori ini' : 'penulis ini';
         note.innerHTML =
           'Menampilkan ' + visible + ' dari ' + cards.length + ' artikel untuk ' + label +
-          '. <a href="/blog" class="font-bold underline underline-offset-4">Lihat semua artikel</a>';
+          '. <a href="/blog/" class="font-bold underline underline-offset-4">Lihat semua artikel</a>';
       }
     })();
   </script>

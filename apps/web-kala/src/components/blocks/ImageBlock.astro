@@ -1,5 +1,7 @@
 ---
 import { mediaUrl, mediaAlt } from '../../lib/payload';
+import { siteConfig } from '../../config/site';
+import { pageHref } from '../../lib/url';
 
 interface Props {
   block: {
@@ -50,7 +52,7 @@ const imgClass = `w-full h-auto ${ratioClasses[block.ratio || 'auto']} ${rounded
     <div class="px-4 sm:px-6">
       <figure class={`${widthClasses[block.width || 'normal']} ${alignClasses[block.align || 'center'] || ''}`}>
         {block.link ? (
-          <a href={block.link} class="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B3471E] rounded-2xl">
+          <a href={pageHref(block.link ?? '#', siteConfig.url)} class="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B3471E] rounded-2xl">
             <img src={src} alt={alt} class={imgClass} loading="lazy" decoding="async" />
           </a>
         ) : (

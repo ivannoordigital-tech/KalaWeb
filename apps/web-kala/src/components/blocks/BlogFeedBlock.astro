@@ -1,6 +1,7 @@
 ---
 import { mediaUrl, fetchPayloadArticles } from '../../lib/payload';
 import { getSiteConfig } from '../../lib/site';
+import { pageHref } from '../../lib/url';
 
 interface Props {
   block: {
@@ -67,7 +68,7 @@ const filtered = (block.source === 'category' && block.category
           return (
             <article class="bg-white rounded-2xl border border-[#F6DCCD] shadow-sm overflow-hidden flex flex-col">
               {block.showImage !== false && image && (
-                <a href={`/blog/${article.slug}`} class="block">
+                <a href={pageHref(`/blog/${article.slug}`)} class="block">
                   <img
                     src={image}
                     alt={article.heroImageAlt || article.heroImage?.alt || article.title}
@@ -84,7 +85,7 @@ const filtered = (block.source === 'category' && block.category
                   </span>
                 )}
                 <h3 class="mt-2 font-brand font-bold text-base sm:text-lg text-[#4B2E22] leading-snug">
-                  <a href={`/blog/${article.slug}`} class="hover:text-[#B3471E] transition-colors">
+                  <a href={pageHref(`/blog/${article.slug}`)} class="hover:text-[#B3471E] transition-colors">
                     {article.title}
                   </a>
                 </h3>
@@ -94,7 +95,7 @@ const filtered = (block.source === 'category' && block.category
                   </p>
                 )}
                 <a
-                  href={`/blog/${article.slug}`}
+                  href={pageHref(`/blog/${article.slug}`)}
                   class="mt-4 text-xs font-bold text-[#B3471E] hover:underline"
                 >
                   {block.ctaText || 'Baca Artikel'} →

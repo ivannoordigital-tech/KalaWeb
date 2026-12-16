@@ -4,6 +4,7 @@ import WhatsAppButton from '../../components/WhatsAppButton.astro';
 import { siteConfig } from '../../config/site';
 import { allowFallback, fetchPayloadServiceAreas, type PayloadServiceArea } from '../../lib/payload';
 import { getSiteConfig } from '../../lib/site';
+import { normalizePageUrl, pageHref } from '../../lib/url';
 
 export async function getStaticPaths() {
   const site = await getSiteConfig();
@@ -91,13 +92,14 @@ interface Props {
 }
 
 const { area } = Astro.props;
+const site = await getSiteConfig();
 
-const canonicalUrl = `${siteConfig.url}/area/${area.slug || area.id}`;
+const canonicalUrl = normalizePageUrl(`${site.baseUrl}/area/${area.slug || area.id}`, site.baseUrl);
 
 const breadcrumbs = [
   { name: 'Beranda', url: '/' },
-  { name: 'Area Layanan', url: '/#area' },
-  { name: area.name, url: `/area/${area.slug || area.id}` },
+  { name: 'Area Layanan', url: pageHref('/#area') },
+  { name: area.name, url: pageHref(`/area/${area.slug || area.id}`) },
 ];
 
 const landmarksList = area.landmarks && area.landmarks.length > 0

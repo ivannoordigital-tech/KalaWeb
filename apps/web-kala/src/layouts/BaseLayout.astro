@@ -9,6 +9,14 @@ import { fetchSiteSettings } from '../lib/payload';
 import { getSiteConfig, getAnalyticsFromSite } from '../lib/site';
 import AnalyticsScripts from '../components/AnalyticsScripts.astro';
 import { siteConfig } from '../config/site';
+import {
+  absCanonical,
+  buildArticleGraph,
+  buildHomeGraph,
+  buildPageGraph,
+  buildPersonGraph,
+  buildServiceGraph,
+} from '../lib/structured-data';
 import '../styles/global.css';
 
 interface Props {
@@ -22,6 +30,13 @@ interface Props {
   author?: string;
   keywords?: string[];
   noindex?: boolean;
+  /**
+   * Graph JSON-LD dari builder terpusat (`structured-data.ts`).
+   * - `undefined` (tidak di-pass): dibangun legacy-compatible di bawah.
+   * - `null`: eksplisit tanpa schema (mis. preview artikel).
+   * - objek graph: dirender apa adanya, satu script.
+   */
+  structuredData?: Record<string, any> | null;
   schemaType?: 'home' | 'article' | 'page' | 'service' | 'person';
   articleData?: {
     title: string;
@@ -67,6 +82,7 @@ const {
   author,
   keywords,
   noindex = false,
+  structuredData,
   schemaType = 'page',
   articleData,
   serviceData,
@@ -97,6 +113,10 @@ const siteSettings = {
   ...siteConfig,
   name: site.name,
   url: site.baseUrl,
+  // Logo yang dirender UI harus sama dengan logo schema Organization
+  // (structured-data organizationLogoUrl): brand CMS bila terisi,
+  // selain itu fallback statis yang sama.
+  logoUrl: site.brand.logoUrl || '/images/logo-icon.webp',
   whatsappNumber: site.whatsapp.number || cmsSettings?.whatsappNumber || siteConfig.whatsappNumber,
   whatsappNumberFormatted:
     site.whatsapp.formatted || cmsSettings?.whatsappNumberFormatted || siteConfig.whatsappNumberFormatted,
@@ -112,6 +132,81 @@ const siteSettings = {
     : siteConfig.coverageAreas,
   analytics: analyticsConfig,
 };
+
+// JSON-LD terpusat: halaman yang sudah di-pass `structuredData` menang;
+// pemanggil lama tanpa prop itu dibangun lewat builder yang sama dari
+// props yang sudah ada (tanpa script ganda). Halaman noindex tidak
+// mendapat schema publik (404, segera-hadir, preview).
+const pageCanonicalAbs = absCanonical(canonical || Astro.url.pathname, site);
+const isNoindexPage = noindex || site.seo.robots === 'noindex';
+let resolvedStructuredData: Record<string, any> | null = null;
+if (structuredData !== undefined) {
+  resolvedStructuredData = structuredData;
+} else if (site.slug === 'main' && !isNoindexPage) {
+  if (schemaType === 'home') {
+    resolvedStructuredData = buildHomeGraph({
+      site,
+      settings: cmsSettings,
+      canonical: pageCanonicalAbs,
+      title,
+      description,
+    });
+  } else if (schemaType === 'article' && articleData) {
+    resolvedStructuredData = buildArticleGraph({
+      site,
+      settings: cmsSettings,
+      canonical: articleData.url,
+      title: articleData.title,
+      headline: articleData.title,
+      description: articleData.description,
+      image: articleData.heroImage,
+      datePublished: articleData.pubDate,
+      dateModified: articleData.updatedDate,
+      authorName: articleData.author,
+      articleSection: 'Umum',
+      categoryUrl: '/blog',
+      breadcrumbs: breadcrumbs || [],
+    });
+  } else if (schemaType === 'service' && serviceData) {
+    resolvedStructuredData = buildServiceGraph({
+      site,
+      settings: cmsSettings,
+      canonical: serviceData.url,
+      title,
+      description,
+      breadcrumbs,
+      service: serviceData,
+    });
+  } else if (schemaType === 'person' && personData) {
+    resolvedStructuredData = buildPersonGraph({
+      site,
+      settings: cmsSettings,
+      canonical: personData.url || pageCanonicalAbs,
+      title,
+      description,
+      breadcrumbs,
+      // Tanpa slug bidan, buildPersonNode menolak membuat node Person
+      // karangan; graph legacy person hanya berisi Organization/WebPage.
+      midwife: {
+        name: personData.name,
+        title: personData.title,
+        strNumber: personData.strNumber || '',
+        bio: personData.bio || '',
+        slug: '',
+        ...(personData.image ? { photo: personData.image } : {}),
+      } as any,
+    });
+  } else {
+    resolvedStructuredData = buildPageGraph({
+      site,
+      settings: cmsSettings,
+      canonical: pageCanonicalAbs,
+      title,
+      description,
+      breadcrumbs,
+    });
+  }
+}
 
 const externalTrackerSrc =
   site.tracking.mode === 'external-tracker'
@@ -227,16 +322,7 @@ const showMobileBar = !isCanvas && showMobileStickyBar;
     />
 
     <!-- JSON-LD Structured Data (hanya untuk site utama; LP iklan punya schema sendiri) -->
-    {site.slug === 'main' && (
-      <JsonLd
-        type={schemaType}
-        siteSettings={cmsSettings}
-        articleData={articleData}
-        serviceData={serviceData}
-        personData={personData}
-        breadcrumbs={breadcrumbs}
-      />
-    )}
+    {site.slug === 'main' && <JsonLd data={resolvedStructuredData} />}
   </head>
   <body class={`bg-[#FFF9F4] text-[#4B2E22] min-h-screen flex flex-col font-sans selection:bg-[#FFD9C4] selection:text-[#4B2E22] ${isCanvas ? 'p-0 m-0' : 'pb-16 md:pb-0'}`}>
     {showNavbar && (

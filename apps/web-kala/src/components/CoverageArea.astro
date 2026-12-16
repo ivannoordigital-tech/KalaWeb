@@ -1,5 +1,6 @@
 ---
 import { siteConfig } from '../config/site';
+import { pageHref } from '../lib/url';
 import WhatsAppButton from './WhatsAppButton.astro';
 
 interface CoverageDistrict {
@@ -90,7 +91,7 @@ const districts = areas && areas.length > 0 ? areas : defaultDistricts;
             <div class="flex items-center gap-2 mb-2 text-[#B3471E]">
               <span class="text-lg">📍</span>
               <h3 class="font-brand font-bold text-lg text-[#4B2E22]">
-                <a href={`/area/${item.slug}`} class="hover:text-[#B3471E] transition-colors">
+                <a href={pageHref(`/area/${item.slug}`)} class="hover:text-[#B3471E] transition-colors">
                   {item.region}
                 </a>
               </h3>

@@ -6,171 +6,262 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const srcDir = path.resolve(__dirname, '..');
 const blogDir = path.resolve(srcDir, 'content/blog');
-const pagesDir = path.resolve(srcDir, 'pages');
 
-let datesCache = null;
+const FETCH_TIMEOUT_MS = 6000;
+
+let datesCachePromise = null;
 
 /**
- * Resolves real modification timestamps dynamically for every sitemap URL:
- * 1. Scans local blog markdown files and extracts frontmatter updatedDate / pubDate or mtime.
- * 2. Scans static Astro page templates and uses actual filesystem mtime.
- * 3. If CMS is reachable, overrides/supplements with actual document updatedAt timestamps.
+ * Fase 3: `lastmod` sitemap hanya berasal dari dokumen CMS/konten nyata.
+ *
+ * Sumber tanggal, per jenis halaman:
+ * - Artikel (`/blog/<slug>/`): `updatedDate || updatedAt || pubDate` dokumen
+ *   artikel CMS yang published. Slug yang tidak ada di CMS memakai tanggal
+ *   frontmatter markdown (`updatedDate || pubDate`).
+ * - Halaman CMS (`/<slug>/`): `updatedDate || updatedAt` dokumen pages yang
+ *   published; slug `home` menjadi kandidat tanggal beranda.
+ * - Layanan (`/layanan/<slug>/`), area (`/area/<slug>/`), bidan
+ *   (`/bidan/<slug>/`): `updatedDate || updatedAt` dokumen aktif terkait.
+ * - Listing (`/blog/`, `/layanan/`, `/area/`, `/tim-bidan/`): tanggal maksimum
+ *   dokumen terkait; tidak ada dokumen sumber berarti tidak ada entri.
+ * - Beranda (`/`): tanggal maksimum yang valid dari dokumen pages
+ *   published berslug `home` DAN site-home-settings untuk site aktif
+ *   (keduanya kandidat setara, bukan fallback berurutan). Global legacy
+ *   site-settings hanya dipakai sebagai kandidat tambahan khusus site
+ *   `main` bila site-home-settings tidak ada.
+ *
+ * Tidak ada tanggal yang diambil dari filesystem, waktu build, atau waktu
+ * pembuatan objek tanggal tanpa argumen; halaman tanpa sumber tanggal valid
+ * tidak dimasukkan ke dalam map (serialize akan menghilangkan lastmod-nya).
  */
-export async function getDynamicDateMap() {
-  if (datesCache) return datesCache;
 
+function parseValidDate(value) {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value;
+  }
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const parsed = new Date(value.trim());
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function pickDate(doc, fields) {
+  for (const field of fields) {
+    const date = parseValidDate(doc?.[field]);
+    if (date) return date;
+  }
+  return null;
+}
+
+function setPath(dateMap, pathname, date) {
+  dateMap.set(pathname, date);
+  if (pathname !== '/' && pathname.endsWith('/')) {
+    dateMap.set(pathname.slice(0, -1), date);
+  } else if (pathname !== '/') {
+    dateMap.set(`${pathname}/`, date);
+  }
+}
+
+function trackListingMax(listingMax, listingPath, date) {
+  const current = listingMax.get(listingPath);
+  if (!current || date.getTime() > current.getTime()) {
+    listingMax.set(listingPath, date);
+  }
+}
+
+async function fetchJson(url) {
+  const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+  if (!res.ok) throw new Error(url);
+  return res.json();
+}
+
+async function fetchDocs(payloadUrl, collection, query) {
+  try {
+    const body = await fetchJson(`${payloadUrl}/api/${collection}?${query}`);
+    return Array.isArray(body?.docs) ? body.docs : [];
+  } catch (err) {
+    console.warn(`[Sitemap] Notice: gagal memuat koleksi ${collection}: ${err.message}`);
+    return [];
+  }
+}
+
+// Path yang tidak boleh pernah masuk peta tanggal sitemap.
+const EXCLUDED_SLUGS = new Set(['segera-hadir', '404']);
+
+async function buildDateMap() {
   const dateMap = new Map();
+  const listingMax = new Map();
+  const cmsBlogSlugs = new Set();
+  let homeDate = null;
 
-  // 1. Scan blog markdown files
+  const payloadUrl = (process.env.PAYLOAD_URL || 'https://admin.kalababyspa.com').replace(/\/+$/, '');
+  const siteSlug = (process.env.SITE_SLUG || 'main').trim() || 'main';
+  let siteId = null;
+
+  try {
+    const siteBody = await fetchJson(
+      `${payloadUrl}/api/sites?where[slug][equals]=${encodeURIComponent(siteSlug)}&depth=0&limit=1`
+    );
+    siteId = siteBody?.docs?.[0]?.id ?? null;
+  } catch (err) {
+    console.warn(`[Sitemap] Notice: gagal memuat site "${siteSlug}": ${err.message}`);
+  }
+
+  const siteFilter = siteId ? `&where[site][equals]=${encodeURIComponent(String(siteId))}` : '';
+
+  // Artikel CMS: detail /blog/<slug>/ + kandidat max untuk listing /blog/.
+  const articles = await fetchDocs(
+    payloadUrl,
+    'articles',
+    `where[_status][equals]=published&limit=100&depth=0${siteFilter}`
+  );
+  for (const doc of articles) {
+    if (!doc?.slug) continue;
+    cmsBlogSlugs.add(doc.slug);
+    const date = pickDate(doc, ['updatedDate', 'updatedAt', 'pubDate']);
+    if (!date) continue;
+    setPath(dateMap, `/blog/${doc.slug}/`, date);
+    trackListingMax(listingMax, '/blog/', date);
+  }
+
+  // Halaman CMS: /<slug>/, khusus slug home -> kandidat tanggal beranda.
+  const pages = await fetchDocs(
+    payloadUrl,
+    'pages',
+    `where[_status][equals]=published&limit=100&depth=0${siteFilter}`
+  );
+  for (const doc of pages) {
+    if (!doc?.slug) continue;
+    const date = pickDate(doc, ['updatedDate', 'updatedAt']);
+    if (!date) continue;
+    if (doc.slug === 'home') {
+      trackListingMax(listingMax, '/', date);
+      homeDate = date;
+      continue;
+    }
+    if (EXCLUDED_SLUGS.has(doc.slug)) continue;
+    setPath(dateMap, `/${doc.slug}/`, date);
+  }
+
+  // Beranda: maksimum tanggal valid dari pages `home` (di atas, tercatat
+  // di listingMax['/']) DAN site-home-settings. site-home-settings bukan
+  // fallback: tanggalnya selalu dibandingkan dan yang terbarulah menang.
+  // Global legacy hanya kandidat tambahan khusus main bila tidak ada
+  // site-home-settings untuk site aktif.
+  {
+    let settingsDoc = null;
+    if (siteId) {
+      const homeDocs = await fetchDocs(
+        payloadUrl,
+        'site-home-settings',
+        `where[site][equals]=${encodeURIComponent(String(siteId))}&depth=0&limit=1`
+      );
+      settingsDoc = homeDocs[0] || null;
+    }
+    if (!settingsDoc && siteSlug === 'main') {
+      try {
+        settingsDoc = await fetchJson(`${payloadUrl}/api/globals/site-settings`);
+      } catch (err) {
+        console.warn(`[Sitemap] Notice: gagal memuat global site-settings: ${err.message}`);
+      }
+    }
+    const settingsDate = pickDate(settingsDoc, ['updatedAt', 'updatedDate']);
+    if (settingsDate) trackListingMax(listingMax, '/', settingsDate);
+    homeDate = listingMax.get('/') || homeDate;
+  }
+  if (homeDate) {
+    dateMap.set('/', homeDate);
+    dateMap.set('', homeDate);
+  }
+
+  // Layanan aktif -> /layanan/<slug>/ + max /layanan/.
+  // Filter aktif ditegakkan di query dan disaring ulang di kode:
+  // dokumen dengan field active bernilai false tidak pernah dipakai.
+  const services = await fetchDocs(
+    payloadUrl,
+    'services',
+    `where[active][equals]=true&limit=100&depth=0${siteFilter}`
+  );
+  for (const doc of services) {
+    if (!doc?.slug || doc.active === false) continue;
+    const date = pickDate(doc, ['updatedDate', 'updatedAt']);
+    if (!date) continue;
+    setPath(dateMap, `/layanan/${doc.slug}/`, date);
+    trackListingMax(listingMax, '/layanan/', date);
+  }
+
+  // Area layanan aktif -> /area/<slug>/ + max /area/.
+  const serviceAreas = await fetchDocs(
+    payloadUrl,
+    'service-areas',
+    `where[active][equals]=true&limit=100&depth=0${siteFilter}`
+  );
+  for (const doc of serviceAreas) {
+    if (!doc?.slug || doc.active === false) continue;
+    const date = pickDate(doc, ['updatedDate', 'updatedAt']);
+    if (!date) continue;
+    setPath(dateMap, `/area/${doc.slug}/`, date);
+    trackListingMax(listingMax, '/area/', date);
+  }
+
+  // Bidan aktif -> /bidan/<slug>/ + max /tim-bidan/.
+  const midwives = await fetchDocs(
+    payloadUrl,
+    'midwives',
+    `where[active][equals]=true&limit=100&depth=0${siteFilter}`
+  );
+  for (const doc of midwives) {
+    if (!doc?.slug || doc.active === false) continue;
+    const date = pickDate(doc, ['updatedDate', 'updatedAt']);
+    if (!date) continue;
+    setPath(dateMap, `/bidan/${doc.slug}/`, date);
+    trackListingMax(listingMax, '/tim-bidan/', date);
+  }
+
+  // Fallback markdown: hanya slug blog yang TIDAK ada di CMS, dan hanya
+  // tanggal frontmatter (updatedDate, lalu pubDate) yang valid.
   try {
     if (fs.existsSync(blogDir)) {
       const files = fs.readdirSync(blogDir).filter((f) => f.endsWith('.md') && !f.startsWith('_'));
       for (const file of files) {
         const slug = file.replace(/\.md$/i, '');
-        const filePath = path.join(blogDir, file);
-        const content = fs.readFileSync(filePath, 'utf-8');
-        const stat = fs.statSync(filePath);
-
-        const updatedMatch = content.match(/updatedDate:\s*([^\r\n]+)/);
-        const pubMatch = content.match(/pubDate:\s*([^\r\n]+)/);
-
-        let dateVal = null;
-        if (updatedMatch) {
-          const raw = updatedMatch[1].trim().replace(/['"]/g, '');
-          const d = new Date(raw);
-          if (!isNaN(d.getTime())) dateVal = d;
-        }
-        if (!dateVal && pubMatch) {
-          const raw = pubMatch[1].trim().replace(/['"]/g, '');
-          const d = new Date(raw);
-          if (!isNaN(d.getTime())) dateVal = d;
-        }
-
-        const finalDate = dateVal || stat.mtime;
-        dateMap.set(`/blog/${slug}`, finalDate);
-        dateMap.set(`/blog/${slug}/`, finalDate);
+        if (cmsBlogSlugs.has(slug)) continue;
+        const content = fs.readFileSync(path.join(blogDir, file), 'utf-8');
+        const frontmatter = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+        if (!frontmatter) continue;
+        const fmText = frontmatter[1];
+        // Konsisten dengan blog yang memfilter `!data.draft`: artikel
+        // markdown draft tidak boleh masuk sitemap (dan tidak ikut max listing).
+        if (/^draft:\s*true\b/im.test(fmText)) continue;
+        const updatedMatch = fmText.match(/^updatedDate:\s*([^\r\n]+)/m);
+        const pubMatch = fmText.match(/^pubDate:\s*([^\r\n]+)/m);
+        const date =
+          parseValidDate(updatedMatch?.[1]?.trim().replace(/['"]/g, '')) ||
+          parseValidDate(pubMatch?.[1]?.trim().replace(/['"]/g, ''));
+        if (!date) continue;
+        setPath(dateMap, `/blog/${slug}/`, date);
+        trackListingMax(listingMax, '/blog/', date);
       }
     }
   } catch (err) {
     console.warn('[Sitemap] Notice: could not scan markdown blog:', err.message);
   }
 
-  // 2. Scan static Astro page files
-  try {
-    if (fs.existsSync(pagesDir)) {
-      const scanDir = (dir, prefix = '') => {
-        const entries = fs.readdirSync(dir, { withFileTypes: true });
-        for (const entry of entries) {
-          if (entry.name.startsWith('_') || entry.name.startsWith('.')) continue;
-          if (entry.isDirectory()) {
-            if (entry.name === 'preview' || entry.name === 'sales' || entry.name === 'lp') continue;
-            scanDir(path.join(dir, entry.name), `${prefix}/${entry.name}`);
-          } else if (entry.name.endsWith('.astro')) {
-            const stat = fs.statSync(path.join(dir, entry.name));
-            if (entry.name === 'index.astro') {
-              const urlPath = prefix === '' ? '/' : prefix;
-              dateMap.set(urlPath, stat.mtime);
-              dateMap.set(urlPath.endsWith('/') ? urlPath : `${urlPath}/`, stat.mtime);
-            } else if (!entry.name.startsWith('[')) {
-              const baseName = entry.name.replace(/\.astro$/, '');
-              const urlPath = `${prefix}/${baseName}`;
-              dateMap.set(urlPath, stat.mtime);
-              dateMap.set(`${urlPath}/`, stat.mtime);
-            }
-          }
-        }
-      };
-      scanDir(pagesDir);
-    }
-  } catch (err) {
-    console.warn('[Sitemap] Notice: could not scan pages dir:', err.message);
+  // Listing = max tanggal dokumen terkait. Tanpa dokumen sumber, listing
+  // tidak dimasukkan sama sekali (serialize akan menghilangkan lastmod-nya).
+  // Entri '/' pada listingMax adalah kandidat beranda gabungan (pages home
+  // + site-home-settings); beranda sendiri sudah ditetapkan dari maksimum
+  // yang sama di atas, jadi entri '/' dilewati di sini.
+  for (const [listingPath, date] of listingMax) {
+    if (listingPath === '/') continue;
+    setPath(dateMap, listingPath, date);
   }
 
-  // 3. Query CMS if reachable (difilter per site sesuai SITE_SLUG)
-  const payloadUrl = process.env.PAYLOAD_URL || 'https://admin.kalababyspa.com';
-  const siteSlug = (process.env.SITE_SLUG || 'main').trim() || 'main';
-  let siteId = null;
-
-  try {
-    const siteRes = await fetch(
-      `${payloadUrl}/api/sites?where[slug][equals]=${encodeURIComponent(siteSlug)}&depth=0&limit=1`,
-      { signal: AbortSignal.timeout(3000) }
-    );
-    if (siteRes.ok) {
-      const siteBody = await siteRes.json();
-      siteId = siteBody?.docs?.[0]?.id ?? null;
-    }
-  } catch (_) {}
-
-  const siteFilter = siteId ? `&where[site][equals]=${encodeURIComponent(String(siteId))}` : '';
-
-  try {
-    let settingsDoc = null;
-    if (siteId) {
-      const homeRes = await fetch(
-        `${payloadUrl}/api/site-home-settings?where[site][equals]=${encodeURIComponent(String(siteId))}&depth=0&limit=1`,
-        { signal: AbortSignal.timeout(3000) }
-      );
-      if (homeRes.ok) {
-        const homeBody = await homeRes.json();
-        settingsDoc = homeBody?.docs?.[0] || null;
-      }
-    }
-    if (!settingsDoc && siteSlug === 'main') {
-      const settingsRes = await fetch(`${payloadUrl}/api/globals/site-settings`, {
-        signal: AbortSignal.timeout(3000),
-      });
-      if (settingsRes.ok) {
-        settingsDoc = await settingsRes.json();
-      }
-    }
-    if (settingsDoc?.updatedAt) {
-      const d = new Date(settingsDoc.updatedAt);
-      if (!isNaN(d.getTime())) {
-        dateMap.set('/', d);
-        dateMap.set('', d);
-      }
-    }
-  } catch (_) {}
-
-  const collections = [
-    { name: 'articles', prefix: '/blog' },
-    { name: 'pages', prefix: '' },
-    { name: 'services', prefix: '/layanan' },
-    { name: 'service-areas', prefix: '/area' },
-    { name: 'midwives', prefix: '/bidan' },
-  ];
-
-  for (const col of collections) {
-    try {
-      const res = await fetch(`${payloadUrl}/api/${col.name}?limit=100&depth=0${siteFilter}`, {
-        signal: AbortSignal.timeout(3000),
-      });
-      if (res.ok) {
-        const body = await res.json();
-        for (const doc of body.docs || []) {
-          if (!doc.slug) continue;
-          const rawDate = doc.updatedDate || doc.updatedAt || doc.pubDate || doc.createdAt;
-          if (rawDate) {
-            const d = new Date(rawDate);
-            if (!isNaN(d.getTime())) {
-              if (col.name === 'pages' && doc.slug === 'home') {
-                // Halaman builder "home" adalah beranda yang tampil di "/".
-                dateMap.set('/', d);
-                dateMap.set('', d);
-              } else {
-                const slugPath = doc.slug;
-                const pathUrl = col.prefix ? `${col.prefix}/${slugPath}` : `/${slugPath}`;
-                dateMap.set(pathUrl, d);
-                dateMap.set(`${pathUrl}/`, d);
-              }
-            }
-          }
-        }
-      }
-    } catch (_) {}
-  }
-
-  datesCache = dateMap;
   return dateMap;
+}
+
+export async function getDynamicDateMap() {
+  if (!datesCachePromise) {
+    datesCachePromise = buildDateMap();
+  }
+  return datesCachePromise;
 }

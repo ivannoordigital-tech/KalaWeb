@@ -1,5 +1,6 @@
 ---
 import { siteConfig } from '../config/site';
+import { pageHref } from '../lib/url';
 import WhatsAppButton from './WhatsAppButton.astro';
 
 interface Props {
@@ -13,6 +14,9 @@ interface Props {
 
 const { siteSettings } = Astro.props;
 const phone = siteSettings?.whatsappNumber || siteConfig.whatsappNumber;
+// Samakan dengan logo schema Organization (BaseLayout meneruskan
+// site.brand.logoUrl; fallback logo statis bila tidak terisi).
+const logoUrl = siteSettings?.logoUrl || siteConfig.logoUrl || '/images/logo-icon.webp';
 ---
 
 <header class="sticky top-0 z-40 bg-[#FFF9F4]/95 backdrop-blur-md border-b border-[#F6DCCD] transition-all">
@@ -21,7 +25,7 @@ const phone = siteSettings?.whatsappNumber || siteConfig.whatsappNumber;
       <!-- Logo Brand -->
       <a href="/" class="flex items-center gap-3 group focus:outline-none focus:ring-2 focus:ring-[#B3471E] rounded-lg p-1" aria-label="Kala Moms & Baby Spa Beranda">
         <img
-          src="/images/logo-icon.webp"
+          src={logoUrl}
           alt="Logo Kala Moms & Baby Spa"
           width="48"
           height="48"
@@ -35,22 +39,22 @@ const phone = siteSettings?.whatsappNumber || siteConfig.whatsappNumber;
 
       <!-- Desktop Navigation Links -->
       <nav class="hidden md:flex items-center gap-6" aria-label="Menu Utama">
-        <a href="/#layanan" class="text-sm font-semibold text-[#4B2E22] hover:text-[#B3471E] transition-colors py-1">
+        <a href={pageHref('/#layanan')} class="text-sm font-semibold text-[#4B2E22] hover:text-[#B3471E] transition-colors py-1">
           Layanan
         </a>
-        <a href="/tentang-kami" class="text-sm font-semibold text-[#4B2E22] hover:text-[#B3471E] transition-colors py-1">
+        <a href={pageHref('/tentang-kami')} class="text-sm font-semibold text-[#4B2E22] hover:text-[#B3471E] transition-colors py-1">
           Tentang Kami
         </a>
-        <a href="/tim-bidan" class="text-sm font-semibold text-[#4B2E22] hover:text-[#B3471E] transition-colors py-1">
+        <a href={pageHref('/tim-bidan')} class="text-sm font-semibold text-[#4B2E22] hover:text-[#B3471E] transition-colors py-1">
           Tim Bidan
         </a>
-        <a href="/#testimoni" class="text-sm font-semibold text-[#4B2E22] hover:text-[#B3471E] transition-colors py-1">
+        <a href={pageHref('/#testimoni')} class="text-sm font-semibold text-[#4B2E22] hover:text-[#B3471E] transition-colors py-1">
           Ulasan
         </a>
-        <a href="/#area" class="text-sm font-semibold text-[#4B2E22] hover:text-[#B3471E] transition-colors py-1">
+        <a href={pageHref('/#area')} class="text-sm font-semibold text-[#4B2E22] hover:text-[#B3471E] transition-colors py-1">
           Area
         </a>
-        <a href="/blog" class="text-sm font-semibold text-[#4B2E22] hover:text-[#B3471E] transition-colors py-1">
+        <a href={pageHref('/blog')} class="text-sm font-semibold text-[#4B2E22] hover:text-[#B3471E] transition-colors py-1">
           Blog
         </a>
       </nav>
@@ -86,22 +90,22 @@ const phone = siteSettings?.whatsappNumber || siteConfig.whatsappNumber;
   <!-- Mobile Dropdown Navigation -->
   <div id="mobileMenu" class="hidden md:hidden border-t border-[#F6DCCD] bg-[#FFF9F4] px-4 pt-3 pb-6 shadow-xl">
     <div class="flex flex-col gap-3">
-      <a href="/#layanan" class="mobile-nav-link text-base font-semibold text-[#4B2E22] hover:text-[#B3471E] py-2 border-b border-[#F6DCCD]/40">
+      <a href={pageHref('/#layanan')} class="mobile-nav-link text-base font-semibold text-[#4B2E22] hover:text-[#B3471E] py-2 border-b border-[#F6DCCD]/40">
         Layanan Unggulan
       </a>
-      <a href="/tentang-kami" class="mobile-nav-link text-base font-semibold text-[#4B2E22] hover:text-[#B3471E] py-2 border-b border-[#F6DCCD]/40">
+      <a href={pageHref('/tentang-kami')} class="mobile-nav-link text-base font-semibold text-[#4B2E22] hover:text-[#B3471E] py-2 border-b border-[#F6DCCD]/40">
         Tentang Kami & Standar Medis
       </a>
-      <a href="/tim-bidan" class="mobile-nav-link text-base font-semibold text-[#4B2E22] hover:text-[#B3471E] py-2 border-b border-[#F6DCCD]/40">
+      <a href={pageHref('/tim-bidan')} class="mobile-nav-link text-base font-semibold text-[#4B2E22] hover:text-[#B3471E] py-2 border-b border-[#F6DCCD]/40">
         Profil Tim Bidan Bersertifikat
       </a>
-      <a href="/#testimoni" class="mobile-nav-link text-base font-semibold text-[#4B2E22] hover:text-[#B3471E] py-2 border-b border-[#F6DCCD]/40">
+      <a href={pageHref('/#testimoni')} class="mobile-nav-link text-base font-semibold text-[#4B2E22] hover:text-[#B3471E] py-2 border-b border-[#F6DCCD]/40">
         Cerita & Ulasan Bunda
       </a>
-      <a href="/#area" class="mobile-nav-link text-base font-semibold text-[#4B2E22] hover:text-[#B3471E] py-2 border-b border-[#F6DCCD]/40">
+      <a href={pageHref('/#area')} class="mobile-nav-link text-base font-semibold text-[#4B2E22] hover:text-[#B3471E] py-2 border-b border-[#F6DCCD]/40">
         Area Layanan Surabaya & Sidoarjo
       </a>
-      <a href="/blog" class="mobile-nav-link text-base font-semibold text-[#4B2E22] hover:text-[#B3471E] py-2">
+      <a href={pageHref('/blog')} class="mobile-nav-link text-base font-semibold text-[#4B2E22] hover:text-[#B3471E] py-2">
         Blog Edukasi Kesehatan
       </a>
       <div class="pt-2">

@@ -4,6 +4,8 @@ import WhatsAppButton from '../../components/WhatsAppButton.astro';
 import { siteConfig } from '../../config/site';
 import { fetchPayloadServices, type PayloadService } from '../../lib/payload';
 import { getSiteConfig } from '../../lib/site';
+import { buildServiceGraph } from '../../lib/structured-data';
+import { normalizePageUrl, pageHref } from '../../lib/url';
 
 export async function getStaticPaths() {
   const site = await getSiteConfig();
@@ -48,14 +50,31 @@ interface Props {
 }
 
 const { service } = Astro.props;
+const site = await getSiteConfig();
 
-const canonicalUrl = `${siteConfig.url}/layanan/${service.slug || service.id}`;
+const canonicalUrl = normalizePageUrl(`${site.baseUrl}/layanan/${service.slug || service.id}`, site.baseUrl);
 
 const breadcrumbs = [
   { name: 'Beranda', url: '/' },
-  { name: 'Layanan Homecare', url: '/#layanan' },
-  { name: service.name, url: `/layanan/${service.slug || service.id}` },
+  { name: 'Layanan Homecare', url: pageHref('/#layanan') },
+  { name: service.name, url: pageHref(`/layanan/${service.slug || service.id}`) },
 ];
+
+const serviceTitle = `${service.name} | Kala Moms and Baby Spa Homecare`;
+const serviceDescription = `${service.name} oleh bidan ber-STR resmi di Surabaya & Sidoarjo. ${service.description} Durasi ${service.duration}, tarif transparan ${service.price}.`;
+const serviceGraph = buildServiceGraph({
+  site,
+  canonical: canonicalUrl,
+  title: serviceTitle,
+  description: serviceDescription,
+  breadcrumbs,
+  service: {
+    name: service.name,
+    description: service.description,
+    price: service.numericPrice || undefined,
+    duration: service.duration,
+  },
+});
 
 const includedList: string[] = Array.isArray(service.includedItems)
   ? service.includedItems.map((item: any) => (typeof item === 'string' ? item : item.item))
@@ -92,18 +111,10 @@ const procedureSteps = [
 ---
 
 <BaseLayout
-  title={`${service.name} | Kala Moms and Baby Spa Homecare`}
-  description={`${service.name} oleh bidan ber-STR resmi di Surabaya & Sidoarjo. ${service.description} Durasi ${service.duration}, tarif transparan ${service.price}.`}
+  title={serviceTitle}
+  description={serviceDescription}
   canonical={canonicalUrl}
-  breadcrumbs={breadcrumbs}
-  schemaType="service"
-  serviceData={{
-    name: service.name,
-    description: service.description,
-    price: service.numericPrice || 100000,
-    duration: service.duration,
-    url: canonicalUrl,
-  }}
+  structuredData={serviceGraph}
 >
   <!-- Service Hero Section -->
   <section class="py-12 md:py-16 bg-gradient-to-b from-[#FFF9F4] via-[#FFEFE5]/40 to-[#FFF9F4] border-b border-[#F6DCCD]">

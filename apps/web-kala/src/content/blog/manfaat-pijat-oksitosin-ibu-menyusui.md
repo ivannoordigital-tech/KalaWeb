@@ -13,7 +13,6 @@ keywords:
   - "pijat oksitosin pelancar ASI"
   - "let down reflex laktasi"
   - "pijat laktasi homecare surabaya"
-medicalReviewer: "Bidan Ayu Lestari, A.Md.Keb (STR: STR-KEMENKES-3578-2022-08912)"
 draft: false
 ---
 
@@ -68,7 +67,7 @@ Pijat oksitosin sangat efektif dilakukan dengan bantuan pasangan (Ayah) atau ten
 
 Bagi Bunda baru di area Surabaya dan Sidoarjo yang membutuhkan relaksasi menyeluruh tanpa rasa waswas, Kala menghadirkan paket **[Kala Bundle Duo (Mom & Baby Ceria)](/)**. Dalam satu sesi kunjungan, Bunda mendapatkan terapi relaksasi nifas/oksitosin, sementara si kecil memperoleh pijat stimulasi ceria yang lembut dari bidan berpengalaman.
 
-Untuk panduan memilih tenaga nakes homecare yang amanah dan bersertifikasi di kota Anda, simak ulasan kami pada artikel [Panduan Memilih Pijat Bayi Homecare di Surabaya](/blog/panduan-memilih-pijat-bayi-homecare-surabaya).
+Untuk panduan memilih tenaga nakes homecare yang amanah dan bersertifikasi di kota Anda, simak ulasan kami pada artikel [Panduan Memilih Pijat Bayi Homecare di Surabaya](/blog/panduan-memilih-pijat-bayi-homecare-surabaya/).
 
 ---
 

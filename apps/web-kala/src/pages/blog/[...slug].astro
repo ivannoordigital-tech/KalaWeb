@@ -4,6 +4,8 @@ import BlogPostLayout from '../../layouts/BlogPostLayout.astro';
 import { fetchPayloadArticles, fetchPayloadMidwives, fetchSiteSettings, mediaUrl } from '../../lib/payload';
 import { getSiteConfig } from '../../lib/site';
 import { extractFaqItems, renderLexicalToHtml } from '../../lib/lexical';
+import { collectExternalCitations, resolveAuthorMidwife } from '../../lib/structured-data';
+import { pageHref } from '../../lib/url';
 import {
   addHeadingIds,
   estimateReadingMinutes,
@@ -17,20 +19,9 @@ import {
 } from '../../lib/blog';
 
 export async function getStaticPaths() {
-  const authorHrefFor = (authorName: string, midwives: Array<{ name: string; slug?: string }>): string | undefined => {
-    const coreOf = (name: string) =>
-      String(name || '')
-        .replace(/,.*$/, '')
-        .replace(/^bidan\s+/i, '')
-        .trim()
-        .toLowerCase();
-    const authorCore = coreOf(authorName);
-    if (!authorCore) return undefined;
-    const match = (midwives || []).find((midwife) => midwife.slug && coreOf(midwife.name) === authorCore);
-    return match ? `/bidan/${match.slug}` : undefined;
-  };
-
   const site = await getSiteConfig();
+  const authorHrefFor = (match: { slug?: string } | null | undefined): string | undefined =>
+    match?.slug ? pageHref(`/bidan/${match.slug}`, site.baseUrl) : undefined;
   const articlesCmsOnly =
     process.env.ARTICLES_CMS_ONLY === 'true' || import.meta.env.ARTICLES_CMS_ONLY === 'true';
 
@@ -113,6 +104,7 @@ export async function getStaticPaths() {
         tags: splitCommaList(article.tags),
         pubDate: new Date(article.pubDate),
       };
+      const authorMidwife = resolveAuthorMidwife(article as any, midwives);
       return {
         params: { slug: article.slug },
         props: {
@@ -123,7 +115,9 @@ export async function getStaticPaths() {
           readingMinutes: estimateReadingMinutes(article),
           faqItems: extractFaqItems(article.content),
           relatedPosts: getRelatedArticles(current, relatedInputs, 3),
-          authorHref: authorHrefFor(article.author, midwives),
+          authorHref: authorHrefFor(authorMidwife),
+          authorMidwife,
+          citations: collectExternalCitations(article.content, site),
           promo,
         },
       };
@@ -136,6 +130,7 @@ export async function getStaticPaths() {
         tags: post.data.tags || [],
         pubDate: post.data.pubDate,
       };
+      const authorMidwife = resolveAuthorMidwife({ author: post.data.author } as any, midwives);
       return {
         params: { slug: post.slug },
         props: {
@@ -145,7 +140,9 @@ export async function getStaticPaths() {
           readingMinutes: null,
           faqItems: [],
           relatedPosts: getRelatedArticles(current, relatedInputs, 3),
-          authorHref: authorHrefFor(post.data.author, midwives),
+          authorHref: authorHrefFor(authorMidwife),
+          authorMidwife,
+          citations: [] as string[],
           promo,
         },
       };
@@ -153,7 +150,7 @@ export async function getStaticPaths() {
   ];
 }
 
-const { source, article, post, readingMinutes: propReadingMinutes, faqItems, relatedPosts, authorHref, promo } = Astro.props;
+const { source, article, post, readingMinutes: propReadingMinutes, faqItems, relatedPosts, authorHref, authorMidwife, citations, promo } = Astro.props;
 
 const useMarkdownFallback = source === 'markdown' || (source === 'cms' && !article?.content);
 
@@ -176,7 +173,8 @@ if (useMarkdownFallback && post) {
 
 let contentHtml: string | undefined;
 if (article?.content) {
-  const withIds = addHeadingIds(renderLexicalToHtml(article.content));
+  const site = await getSiteConfig();
+  const withIds = addHeadingIds(renderLexicalToHtml(article.content, site.baseUrl));
   contentHtml = withIds.html;
   headings = withIds.headings;
 }
@@ -192,6 +190,8 @@ const entry = article ? toBlogEntry(article) : post;
   relatedPosts={relatedPosts}
   faqItems={faqItems}
   authorHref={authorHref}
+  authorMidwife={authorMidwife}
+  citations={citations}
   promo={promo}
 >
   {MarkdownContent && <MarkdownContent />}

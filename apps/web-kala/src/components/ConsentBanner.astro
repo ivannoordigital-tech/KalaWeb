@@ -1,4 +1,5 @@
 ---
+import { pageHref } from '../lib/url';
 ---
 
 <div
@@ -10,7 +11,7 @@
 >
   <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs sm:text-sm">
     <p class="leading-relaxed text-[#FFF9F4]/90 text-center sm:text-left">
-      Kami menggunakan cookie dan atribusi teknis untuk menghadirkan pengalaman terbaik serta kenyamanan reservasi. Kami menjamin <span class="font-bold text-[#FFBE9C]">tidak ada rekam medis atau data sensitif kesehatan</span> yang dibagikan. Pelajari di <a href="/kebijakan-privasi" class="underline hover:text-[#FFBE9C] transition-colors">Kebijakan Privasi</a>.
+      Kami menggunakan cookie dan atribusi teknis untuk menghadirkan pengalaman terbaik serta kenyamanan reservasi. Kami menjamin <span class="font-bold text-[#FFBE9C]">tidak ada rekam medis atau data sensitif kesehatan</span> yang dibagikan. Pelajari di <a href={pageHref('/kebijakan-privasi')} class="underline hover:text-[#FFBE9C] transition-colors">Kebijakan Privasi</a>.
     </p>
     <div class="flex items-center gap-2 flex-shrink-0">
       <button

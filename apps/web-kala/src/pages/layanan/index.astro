@@ -4,6 +4,7 @@ import WhatsAppButton from '../../components/WhatsAppButton.astro';
 import { siteConfig } from '../../config/site';
 import { fetchPayloadServices, type PayloadService } from '../../lib/payload';
 import { getSiteConfig } from '../../lib/site';
+import { normalizePageUrl, pageHref } from '../../lib/url';
 
 const site = await getSiteConfig();
 const cmsServices = await fetchPayloadServices(site.id || undefined);
@@ -28,7 +29,7 @@ const servicesList: PayloadService[] = cmsServices.length > 0
 
 const breadcrumbs = [
   { name: 'Beranda', url: '/' },
-  { name: 'Katalog Layanan Homecare', url: '/layanan' },
+  { name: 'Katalog Layanan Homecare', url: pageHref('/layanan') },
 ];
 
 const title = 'Katalog Layanan & Tarif Spa Bayi Homecare Surabaya & Sidoarjo | Kala';
@@ -38,7 +39,7 @@ const description = 'Daftar lengkap paket perawatan ibu & bayi di rumah oleh bid
 <BaseLayout
   title={title}
   description={description}
-  canonical="https://kalababyspa.com/layanan"
+  canonical={normalizePageUrl(`${site.baseUrl}/layanan`, site.baseUrl)}
   breadcrumbs={breadcrumbs}
 >
   <div class="py-14 md:py-20 bg-[#FFF9F4]">
@@ -69,7 +70,7 @@ const description = 'Daftar lengkap paket perawatan ibu & bayi di rumah oleh bid
               )}
               
               <h2 class="font-brand font-bold text-2xl text-[#4B2E22] mb-2 leading-tight">
-                <a href={`/layanan/${service.slug || service.id}`} class="hover:text-[#B3471E] transition-colors">
+                <a href={pageHref(`/layanan/${service.slug || service.id}`)} class="hover:text-[#B3471E] transition-colors">
                   {service.name}
                 </a>
               </h2>
@@ -104,7 +105,7 @@ const description = 'Daftar lengkap paket perawatan ibu & bayi di rumah oleh bid
 
             <div class="p-8 pt-0 border-t border-[#F6DCCD]/60 mt-4 flex flex-col gap-3">
               <a
-                href={`/layanan/${service.slug || service.id}`}
+                href={pageHref(`/layanan/${service.slug || service.id}`)}
                 class="text-center py-2.5 text-xs font-bold text-[#4B2E22] hover:text-[#B3471E] border border-[#F6DCCD] rounded-xl transition-colors hover:bg-[#FBF5F0]"
               >
                 Lihat Rincian & Manfaat Medis →
