@@ -50,4 +50,4 @@ Ini keputusan bisnis dari pemilik Kala, bukan sekadar penyesuaian teknis.
 - [x] Ganti `MedicalWebPage` menjadi `WebPage` di `buildArticleGraph`.
 - [x] Sesuaikan verifier `apps/web-kala/scripts/verify-seo-output.mjs`.
 - [x] Perbarui README bagian Technical SEO.
-- [ ] Verifikasi live: `@type` Organization = `Organization` + `LocalBusiness`, artikel = `WebPage`.
+- [x] Verifikasi live: `@type` Organization = `Organization` + `LocalBusiness`, artikel = `WebPage`.
