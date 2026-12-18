@@ -372,3 +372,21 @@ Urutan minimum:
 2. Untuk setiap job overdue, putuskan secara eksplisit: batalkan/hapus, jadwalkan ulang, atau biarkan dieksekusi — beserta alasan dan siapa yang menyetujui. Tanpa keputusan ini, job overdue berisiko langsung dieksekusi saat runner pertama kali aktif.
 3. Catat keputusan dan hasil query di catatan rilis sebelum deploy; verifikasi H1 (cron eksternal VPS) pada saat yang sama.
 4. Deploy hanya setelah langkah 1–3 selesai. Pemantauan rutin setelah deploy cukup mengulang Query 2 secara berkala dan menindaklanjuti `overdue_pending > 0` atau `has_error > 0` yang baru.
+
+#### Catatan keputusan deploy scheduled post — 2026-12-18 (pilihan B)
+
+- Tanggal keputusan: 2026-12-18.
+- SHA fitur scheduled post: `d9c64d5` (`d9c64d55de626a262053b0de63af66357634905c`).
+- Approver: pemilik proyek via chat. Pemilik proyek memilih pilihan **B** dari opsi A (biarkan semua) / B (batalkan job 1 saja, job 2–6 biarkan) / C (batalkan semua, jadwalkan ulang), kemudian — setelah diberitahu fakta material bahwa artikel 15 sudah published manual — pemilik proyek secara eksplisit mengonfirmasi ulang: “ya b tetap jalan”.
+- Status H1: tidak ada cron eksternal `payload-jobs/run` di VPS (crontab pengguna/root dan `/etc/cron*` diperiksa; tidak ditemukan panggilan endpoint tersebut). Runner yang akan aktif adalah `autoRun` internal Payload di dalam proses CMS.
+- Fakta material: artikel 15 sudah `published` secara manual pada `2026-12-18T01:15:51Z` (jalur manual CMS, bukan oleh deploy/runner scheduled post; job 1 saat itu masih `total_tried=0`). Karena artikel 15 sudah terbit manual, job 1 dibatalkan untuk mencegah publish ganda; konfirmasi B diberikan setelah fakta tersebut diketahui. Artikel 16–20 tetap `draft`.
+- Snapshot database pra-deploy dibuat di server sebelum pembatalan job 1 dan sebelum deploy (file backup bertimestamp di `backups/` pada server, mengikuti pola §2.3 dan `apps/cms/scripts/backup-postgres.sh`).
+
+| ID job (`payload_jobs`) | Artikel | `wait_until` (WIB) | Disposisi |
+| --- | --- | --- | --- |
+| 1 | articles/15 | 2026-12-18 08:00 WIB (`2026-12-18T01:00:00Z`) | **DIBATALKAN** — dihapus live (live) sebelum deploy agar tidak publish ganda; artikel 15 sudah published manual |
+| 2 | articles/16 | 2026-12-19 08:00 WIB (`2026-12-19T01:00:00Z`) | Dibiarkan sesuai jadwal |
+| 3 | articles/19 | 2026-12-20 08:00 WIB (`2026-12-20T01:00:00Z`) | Dibiarkan sesuai jadwal |
+| 4 | articles/20 | 2026-12-21 08:00 WIB (`2026-12-21T01:00:00Z`) | Dibiarkan sesuai jadwal |
+| 5 | articles/18 | 2026-12-22 08:00 WIB (`2026-12-22T01:00:00Z`) | Dibiarkan sesuai jadwal |
+| 6 | articles/17 | 2026-12-23 08:00 WIB (`2026-12-23T01:00:00Z`) | Dibiarkan sesuai jadwal |
