@@ -31,6 +31,7 @@ import { getDeployStatus, fetchRealCloudflareDeployStatus } from './utilities/tr
 import { validatePageBuilderDoc, validateArticleDoc, type ValidationResult } from './utilities/pageBuilderValidators'
 import { previewEndpoints } from './endpoints/preview'
 import { operationsEndpoints } from './endpoints/operations'
+import { scheduleEndpoints } from './endpoints/schedule'
 import { s3Storage } from '@payloadcms/storage-s3'
 
 // MED-002: Cloudflare R2 Storage Adapter configuration
@@ -101,6 +102,14 @@ export default buildConfig({
   admin: {
     user: Users.slug,
     dateFormat: 'd MMMM yyyy, HH.mm',
+    timezones: {
+      defaultTimezone: 'Asia/Jakarta',
+      // Bisnis beroperasi di WIB (SiteSettings default Asia/Jakarta).
+      // Satu opsi membuat picker read-only dan menghilangkan kebingungan zona waktu.
+      supportedTimezones: [
+        { label: '(UTC+07:00) Jakarta (WIB)', value: 'Asia/Jakarta' },
+      ],
+    },
     importMap: {
       baseDir: path.resolve(dirname),
     },
@@ -147,6 +156,7 @@ export default buildConfig({
   endpoints: [
     ...previewEndpoints,
     ...operationsEndpoints,
+    ...scheduleEndpoints,
     // ED-002: Endpoint validasi dry-run untuk UI & agent tanpa menyimpan ke database
     {
       path: '/validate',
@@ -268,6 +278,17 @@ export default buildConfig({
       },
     },
   ],
+  // Job runner internal Payload untuk server long-running (VPS/Docker).
+  // Diperlukan agar task schedulePublish (post terjadwal) dieksekusi.
+  jobs: {
+    autoRun: [
+      {
+        cron: '* * * * *', // tiap menit; maksimal delay ~60 detik
+        queue: 'default',
+        limit: 20,
+      },
+    ],
+  },
   plugins: [
     ...(isR2Configured
       ? [

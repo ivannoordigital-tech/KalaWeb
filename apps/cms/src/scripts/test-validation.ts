@@ -585,6 +585,21 @@ console.log('\n--- 5. Pengujian Endpoint /api/validate (ED-002) ---');
 
 async function testEndpoint() {
   const config = await configPromise;
+  const jobsCfg: any = (config as any).jobs
+  assert(
+    'Jobs runner autoRun aktif untuk queue default (ED-004)',
+    Array.isArray(jobsCfg?.autoRun) &&
+      jobsCfg.autoRun.some((c: any) => c?.queue === 'default' && Boolean(c?.cron)),
+  )
+  assert(
+    'Task schedulePublish terdaftar di collections Articles & Pages',
+    Boolean((config as any).collections?.find((c: any) => c.slug === 'articles')?.versions?.drafts?.schedulePublish) &&
+      Boolean((config as any).collections?.find((c: any) => c.slug === 'pages')?.versions?.drafts?.schedulePublish),
+  )
+  assert(
+    "admin.timezones.defaultTimezone = 'Asia/Jakarta'",
+    (config as any).admin?.timezones?.defaultTimezone === 'Asia/Jakarta',
+  )
   const validateEndpoint = config.endpoints?.find((e) => e.path === '/validate');
   assert('Endpoint /validate terdaftar pada payload.config (ED-002)', Boolean(validateEndpoint));
   assert('Endpoint /validate menggunakan metode HTTP POST', validateEndpoint?.method === 'post');

@@ -27,6 +27,39 @@ Sebelum mengubah status artikel menjadi **Published**, pastikan checklist beriku
   - Pilih apakah artikel ini **Artikel Pilar** atau artikel pendukung yang menunjuk ke **Pilar Induk**.
 - [ ] **Status:** Simpan sebagai `Draft` terlebih dahulu untuk ditinjau. Ubah ke `Published` hanya jika telah siap tayang.
 
+### 1.3 Publish Terjadwal (Terbit / Turun Terjadwal)
+
+> Catatan status: alur pada bagian ini mengikuti perubahan scheduled post lokal (Fase 1–3) yang **belum deploy produksi** saat dokumen ini ditulis. Gunakan setelah perubahan tersebut ter-deploy dan terverifikasi di staging; status deploy terkini mengikuti `docs/progress-perbaikan-cms.md` (ED-004).
+
+**Menjadwalkan terbit/turun:**
+
+1. Selesaikan dan simpan dokumen sebagai `Draft` (untuk jadwal terbit) atau pastikan dokumen `Published` (untuk jadwal turun).
+2. Buka menu **Terbitkan > Jadwalkan Publikasi**, lalu pilih **tanggal dan jam (WIB)** yang diinginkan.
+3. Pilih tipe jadwal: **terbit** (`publish`, dokumen akan tayang pada waktu itu) atau **turun** (`unpublish`, dokumen `Published` akan ditarik pada waktu itu).
+4. Simpan jadwal. Zona waktu bawaan CMS adalah `Asia/Jakarta` (WIB), tetapi periksa kembali tanggal/jam yang tampil sebelum menyimpan.
+
+**Melihat status terjadwal:**
+
+- Di **Daftar Artikel**, dokumen terjadwal tampil dengan badge **Terjadwal** (jadwal terbit) atau **Terjadwal Turun** (jadwal turun), disertai keterangan jamnya, misalnya “Terbit … WIB” / “Turun … WIB”.
+- Di **Daftar Pages (Halaman)** saat ini **tidak ada** badge/tombol jadwal pada daftar; penjadwalan dan pembatalan jadwal Pages dilakukan lewat drawer **“Jadwalkan Publikasi”** Payload di halaman edit dokumen.
+- Di sidebar/drawer dokumen, pemicu status yang sama menampilkan label dan jam jadwal tersebut.
+- Kartu **Jadwal Terbit/Turun Mendatang** di dashboard merangkum jadwal terbit dan jadwal turun yang akan datang.
+
+**Membatalkan jadwal:**
+
+- Di Daftar Artikel, klik **Batalkan Jadwal** pada baris dokumen tersebut; atau
+- Untuk Pages (dan juga Artikel bila perlu), hapus event terjadwal dari drawer **“Jadwalkan Publikasi”** di halaman edit dokumen.
+- Setelah membatalkan, muat ulang daftar: badge harus kembali ke `Draft` / `Published` tanpa keterangan jadwal.
+
+**“Terbitkan Sekarang” — khusus dan terbatas:**
+
+- Tombol **Terbitkan Sekarang** hanya tampil untuk **jadwal terbit pada dokumen yang belum published (draf)**: dokumen langsung diterbitkan sekarang dan jadwal tertundanya dibatalkan.
+- Untuk **jadwal turun** (dokumen sudah `Published` dijadwalkan turun) tombol Terbitkan Sekarang **tidak tampil**; yang tampil hanya **Batalkan Jadwal**. Gunakan Batalkan Jadwal untuk membatalkan jadwal turun tersebut, lalu verifikasi badge-nya sudah hilang dari daftar.
+
+**Ekspektasi keterlambatan (tidak instan tepat di menit jadwal):**
+
+Jadwal tidak tayang/turun persis pada menit yang dipilih, karena prosesnya berantai: runner job berjalan tiap menit, dilanjutkan debounce deploy Cloudflare 60 detik, lalu build statis website. Jadi ada jeda beberapa menit setelah waktu jadwal — jangan menganggap jadwal gagal hanya karena situs belum berubah tepat di menit tersebut. Jika jauh melewati jeda itu situs belum berubah, ikuti langkah pemeriksaan di §2.4.
+
 ---
 
 ## 2. SOP untuk Admin Operasional & Koordinator Layanan

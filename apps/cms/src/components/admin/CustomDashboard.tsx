@@ -14,6 +14,8 @@ import { getDeployStatus, fetchRealCloudflareDeployStatus } from '../../utilitie
 import { getUserRole } from '../../access/roles'
 import { hasUsableSeoMetrics } from '../../lib/seo-engine/display'
 import { ACTIVE_SITE_COOKIE, getActiveSiteId } from '../../utilities/activeSite'
+import { getPendingScheduledEvents } from '../../utilities/scheduledPublish'
+import { deriveScheduleDisplay, formatScheduleTimeWIB, type ScheduledEvent } from '../../lib/scheduleDisplay'
 
 interface CustomDashboardProps {
   payload?: any
@@ -177,6 +179,69 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
     (a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime()
   )
   const recentActivities = allDocs.slice(0, 6)
+
+  let upcomingSchedule: ScheduledEvent[] = []
+  try {
+    upcomingSchedule = await getPendingScheduledEvents(payload)
+  } catch {
+    upcomingSchedule = []
+  }
+  const scheduleByKey = new Map<string, ScheduledEvent>()
+  for (const ev of upcomingSchedule) {
+    const key = `${ev.collection}:${ev.docId}`
+    if (!scheduleByKey.has(key)) scheduleByKey.set(key, ev)
+  }
+  const upcomingTitleByKey = new Map<string, string>()
+  // Bila situs aktif dipilih, lookup judul dibatasi situs tsb dan hanya
+  // event yang judulnya ditemukan dalam lookup terfilter yang dirender.
+  // Tanpa situs aktif, perilaku lama (5 pertama, judul apa adanya).
+  const lookupEvents = activeSiteId ? upcomingSchedule : upcomingSchedule.slice(0, 5)
+  const buildSiteScopedIdWhere = (ids: string[]) =>
+    activeSiteId
+      ? { and: [{ id: { in: ids } }, { site: { equals: activeSiteId } }] }
+      : { id: { in: ids } }
+  try {
+    const articleIds = [
+      ...new Set(lookupEvents.filter((e) => e.collection === 'articles').map((e) => String(e.docId))),
+    ]
+    const pageIds = [
+      ...new Set(lookupEvents.filter((e) => e.collection === 'pages').map((e) => String(e.docId))),
+    ]
+    const [upcomingArticlesRes, upcomingPagesRes] = await Promise.all([
+      articleIds.length
+        ? payload.find({
+            collection: 'articles',
+            where: buildSiteScopedIdWhere(articleIds) as any,
+            depth: 0,
+            overrideAccess: true,
+            pagination: false,
+          })
+        : Promise.resolve({ docs: [] }),
+      pageIds.length
+        ? payload.find({
+            collection: 'pages',
+            where: buildSiteScopedIdWhere(pageIds) as any,
+            depth: 0,
+            overrideAccess: true,
+            pagination: false,
+          })
+        : Promise.resolve({ docs: [] }),
+    ])
+    for (const d of upcomingArticlesRes?.docs || []) {
+      upcomingTitleByKey.set(`articles:${d.id}`, d.title || d.name || 'Tanpa Judul')
+    }
+    for (const d of upcomingPagesRes?.docs || []) {
+      upcomingTitleByKey.set(`pages:${d.id}`, d.title || d.name || 'Tanpa Judul')
+    }
+  } catch {
+    // Judul jadwal tidak tersedia; kartu tetap menampilkan tautan dokumen
+    // (hanya bila tanpa situs aktif; dengan situs aktif gagal = fail-closed).
+  }
+  const upcomingNext5 = activeSiteId
+    ? upcomingSchedule
+        .filter((ev) => upcomingTitleByKey.has(`${ev.collection}:${ev.docId}`))
+        .slice(0, 5)
+    : upcomingSchedule.slice(0, 5)
 
   // Real Dynamic SEO Audit Calculation (No Mock Data)
   interface AuditedItem {
@@ -889,7 +954,7 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
           </div>
           {draftItems.length > 0 && (
             <Link
-              href="/admin/collections/articles?where[_status][equals]=draft"
+              href="/admin/collections/articles?status=draft"
               style={{
                 fontSize: '12px',
                 fontWeight: 600,
@@ -1476,6 +1541,86 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
         </div>
       </div>
 
+      {/* Jadwal Terbit/Turun Mendatang */}
+      <section
+        aria-label="Jadwal Terbit/Turun Mendatang"
+        style={{
+          backgroundColor: '#ffffff',
+          borderRadius: '12px',
+          border: '1px solid #e2e8f0',
+          padding: '24px',
+          boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
+          marginBottom: '24px',
+        }}
+      >
+        <h2 style={{ margin: '0 0 16px 0', fontSize: '17px', fontWeight: 700, color: '#0f172a' }}>
+          Jadwal Terbit/Turun Mendatang
+        </h2>
+        {upcomingNext5.length > 0 ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            {upcomingNext5.map((ev) => {
+              const key = `${ev.collection}:${ev.docId}`
+              const title = upcomingTitleByKey.get(key) || `Dokumen #${ev.docId}`
+              return (
+                <div
+                  key={String(ev.jobId)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '12px',
+                    padding: '12px 16px',
+                    backgroundColor: '#f8fafc',
+                    border: '1px solid #f1f5f9',
+                    borderRadius: '10px',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+                    <span
+                      style={{
+                        padding: '3px 8px',
+                        borderRadius: '6px',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        backgroundColor: '#fef3c7',
+                        color: '#b45309',
+                        lineHeight: 1.2,
+                        flexShrink: 0,
+                      }}
+                    >
+                      {ev.type === 'publish' ? 'Terbit' : 'Turun'}
+                    </span>
+                    <Link
+                      href={`/admin/collections/${ev.collection}/${ev.docId}`}
+                      style={{
+                        fontSize: '14px',
+                        fontWeight: 650,
+                        color: '#0f172a',
+                        textDecoration: 'none',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                      title={title}
+                    >
+                      {title}
+                    </Link>
+                  </div>
+                  <span style={{ fontSize: '13px', color: '#475569', whiteSpace: 'nowrap' }}>
+                    {formatScheduleTimeWIB(ev.waitUntil)}
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+        ) : (
+          <p style={{ margin: 0, fontSize: '13px', color: '#475569' }}>
+            Belum ada jadwal terbit/turun mendatang.
+          </p>
+        )}
+      </section>
+
       {/* 4. Baris Bawah: Aktivitas Terakhir (Kiri) & Status Sistem & Panduan (Kanan) */}
       <div
         style={{
@@ -1567,19 +1712,23 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                 </thead>
                 <tbody>
                   {recentActivities.map((doc, idx) => {
-                    const status = doc._status || doc.status || 'published'
-                    let statusLabel = 'Terbit'
-                    let statusBg = '#dcfce7'
-                    let statusColor = '#15803d'
-
-                    if (status === 'draft') {
-                      statusLabel = 'Draf'
-                      statusBg = '#f1f5f9'
-                      statusColor = '#475569'
-                    } else if (status === 'scheduled') {
-                      statusLabel = 'Terjadwal'
+                    const ev =
+                      doc._collSlug === 'articles' || doc._collSlug === 'pages'
+                        ? scheduleByKey.get(`${doc._collSlug}:${doc.id}`) || null
+                        : null
+                    const scheduleInfo = deriveScheduleDisplay({
+                      isPublished: (doc._status || doc.status) === 'published',
+                      event: ev,
+                    })
+                    const statusLabel = scheduleInfo.label
+                    let statusBg = '#f1f5f9'
+                    let statusColor = '#475569'
+                    if (scheduleInfo.isScheduled) {
                       statusBg = '#fef3c7'
                       statusColor = '#b45309'
+                    } else if (scheduleInfo.label === 'Published') {
+                      statusBg = '#dcfce7'
+                      statusColor = '#15803d'
                     }
 
                     const timeStr = doc.updatedAt

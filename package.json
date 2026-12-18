@@ -17,6 +17,7 @@
     "audit:seo": "node scripts/audit-seo.mjs",
     "test:role": "npm run test:role --workspace=cms-kala",
     "test:validation": "npm run test:validation --workspace=cms-kala",
+    "test:schedule": "npm run test:schedule --workspace=cms-kala",
     "test:validation-html": "npm run test:validation-html --workspace=cms-kala",
     "test:builder-catalog": "npm run test:builder-catalog --workspace=cms-kala",
     "test:contract": "node apps/automation/test/contract.test.mjs",

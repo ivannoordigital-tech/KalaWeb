@@ -2,6 +2,8 @@ import React from 'react'
 import configPromise from '@payload-config'
 import { getPayload } from 'payload'
 import { getDeployStatus } from '../../utilities/triggerDeployHook'
+import { getPendingScheduledEvents } from '../../utilities/scheduledPublish'
+import { deriveScheduleDisplay } from '../../lib/scheduleDisplay'
 
 interface WhyLivePanelProps {
   data?: any
@@ -16,8 +18,25 @@ interface WhyLivePanelProps {
  */
 export async function WhyLivePanel(props?: WhyLivePanelProps) {
   const doc = props?.doc || props?.data || {}
-  const status = doc?._status === 'published' ? 'Tayang (Published)' : 'Draf (Belum Tayang)'
   const isPublished = doc?._status === 'published'
+
+  const collectionSlug = props?.collectionSlug
+  let payload: any = props?.payload
+  let pendingEvent = null as Awaited<ReturnType<typeof getPendingScheduledEvents>>[number] | null
+  if (doc?.id && (collectionSlug === 'articles' || collectionSlug === 'pages')) {
+    try {
+      payload = payload || (await getPayload({ config: configPromise }))
+      const events = await getPendingScheduledEvents(payload, {
+        collection: collectionSlug,
+        docIds: [doc.id],
+      })
+      pendingEvent = events[0] || null
+    } catch {
+      pendingEvent = null
+    }
+  }
+
+  const display = deriveScheduleDisplay({ isPublished, event: pendingEvent })
 
   let siteLabel = 'Belum dipilih'
   const rawSite = doc?.site
@@ -25,7 +44,7 @@ export async function WhyLivePanel(props?: WhyLivePanelProps) {
 
   let lastDeployLabel = 'Belum ada catatan deploy'
   try {
-    const payload = props?.payload || (await getPayload({ config: configPromise }))
+    payload = payload || (await getPayload({ config: configPromise }))
     if (rawSite && typeof rawSite === 'object' && rawSite.name) {
       siteLabel = `${rawSite.name} (${rawSite.slug || rawSite.id})`
     } else if (siteId) {
@@ -68,7 +87,11 @@ export async function WhyLivePanel(props?: WhyLivePanelProps) {
   }
 
   const reasons: string[] = []
-  if (!isPublished) reasons.push('Status masih Draf (tekan Publish untuk menayangkan)')
+  if (!isPublished && pendingEvent?.type !== 'publish')
+    reasons.push('Status masih Draf (tekan Publish untuk menayangkan)')
+  if (pendingEvent) {
+    reasons.push(`${pendingEvent.type === 'publish' ? 'Dijadwalkan terbit' : 'Dijadwalkan turun'}: ${display.detail}`)
+  }
   if (!siteId) reasons.push('Situs belum dipilih')
   if (props?.collectionSlug === 'articles' && !doc?.author) {
     reasons.push('Penulis belum diisi')
@@ -89,7 +112,7 @@ export async function WhyLivePanel(props?: WhyLivePanelProps) {
       <div style={{ fontWeight: 700, marginBottom: 6 }}>Kenapa (tidak) tayang?</div>
       <div style={{ display: 'grid', gap: 4 }}>
         <div>
-          Status: <strong style={{ color: isPublished ? '#15803d' : '#b45309' }}>{status}</strong>
+          Status: <strong style={{ color: display.isScheduled ? '#b45309' : isPublished ? '#15803d' : undefined }}>{display.label}{display.detail ? ` — ${display.detail}` : ''}</strong>
         </div>
         <div>
           Situs: <strong>{siteLabel}</strong>

@@ -300,3 +300,75 @@ npm run screenshot:sales           # screenshot manual desktop + mobile
 - [ ] `audit:media:pages` lulus pada 50 halaman teratas.
 - [ ] `test:visual:sales` lulus desktop + mobile.
 - [ ] Dashboard CMS tidak menampilkan menu Landing Page legacy.
+
+---
+
+## 10. Monitoring Scheduled Post (`payload_jobs` — ED-004 lanjutan)
+
+> **Status kejujuran:** rangkaian perubahan scheduled post saat ini masih **lokal dan belum deploy produksi**. Verifikasi VPS/Fase 0 masih terbuka: H1 (apakah ada cron eksternal VPS yang ikut menjalankan job) dan H2 (apakah ada job overdue `schedulePublish` di database produksi) **belum terverifikasi**. Bagian ini adalah panduan monitoring untuk dijalankan operator berwenang di staging/produksi — bukan bukti bahwa monitoring produksi sudah berjalan.
+
+### 10.1 Job runner bawaan (`autoRun`)
+
+- Konfigurasi lokal berada di `apps/cms/src/payload.config.ts` (`jobs.autoRun`): queue `default`, cron `* * * * *` (tiap menit), limit 20.
+- Runner internal ini hanya hidup di dalam proses server long-running (VPS/Docker). Akibatnya, jadwal terbit/turun tidak dieksekusi persis di menit `wait_until`, melainkan pada tick runner berikutnya (delay maksimal sekitar 1 menit sebelum tahap deploy/build — lihat SOP editor).
+- Status lokal ini belum membuktikan perilaku di VPS/staging; verifikasi H1 di atas tetap wajib.
+
+### 10.2 Query monitoring `payload_jobs` (Fase 0)
+
+Jalankan di database CMS (`kala_cms_db`) dengan kredensial operator. Kolom mengikuti skema `payload_jobs` di repo (`task_slug`, `wait_until`, `queue`, `completed_at`, `processing`, `has_error`, `total_tried`, `input` jsonb).
+
+Query 1 — daftar job `schedulePublish` yang belum selesai, urut waktu jadwal terdekat:
+
+```sql
+SELECT
+  id,
+  task_slug,
+  queue,
+  processing,
+  completed_at,
+  has_error,
+  total_tried,
+  wait_until,
+  input -> 'doc' ->> 'relationTo' AS collection,
+  input -> 'doc' ->> 'value'      AS doc_id,
+  input ->> 'type'                AS type,
+  created_at,
+  updated_at
+FROM payload_jobs
+WHERE task_slug = 'schedulePublish'
+  AND completed_at IS NULL
+ORDER BY wait_until ASC;
+```
+
+Query 2 — hitung overdue vs upcoming (pending = `completed_at IS NULL`):
+
+```sql
+SELECT
+  count(*) FILTER (WHERE wait_until <= now() AND completed_at IS NULL) AS overdue_pending,
+  count(*) FILTER (WHERE wait_until >  now() AND completed_at IS NULL) AS upcoming_pending,
+  count(*) FILTER (WHERE completed_at IS NOT NULL)                      AS completed,
+  count(*) FILTER (WHERE has_error)                                     AS has_error
+FROM payload_jobs
+WHERE task_slug = 'schedulePublish';
+```
+
+Catatan: `now()` adalah waktu server database; tafsirkan overdue relatif terhadap `wait_until` tersebut dan catat zona waktu server saat membaca hasil.
+
+### 10.3 Fallback cron eksternal bila `autoRun` terbukti tidak jalan di staging
+
+Fallback ini **hanya** dipasang bila staging membuktikan tick `autoRun` tidak mengeksekusi job `schedulePublish`. Jangan pasang keduanya secara membabi-buta tanpa verifikasi staging.
+
+- Panggil endpoint runner Payload `GET /api/payload-jobs/run` dari cron eksternal VPS/server-side (bukan browser publik), misalnya tiap menit. Endpoint Payload ini memang `GET` (bukan `POST`; mis. `curl -H "Authorization: users API-Key <CMS_BOT_API_KEY>" https://<cms-host>/api/payload-jobs/run` tanpa `-X POST`).
+- Gunakan header API key bot yang sudah dipakai bot untuk CMS (pola di §5.3): `Authorization: users API-Key <CMS_BOT_API_KEY>`. Jangan menulis kunci asli di repo/dokumen ini; verifikasi format header di staging sebelum dijadwalkan.
+- Setelah fallback aktif, ulangi Query 1–2 untuk memastikan job overdue tidak menumpuk dan job upcoming benar-benar berkurang setelah `wait_until` lewat.
+
+### 10.4 Keputusan nasib job overdue — WAJIB sebelum deploy pertama
+
+> **Tegaskan:** keputusan nasib job overdue harus diambil dan dicatat **SEBELUM deploy pertama** yang mengaktifkan runner terjadwal. Jangan deploy dulu lalu meneliti belakangan.
+
+Urutan minimum:
+
+1. Jalankan Query 1–2 di lingkungan target (staging, lalu produksi oleh operator berwenang) dan simpan hasilnya sebagai bukti Fase 0 (H2).
+2. Untuk setiap job overdue, putuskan secara eksplisit: batalkan/hapus, jadwalkan ulang, atau biarkan dieksekusi — beserta alasan dan siapa yang menyetujui. Tanpa keputusan ini, job overdue berisiko langsung dieksekusi saat runner pertama kali aktif.
+3. Catat keputusan dan hasil query di catatan rilis sebelum deploy; verifikasi H1 (cron eksternal VPS) pada saat yang sama.
+4. Deploy hanya setelah langkah 1–3 selesai. Pemantauan rutin setelah deploy cukup mengulang Query 2 secara berkala dan menindaklanjuti `overdue_pending > 0` atau `has_error > 0` yang baru.

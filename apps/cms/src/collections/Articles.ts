@@ -11,6 +11,7 @@ import { formatSlug } from '../utilities/formatSlug'
 import { siteField } from '../fields/siteField'
 import { activeSiteFilter, ensureSiteFromRequest, scopedMutationAccess, scopedReadAccess } from '../utilities/activeSite'
 import { resolveSiteDeploy } from '../utilities/siteDeploy'
+import { cancelPendingScheduledEvents } from '../utilities/scheduledPublish'
 
 export const Articles: CollectionConfig = {
   slug: 'articles',
@@ -206,6 +207,20 @@ export const Articles: CollectionConfig = {
           triggerCloudflareDeploy({ resource: 'Articles', action: 'publish', slug: doc.slug, ...deployTarget })
         }
 
+        try {
+          const isDraftAutosave = Boolean((req as any)?.query?.draft) && doc._status !== 'published'
+          const becamePublished = doc._status === 'published' && previousDoc?._status !== 'published'
+          const becameDraft = doc._status !== 'published' && previousDoc?._status === 'published'
+          if ((req as any)?.payloadAPI === 'REST' && !isDraftAutosave && (becamePublished || becameDraft)) {
+            await cancelPendingScheduledEvents(req.payload, {
+              collection: 'articles',
+              docId: doc.id,
+            })
+          }
+        } catch (err) {
+          req.payload.logger.error({ err, docId: doc.id }, '[Schedule] Gagal membatalkan jadwal tertunda')
+        }
+
         // DAT-007: Otomatis buat pengalihan URL 301 saat slug artikel berubah.
         const prevPath = previousDoc?.slug
         const nextPath = doc.slug
@@ -236,6 +251,15 @@ export const Articles: CollectionConfig = {
         if (wasPublished) {
           const deployTarget = await resolveSiteDeploy(req, (doc as any).site)
           triggerCloudflareDeploy({ resource: 'Articles', action: 'delete', slug: doc.slug, ...deployTarget })
+        }
+
+        try {
+          await cancelPendingScheduledEvents(req.payload, {
+            collection: 'articles',
+            docId: doc.id,
+          })
+        } catch (err) {
+          req.payload.logger.error({ err, docId: doc.id }, '[Schedule] Gagal membatalkan jadwal tertunda setelah delete')
         }
       },
     ],

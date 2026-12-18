@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { deriveScheduleDisplay, type ScheduledEvent } from '../../lib/scheduleDisplay'
 
 /**
  * Daftar artikel ala WordPress: kolom Title/Author/Categories/Tags/Date,
@@ -11,7 +12,13 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
  * publikasi artikel tetap berlaku apa adanya.
  */
 
-type ArticleRow = Record<string, any>
+type ArticleRow = Record<string, any> & {
+  _schedule?: ScheduledEvent | null
+  _listStatus?: string
+  _publishedDisplay?: boolean
+}
+
+type StatusFilter = 'all' | 'draft' | 'published' | 'scheduled'
 
 const CATEGORIES: Array<{ value: string; label: string }> = [
   { value: 'bayi', label: 'Bayi & Newborn' },
@@ -122,6 +129,8 @@ export const ArticleListView: React.FC = () => {
   const [saving, setSaving] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [activeSiteId, setActiveSiteId] = useState<string | null>(null)
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
+  const [scheduledByDocId, setScheduledByDocId] = useState<Record<string, ScheduledEvent>>({})
 
   useEffect(() => {
     const match = document.cookie.match(/(?:^|;\s*)kala_active_site_id=([^;]+)/)
@@ -129,32 +138,27 @@ export const ArticleListView: React.FC = () => {
   }, [])
 
   const load = useCallback(
-    async (pageNum: number, searchText: string) => {
+    async (pageNum: number, searchText: string, statusArg: StatusFilter = statusFilter) => {
       setLoading(true)
       setError('')
       const params = new URLSearchParams({
-        depth: '0',
+        status: statusArg,
+        q: searchText.trim(),
         limit: String(PER_PAGE),
         page: String(pageNum),
-        sort: '-updatedAt',
-        draft: 'true',
       })
-      if (searchText.trim()) params.set('where[title][contains]', searchText.trim())
-      const { ok, json } = await fetchJson(`/api/articles?${params.toString()}`)
+      const { ok, json } = await fetchJson(`/api/articles-admin-list?${params.toString()}`)
       if (!ok) {
-        setError(parseApiError(json, 'Gagal memuat daftar artikel.'))
+        setError(parseApiError(json, json?.error || 'Gagal memuat daftar artikel.'))
         setDocs([])
+        setScheduledByDocId({})
       } else {
         const rows: ArticleRow[] = Array.isArray(json?.docs) ? json.docs : []
-        // Status tampil harus mencerminkan versi terbit di tabel utama, bukan
-        // autosave draft terakhir. Query terpisah khusus dokumen published.
-        const pubRes = await fetchJson('/api/articles?where[_status][equals]=published&limit=500&depth=0')
-        const publishedIds = new Set<string>(
-          pubRes.ok && Array.isArray(pubRes.json?.docs) ? pubRes.json.docs.map((d: any) => String(d.id)) : []
-        )
+        const nextScheduledByDocId: Record<string, ScheduledEvent> = {}
         rows.forEach((row) => {
-          row._publishedDisplay = publishedIds.has(String(row.id))
+          if (row._schedule) nextScheduledByDocId[String(row.id)] = row._schedule
         })
+        setScheduledByDocId(nextScheduledByDocId)
         setDocs(rows)
         setTotalDocs(Number(json?.totalDocs || 0))
         setTotalPages(Number(json?.totalPages || 1))
@@ -162,11 +166,17 @@ export const ArticleListView: React.FC = () => {
       }
       setLoading(false)
     },
-    []
+    [statusFilter]
   )
 
   useEffect(() => {
-    void load(1, '')
+    const statusParam = new URLSearchParams(window.location.search).get('status')
+    if (statusParam === 'draft' || statusParam === 'published' || statusParam === 'scheduled') {
+      setStatusFilter(statusParam)
+      void load(1, '', statusParam)
+    } else {
+      void load(1, '')
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -339,6 +349,59 @@ export const ArticleListView: React.FC = () => {
     await reload()
   }
 
+  const cancelSchedule = async (doc: ArticleRow) => {
+    const label = doc.title || '(no title)'
+    if (!window.confirm(`Batalkan jadwal untuk "${label}"?`)) return
+    setBusyId(String(doc.id))
+    setError('')
+    setNotice('')
+    try {
+      const { ok, json } = await fetchJson('/api/schedule-cancel', {
+        method: 'POST',
+        body: JSON.stringify({ collection: 'articles', id: doc.id }),
+      })
+      if (!ok) throw new Error(parseApiError(json, json?.error || 'Gagal membatalkan jadwal.'))
+      const deleted = Number(json?.deleted ?? 0) || 0
+      await reload()
+      if (deleted > 0) {
+        setNotice(`Jadwal untuk "${label}" dibatalkan.`)
+      } else {
+        setError(
+          `Tidak ada jadwal tertunda yang dibatalkan untuk "${label}". Jadwal mungkin sudah terproses atau waktunya sudah lewat.`,
+        )
+      }
+    } catch (err: any) {
+      setError(err?.message || 'Gagal membatalkan jadwal.')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const publishNow = async (doc: ArticleRow) => {
+    const label = doc.title || '(no title)'
+    if (!window.confirm(`Terbitkan "${label}" sekarang? Jadwal tertunda akan dibatalkan.`)) return
+    setBusyId(String(doc.id))
+    setError('')
+    try {
+      const { ok: getOk, json: current } = await fetchJson(`/api/articles/${doc.id}?depth=0&draft=true`)
+      if (!getOk) throw new Error(parseApiError(current, 'Gagal memuat artikel untuk diterbitkan.'))
+      const merged = stripImmutable(current || {})
+      merged._status = 'published'
+      merged._expectedUpdatedAt = current?.updatedAt
+      const { ok, json } = await fetchJson(`/api/articles/${doc.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(merged),
+      })
+      if (!ok) throw new Error(parseApiError(json, json?.error || 'Gagal menerbitkan artikel sekarang.'))
+      setNotice(`"${label}" diterbitkan sekarang.`)
+      await reload()
+    } catch (err: any) {
+      setError(err?.message || 'Gagal menerbitkan artikel sekarang.')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   const submitSearch = (e: React.FormEvent) => {
     e.preventDefault()
     setSearch(searchInput)
@@ -376,6 +439,7 @@ export const ArticleListView: React.FC = () => {
         .kala-badge{display:inline-block;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:600}
         .kala-badge.draft{background:#f0f0f1;color:#50575e}
         .kala-badge.published{background:#d7f2e2;color:#0a5c2e}
+        .kala-badge.scheduled{background:#fef3c7;color:#b45309}
         .kala-muted{color:#646970;font-size:12px}
         .kala-tags{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         .kala-qe{background:#f6f7f7}
@@ -406,6 +470,21 @@ export const ArticleListView: React.FC = () => {
             onChange={(e) => setSearchInput(e.target.value)}
             aria-label="Cari judul artikel"
           />
+          <select
+            className="kala-articles-input"
+            value={statusFilter}
+            onChange={(e) => {
+              const next = e.target.value as StatusFilter
+              setStatusFilter(next)
+              void load(1, search, next)
+            }}
+            aria-label="Filter status artikel"
+          >
+            <option value="all">Semua Status</option>
+            <option value="draft">Draft</option>
+            <option value="published">Published</option>
+            <option value="scheduled">Terjadwal</option>
+          </select>
           <button className="kala-btn secondary" type="submit">
             Cari Artikel
           </button>
@@ -459,6 +538,15 @@ export const ArticleListView: React.FC = () => {
                   : Array.isArray(doc.tags)
                     ? doc.tags.map((t: any) => t?.tag).filter(Boolean).join(', ')
                     : ''
+              const scheduledEvent = scheduledByDocId[id] || doc._schedule || null
+              const isPublishedDoc = Boolean(doc._publishedDisplay ?? doc._status === 'published')
+              const statusInfo = deriveScheduleDisplay({
+                isPublished: isPublishedDoc,
+                event: scheduledEvent,
+              })
+              const showPublishNow = Boolean(
+                statusInfo.isScheduled && scheduledEvent?.type === 'publish' && !isPublishedDoc,
+              )
               return (
                 <React.Fragment key={id}>
                   <tr>
@@ -474,9 +562,7 @@ export const ArticleListView: React.FC = () => {
                       <a href={`/admin/collections/articles/${id}`} style={{ fontWeight: 600, color: '#1d2327', textDecoration: 'none' }}>
                         {doc.title || '(no title)'}
                       </a>{' '}
-                      <span className={`kala-badge ${(doc._publishedDisplay ?? doc._status === 'published') ? 'published' : 'draft'}`}>
-                        {(doc._publishedDisplay ?? doc._status === 'published') ? 'Published' : 'Draft'}
-                      </span>
+                      <span className={`kala-badge ${statusInfo.badgeClass}`}>{statusInfo.label}</span>
                       {doc.isSticky ? <span className="kala-badge draft">Sticky</span> : null}
                       <div className="kala-row-actions">
                         <a href={`/admin/collections/articles/${id}`}>Edit</a>
@@ -492,6 +578,22 @@ export const ArticleListView: React.FC = () => {
                         <a href={`/api/preview-redirect?collection=articles&id=${id}`} target="_blank" rel="noreferrer">
                           Preview
                         </a>
+                        {statusInfo.isScheduled ? (
+                          <>
+                            <span className="kala-sep">|</span>
+                            <button type="button" disabled={busyId === id} onClick={() => void cancelSchedule(doc)}>
+                              Batalkan Jadwal
+                            </button>
+                            {showPublishNow ? (
+                              <>
+                                <span className="kala-sep">|</span>
+                                <button type="button" disabled={busyId === id} onClick={() => void publishNow(doc)}>
+                                  Terbitkan Sekarang
+                                </button>
+                              </>
+                            ) : null}
+                          </>
+                        ) : null}
                         <span className="kala-sep">|</span>
                         <button type="button" disabled={busyId === id} onClick={() => void duplicateDoc(doc)}>
                           Duplicate
@@ -506,7 +608,8 @@ export const ArticleListView: React.FC = () => {
                       </div>
                     </td>
                     <td>
-                      <div>{(doc._publishedDisplay ?? doc._status === 'published') ? 'Published' : 'Draft'}</div>
+                      <div>{statusInfo.label}</div>
+                      {statusInfo.detail ? <div className="kala-muted">{statusInfo.detail}</div> : null}
                       <div className="kala-muted">Last Modified</div>
                       <div>{formatModified(doc.updatedAt)}</div>
                     </td>
@@ -587,6 +690,9 @@ export const ArticleListView: React.FC = () => {
                                 <option value="draft">Draft</option>
                                 <option value="published">Published</option>
                               </select>
+                              {statusInfo.isScheduled ? (
+                                <div className="hint">Mengubah status manual akan membatalkan jadwal tertunda.</div>
+                              ) : null}
                             </div>
                             <label>
                               <input

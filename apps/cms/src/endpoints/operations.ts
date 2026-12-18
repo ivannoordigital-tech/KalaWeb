@@ -4,7 +4,7 @@ import { getActiveSiteId } from '../utilities/activeSite'
 import { resolveSiteDeploy } from '../utilities/siteDeploy'
 import { triggerCloudflareDeploy } from '../utilities/triggerDeployHook'
 
-async function resolveAuthenticatedUser(req: any) {
+export async function resolveAuthenticatedUser(req: any) {
   let user = req.user
   if (!user && req.payload?.auth) {
     try {

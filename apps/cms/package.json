@@ -36,6 +36,7 @@
     "test:landing-consolidation": "cross-env NODE_OPTIONS=--no-deprecation tsx src/scripts/test-landing-consolidation.ts",
     "test:builder-catalog": "cross-env NODE_OPTIONS=--no-deprecation tsx src/scripts/test-builder-catalog.ts",
     "test:validation": "cross-env NODE_OPTIONS=--no-deprecation tsx --env-file=.env src/scripts/test-validation.ts",
+    "test:schedule": "cross-env NODE_OPTIONS=--no-deprecation tsx src/scripts/test-schedule.ts",
     "test:validation-html": "cross-env NODE_OPTIONS=--no-deprecation tsx src/scripts/test-validation-html.ts",
     "test:html-safety": "cross-env NODE_OPTIONS=--no-deprecation tsx src/scripts/test-html-safety.ts",
     "patch:landing-cta": "cross-env NODE_OPTIONS=--no-deprecation tsx --env-file=.env src/scripts/patch-landing-page11-cta.ts",
