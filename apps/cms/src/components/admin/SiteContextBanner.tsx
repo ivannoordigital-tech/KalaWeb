@@ -92,9 +92,9 @@ export async function SiteContextBanner(props?: SiteContextBannerProps) {
               padding: '10px 14px',
               marginBottom: 14,
               borderRadius: 8,
-              background: '#eff6ff',
-              border: '1px solid #bfdbfe',
-              color: '#1e3a8a',
+              background: 'var(--kala-info-surface)',
+              border: '1px solid var(--kala-info-border)',
+              color: 'var(--kala-info-text)',
               fontSize: 13,
             }}
           >
@@ -111,8 +111,8 @@ export async function SiteContextBanner(props?: SiteContextBannerProps) {
               padding: '16px 18px',
               marginBottom: 16,
               borderRadius: 10,
-              background: '#f8fafc',
-              border: '1px dashed #cbd5e1',
+              background: 'var(--theme-elevation-50)',
+              border: '1px dashed var(--theme-elevation-200)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
@@ -121,10 +121,10 @@ export async function SiteContextBanner(props?: SiteContextBannerProps) {
             }}
           >
             <div>
-              <div style={{ fontWeight: 700, fontSize: 14, color: '#0f172a' }}>
+              <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--theme-text)' }}>
                 Belum ada data di koleksi ini{siteLabel ? ` untuk situs "${siteLabel}"` : ''}.
               </div>
-              <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
+              <div style={{ fontSize: 12, color: 'var(--theme-elevation-500)', marginTop: 2 }}>
                 Mulai dengan membuat dokumen baru, menyalin dari template, atau membaca panduan.
               </div>
             </div>
@@ -134,8 +134,8 @@ export async function SiteContextBanner(props?: SiteContextBannerProps) {
                 style={{
                   padding: '6px 12px',
                   borderRadius: 6,
-                  background: '#0f172a',
-                  color: '#ffffff',
+                  background: 'var(--theme-text)',
+                  color: 'var(--theme-elevation-0)',
                   fontSize: 12,
                   fontWeight: 600,
                   textDecoration: 'none',
@@ -148,9 +148,9 @@ export async function SiteContextBanner(props?: SiteContextBannerProps) {
                 style={{
                   padding: '6px 12px',
                   borderRadius: 6,
-                  background: '#ffffff',
-                  border: '1px solid #cbd5e1',
-                  color: '#0f172a',
+                  background: 'var(--theme-elevation-0)',
+                  border: '1px solid var(--theme-elevation-200)',
+                  color: 'var(--theme-text)',
                   fontSize: 12,
                   fontWeight: 600,
                   textDecoration: 'none',
@@ -163,9 +163,9 @@ export async function SiteContextBanner(props?: SiteContextBannerProps) {
                 style={{
                   padding: '6px 12px',
                   borderRadius: 6,
-                  background: '#ffffff',
-                  border: '1px solid #cbd5e1',
-                  color: '#0369a1',
+                  background: 'var(--theme-elevation-0)',
+                  border: '1px solid var(--theme-elevation-200)',
+                  color: 'var(--kala-info-text)',
                   fontSize: 12,
                   fontWeight: 600,
                   textDecoration: 'none',

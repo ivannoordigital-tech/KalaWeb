@@ -67,9 +67,9 @@ interface SectionSettingsProps {
 }
 
 const QUICK_COLUMN_BLOCKS: Array<{ slug: string; label: string; icon: React.ReactNode }> = [
-  { slug: 'heading', label: 'Teks', icon: <Type size={13} /> },
-  { slug: 'image', label: 'Gambar', icon: <ImageIcon size={13} /> },
-  { slug: 'button', label: 'Tombol', icon: <MousePointerClick size={13} /> },
+  { slug: 'heading', label: 'Teks', icon: <Type size={14} /> },
+  { slug: 'image', label: 'Gambar', icon: <ImageIcon size={14} /> },
+  { slug: 'button', label: 'Tombol', icon: <MousePointerClick size={14} /> },
 ];
 
 const DEVICES: Array<{ id: 'mobile' | 'tablet' | 'desktop'; label: string }> = [
@@ -139,9 +139,9 @@ const RelationshipSelect: React.FC<{
   if (hasMany) {
     return (
       <div className="space-y-1.5 rounded border border-slate-200 bg-slate-50/60 p-2">
-        {loading && <p className="text-[11px] text-slate-500">Memuat pilihan…</p>}
+        {loading && <p className="text-xs text-slate-500">Memuat pilihan…</p>}
         {!loading && options.length === 0 && (
-          <p className="text-[11px] text-slate-500">Belum ada data. Kosongkan berarti semua data aktif.</p>
+          <p className="text-xs text-slate-500">Belum ada data. Kosongkan berarti semua data aktif.</p>
         )}
         {options.map((option) => {
           const checked = currentIds.map(String).includes(String(option.id));
@@ -224,7 +224,7 @@ const AddNestedBlock: React.FC<{
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-2 space-y-1.5">
       <div className="flex items-center justify-between">
-        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+        <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
           Pilih komponen lain
         </span>
         {onClose && (
@@ -232,9 +232,9 @@ const AddNestedBlock: React.FC<{
             type="button"
             onClick={onClose}
             aria-label="Tutup daftar komponen"
-            className="p-0.5 text-slate-400 hover:text-slate-700 rounded transition-colors"
+            className="p-1 min-h-[28px] min-w-[28px] inline-flex items-center justify-center text-slate-400 hover:text-slate-700 rounded transition-colors"
           >
-            <X size={12} />
+            <X size={14} />
           </button>
         )}
       </div>
@@ -254,9 +254,9 @@ const AddNestedBlock: React.FC<{
         <button
           type="button"
           onClick={() => slug && onAdd(slug)}
-          className="shrink-0 flex items-center gap-1 py-1.5 px-2.5 bg-teal-700 hover:bg-teal-800 text-white rounded text-[11px] font-bold transition-colors"
+          className="shrink-0 flex items-center gap-1 py-1.5 px-2.5 min-h-[28px] bg-teal-700 hover:bg-teal-800 text-white rounded text-xs font-bold transition-colors"
         >
-          <Plus size={12} />
+          <Plus size={14} />
           Tambah
         </button>
       </div>
@@ -308,11 +308,11 @@ const NestedBlockRow: React.FC<{
         {...attributes}
         {...listeners}
         onClick={(event) => event.stopPropagation()}
-        className="text-slate-300 hover:text-slate-600 cursor-grab active:cursor-grabbing p-0.5 rounded"
+        className="text-slate-300 hover:text-slate-600 cursor-grab active:cursor-grabbing p-1 min-h-[28px] min-w-[28px] inline-flex items-center justify-center rounded"
         title="Geser blok"
         aria-label="Geser blok"
       >
-        <GripVertical size={12} />
+        <GripVertical size={14} />
       </button>
 
       <button
@@ -321,12 +321,12 @@ const NestedBlockRow: React.FC<{
         className="flex items-center gap-1.5 min-w-0 flex-1 text-left"
         title="Klik untuk edit"
       >
-        <Pencil size={11} className="text-slate-400 shrink-0" aria-hidden="true" />
+        <Pencil size={14} className="text-slate-400 shrink-0" aria-hidden="true" />
         <span className="min-w-0">
-          <span className="block text-[11px] font-semibold text-slate-800 truncate">{label}</span>
-          <span className="block text-[9px] text-slate-400">Klik untuk edit</span>
+          <span className="block text-[13px] font-semibold text-slate-800 truncate">{label}</span>
+          <span className="block text-xs text-slate-400">Klik untuk edit</span>
         </span>
-        <ChevronRight size={12} className="text-slate-400 shrink-0" />
+        <ChevronRight size={14} className="text-slate-400 shrink-0" />
       </button>
 
       <div className="flex items-center gap-0.5 shrink-0">
@@ -334,30 +334,30 @@ const NestedBlockRow: React.FC<{
           type="button"
           onClick={onMoveUp}
           disabled={!canMoveUp}
-          className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-20"
+          className="p-1 min-h-[28px] min-w-[28px] inline-flex items-center justify-center text-slate-400 hover:text-slate-700 disabled:opacity-20"
           title="Geser ke atas"
           aria-label="Geser blok ke atas"
         >
-          <ChevronUp size={12} />
+          <ChevronUp size={14} />
         </button>
         <button
           type="button"
           onClick={onMoveDown}
           disabled={!canMoveDown}
-          className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-20"
+          className="p-1 min-h-[28px] min-w-[28px] inline-flex items-center justify-center text-slate-400 hover:text-slate-700 disabled:opacity-20"
           title="Geser ke bawah"
           aria-label="Geser blok ke bawah"
         >
-          <ChevronDown size={12} />
+          <ChevronDown size={14} />
         </button>
         <button
           type="button"
           onClick={onRemove}
-          className="p-1 text-slate-400 hover:text-rose-600"
+          className="p-1 min-h-[28px] min-w-[28px] inline-flex items-center justify-center text-slate-400 hover:text-rose-600"
           title="Hapus blok"
           aria-label="Hapus blok dari kolom"
         >
-          <Trash2 size={12} />
+          <Trash2 size={14} />
         </button>
       </div>
     </div>
@@ -604,7 +604,7 @@ export const SectionSettings: React.FC<SectionSettingsProps> = ({
           <div className="space-y-1">
             <RichTextArea value={value} onChange={onChange} />
             {field.description && (
-              <p className="text-[10px] text-slate-500 leading-snug">{field.description}</p>
+              <p className="text-xs text-slate-500 leading-snug">{field.description}</p>
             )}
           </div>
         );
@@ -617,10 +617,10 @@ export const SectionSettings: React.FC<SectionSettingsProps> = ({
               onChange={(e) => onChange(e.target.value)}
               spellCheck={false}
               placeholder={'<div class="...">...</div>'}
-              className={`${inputClass} font-mono text-[11px] leading-relaxed whitespace-pre`}
+              className={`${inputClass} font-mono text-[13px] leading-relaxed whitespace-pre`}
             />
             {field.description && (
-              <p className="text-[10px] text-slate-500 leading-snug">{field.description}</p>
+              <p className="text-xs text-slate-500 leading-snug">{field.description}</p>
             )}
           </div>
         );
@@ -695,8 +695,8 @@ export const SectionSettings: React.FC<SectionSettingsProps> = ({
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-[11px] font-medium text-slate-700 truncate">{mediaDisplay}</p>
-                  <p className="text-[10px] text-teal-700 font-semibold">Tersambung</p>
+                  <p className="text-xs font-medium text-slate-700 truncate">{mediaDisplay}</p>
+                  <p className="text-xs text-teal-700 font-semibold">Tersambung</p>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
                   <button
@@ -709,18 +709,18 @@ export const SectionSettings: React.FC<SectionSettingsProps> = ({
                         innerIndex: contextInfo?.innerIndex,
                       })
                     }
-                    className="py-1 px-2 text-slate-600 hover:text-teal-800 hover:bg-slate-200 rounded text-[11px] font-semibold transition-colors"
+                    className="py-1 px-2 min-h-[28px] text-slate-600 hover:text-teal-800 hover:bg-slate-200 rounded text-xs font-semibold transition-colors"
                   >
                     Ganti
                   </button>
                   <button
                     type="button"
                     onClick={() => onChange(null)}
-                    className="p-1 text-slate-400 hover:text-rose-600 rounded transition-colors"
+                    className="p-1 min-h-[28px] min-w-[28px] inline-flex items-center justify-center text-slate-400 hover:text-rose-600 rounded transition-colors"
                     title="Hapus foto"
                     aria-label="Hapus foto"
                   >
-                    <Trash2 size={13} />
+                    <Trash2 size={14} />
                   </button>
                 </div>
               </div>
@@ -796,11 +796,11 @@ export const SectionSettings: React.FC<SectionSettingsProps> = ({
           </span>
         </button>
         {nestedContext ? (
-          <span className="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+          <span className="shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
             Di dalam kolom
           </span>
         ) : (
-          <span className="shrink-0 text-[11px] font-mono text-slate-400 uppercase tracking-wider">
+          <span className="shrink-0 text-xs font-mono text-slate-400 uppercase tracking-wider">
             {block.blockType}
           </span>
         )}
@@ -808,26 +808,26 @@ export const SectionSettings: React.FC<SectionSettingsProps> = ({
 
       <div className="p-3 bg-white border-b border-slate-200">
         {nestedContext && (
-          <p className="flex items-center flex-wrap gap-0.5 text-[10px] text-slate-500 mb-1">
+          <p className="flex items-center flex-wrap gap-0.5 text-xs text-slate-500 mb-1">
             <span>Halaman</span>
-            <ChevronRight size={10} aria-hidden="true" />
+            <ChevronRight size={14} aria-hidden="true" />
             <span>{nestedContext.sectionLabel}</span>
-            <ChevronRight size={10} aria-hidden="true" />
+            <ChevronRight size={14} aria-hidden="true" />
             <span>Kolom {nestedContext.columnNumber}</span>
-            <ChevronRight size={10} aria-hidden="true" />
+            <ChevronRight size={14} aria-hidden="true" />
             <strong className="text-slate-700">{label}</strong>
           </p>
         )}
         <h2 className="font-bold text-sm text-slate-900">Mengedit: {label}</h2>
         {meta?.description && (
-          <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">{meta.description}</p>
+          <p className="text-xs text-slate-500 mt-0.5 leading-snug">{meta.description}</p>
         )}
       </div>
 
       {/* Settings Form Body */}
       <div className="flex-1 overflow-y-auto p-3 space-y-4">
         {block.blockType === 'html' && !canUseAdvanced && (
-          <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-[11px] leading-relaxed text-amber-900">
+          <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-[13px] leading-relaxed text-amber-900">
             <ShieldAlert size={15} className="shrink-0 mt-0.5" aria-hidden="true" />
             <p>
               <strong>Komponen teknis.</strong> HTML kustom hanya untuk tim teknis. Perubahan di
@@ -852,7 +852,7 @@ export const SectionSettings: React.FC<SectionSettingsProps> = ({
                 )}
                 {renderFieldInput(f, block[f.name], (val) => handleFieldChange(f.name, val))}
                 {f.description && f.type !== 'richtext' && (
-                  <p className="text-[10px] text-slate-500 leading-snug">{f.description}</p>
+                  <p className="text-xs text-slate-500 leading-snug">{f.description}</p>
                 )}
               </div>
             ))}
@@ -868,7 +868,7 @@ export const SectionSettings: React.FC<SectionSettingsProps> = ({
                   <Columns3 size={14} />
                   {columnsMeta.label} ({columns.length})
                 </h3>
-                <p className="text-[10px] text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 mt-0.5">
                   Atur lebar dan isi tiap kolom. Konten akan tampil berdampingan di layar lebar.
                 </p>
               </div>
@@ -881,9 +881,9 @@ export const SectionSettings: React.FC<SectionSettingsProps> = ({
                     ? `Maksimal ${columnsMeta.maxColumns} kolom`
                     : 'Tambah kolom'
                 }
-                className="shrink-0 flex items-center gap-1 text-[11px] font-bold text-teal-700 hover:text-teal-900 bg-teal-50 hover:bg-teal-100 disabled:opacity-40 px-2.5 py-1 rounded transition-colors"
+                className="shrink-0 flex items-center gap-1 text-xs font-bold text-teal-700 hover:text-teal-900 bg-teal-50 hover:bg-teal-100 disabled:opacity-40 px-2.5 py-1 min-h-[28px] rounded transition-colors"
               >
-                <Plus size={13} />
+                <Plus size={14} />
                 <span>Tambah Kolom</span>
               </button>
             </div>
@@ -903,14 +903,14 @@ export const SectionSettings: React.FC<SectionSettingsProps> = ({
                   className="rounded-lg border border-slate-200 bg-slate-50/60 p-2.5 space-y-2"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold text-slate-700">
+                    <span className="text-xs font-bold text-slate-700">
                       Kolom {columnIndex + 1}
                     </span>
                     <div className="flex items-center gap-1">
                       <select
                         value={column.width || 'full'}
                         onChange={(event) => updateColumnWidth(columnIndex, event.target.value)}
-                        className="text-[11px] p-1 rounded border border-slate-300 bg-white"
+                        className="text-[13px] p-1 rounded border border-slate-300 bg-white"
                         aria-label={`Lebar kolom ${columnIndex + 1}`}
                         title="Lebar kolom"
                       >
@@ -924,11 +924,11 @@ export const SectionSettings: React.FC<SectionSettingsProps> = ({
                         type="button"
                         onClick={() => removeColumn(columnIndex)}
                         disabled={columns.length <= 1}
-                        className="p-1 text-slate-400 hover:text-rose-600 disabled:opacity-20 transition-colors"
+                        className="p-1 min-h-[28px] min-w-[28px] inline-flex items-center justify-center text-slate-400 hover:text-rose-600 disabled:opacity-20 transition-colors"
                         title="Hapus kolom"
                         aria-label={`Hapus kolom ${columnIndex + 1}`}
                       >
-                        <Trash2 size={13} />
+                        <Trash2 size={14} />
                       </button>
                     </div>
                   </div>
@@ -942,10 +942,10 @@ export const SectionSettings: React.FC<SectionSettingsProps> = ({
                     >
                       {columnContent.length === 0 && !isExpanded && (
                         <div className="rounded-lg border border-dashed border-teal-300 bg-teal-50/50 p-3 text-center space-y-2">
-                          <p className="text-[11px] font-semibold text-teal-900">
+                          <p className="text-xs font-semibold text-teal-900">
                             Kolom ini belum ada isinya.
                           </p>
-                          <p className="text-[10px] text-teal-800/80">
+                          <p className="text-xs text-teal-800/80">
                             Mulai dengan menambahkan:
                           </p>
                           <div className="flex flex-wrap justify-center gap-1.5">
@@ -954,7 +954,7 @@ export const SectionSettings: React.FC<SectionSettingsProps> = ({
                                 key={quick.slug}
                                 type="button"
                                 onClick={() => addBlockToColumn(columnIndex, quick.slug)}
-                                className="flex items-center gap-1 py-1.5 px-2.5 bg-white border border-teal-300 hover:border-teal-500 hover:bg-teal-50 text-teal-800 rounded-md text-[11px] font-bold transition-colors"
+                                className="flex items-center gap-1 py-1.5 px-2.5 min-h-[28px] bg-white border border-teal-300 hover:border-teal-500 hover:bg-teal-50 text-teal-800 rounded-md text-xs font-bold transition-colors"
                               >
                                 {quick.icon}
                                 {quick.label}
@@ -966,7 +966,7 @@ export const SectionSettings: React.FC<SectionSettingsProps> = ({
                             onClick={() =>
                               setExpandedColumn((prev) => ({ ...prev, [columnIndex]: true }))
                             }
-                            className="text-[10px] font-semibold text-teal-700 hover:text-teal-900 underline"
+                            className="text-xs font-semibold text-teal-700 hover:text-teal-900 underline"
                           >
                             Lihat semua komponen
                           </button>
@@ -1004,9 +1004,9 @@ export const SectionSettings: React.FC<SectionSettingsProps> = ({
                       onClick={() =>
                         setExpandedColumn((prev) => ({ ...prev, [columnIndex]: true }))
                       }
-                      className="w-full flex items-center justify-center gap-1 py-1.5 border border-dashed border-slate-300 hover:border-teal-500 hover:bg-teal-50/40 text-slate-600 hover:text-teal-800 rounded text-[11px] font-semibold transition-colors"
+                      className="w-full flex items-center justify-center gap-1 py-1.5 min-h-[28px] border border-dashed border-slate-300 hover:border-teal-500 hover:bg-teal-50/40 text-slate-600 hover:text-teal-800 rounded text-xs font-semibold transition-colors"
                     >
-                      <Plus size={12} />
+                      <Plus size={14} />
                       Tambah isi kolom
                     </button>
                   )}
@@ -1042,9 +1042,9 @@ export const SectionSettings: React.FC<SectionSettingsProps> = ({
               <button
                 type="button"
                 onClick={() => onAddInnerItem(inner.path)}
-                className="flex items-center gap-1 text-[11px] font-bold text-teal-700 hover:text-teal-900 bg-teal-50 hover:bg-teal-100 px-2.5 py-1 rounded transition-colors"
+                className="flex items-center gap-1 text-xs font-bold text-teal-700 hover:text-teal-900 bg-teal-50 hover:bg-teal-100 px-2.5 py-1 min-h-[28px] rounded transition-colors"
               >
-                <Plus size={13} />
+                <Plus size={14} />
                 <span>Tambah Item</span>
               </button>
             </div>
@@ -1066,27 +1066,27 @@ export const SectionSettings: React.FC<SectionSettingsProps> = ({
                           type="button"
                           onClick={() => moveInnerItem(inner.path, idx, idx - 1)}
                           disabled={idx === 0}
-                          className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-20 transition-colors"
+                          className="p-1 min-h-[28px] min-w-[28px] inline-flex items-center justify-center text-slate-400 hover:text-slate-700 disabled:opacity-20 transition-colors"
                           title="Geser ke atas"
                         >
-                          <ChevronUp size={13} />
+                          <ChevronUp size={14} />
                         </button>
                         <button
                           type="button"
                           onClick={() => moveInnerItem(inner.path, idx, idx + 1)}
                           disabled={idx === innerItems.length - 1}
-                          className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-20 transition-colors"
+                          className="p-1 min-h-[28px] min-w-[28px] inline-flex items-center justify-center text-slate-400 hover:text-slate-700 disabled:opacity-20 transition-colors"
                           title="Geser ke bawah"
                         >
-                          <ChevronDown size={13} />
+                          <ChevronDown size={14} />
                         </button>
                         <button
                           type="button"
                           onClick={() => onRemoveInnerItem(inner.path, idx)}
-                          className="text-slate-400 hover:text-rose-600 transition-colors p-1"
+                          className="text-slate-400 hover:text-rose-600 transition-colors p-1 min-h-[28px] min-w-[28px] inline-flex items-center justify-center"
                           title="Hapus item ini"
                         >
-                          <Trash2 size={13} />
+                          <Trash2 size={14} />
                         </button>
                       </div>
                     </div>
@@ -1095,7 +1095,7 @@ export const SectionSettings: React.FC<SectionSettingsProps> = ({
                       {inner.fields.map((field) => (
                         <div key={field.name} className="space-y-1">
                           {field.type !== 'checkbox' && (
-                            <label className="block text-[11px] font-semibold text-slate-600">
+                            <label className="block text-xs font-semibold text-slate-600">
                               {field.label}
                               {field.required && <span className="text-rose-500 ml-0.5">*</span>}
                             </label>
@@ -1131,7 +1131,7 @@ export const SectionSettings: React.FC<SectionSettingsProps> = ({
               placeholder="paket-harga"
               className={inputClass}
             />
-            <p className="text-[10px] text-slate-500">
+            <p className="text-xs text-slate-500">
               Dipakai untuk tautan langsung, contoh: #paket-harga.
             </p>
           </div>
@@ -1148,7 +1148,7 @@ export const SectionSettings: React.FC<SectionSettingsProps> = ({
                 <span>{device.label}</span>
               </label>
             ))}
-            <p className="text-[10px] text-slate-500">
+            <p className="text-xs text-slate-500">
               Hilangkan semua centang untuk menyembunyikan blok ini sepenuhnya.
             </p>
           </div>

@@ -305,7 +305,7 @@ npm run screenshot:sales           # screenshot manual desktop + mobile
 
 ## 10. Monitoring Scheduled Post (`payload_jobs` — ED-004 lanjutan)
 
-> **Status kejujuran:** rangkaian perubahan scheduled post saat ini masih **lokal dan belum deploy produksi**. Verifikasi VPS/Fase 0 masih terbuka: H1 (apakah ada cron eksternal VPS yang ikut menjalankan job) dan H2 (apakah ada job overdue `schedulePublish` di database produksi) **belum terverifikasi**. Bagian ini adalah panduan monitoring untuk dijalankan operator berwenang di staging/produksi — bukan bukti bahwa monitoring produksi sudah berjalan.
+> **Status (Terakhir diperbarui: 18 Desember 2026; rujukan: commit `d9c64d5` / §10.4):** rangkaian perubahan scheduled post tercatat pada commit `d9c64d5` (lihat catatan keputusan deploy §10.4, 2026-12-18). Status deploy produksi/runner aktif tetap mengikuti catatan rilis dan `docs/progress-perbaikan-cms.md` (ED-004); jangan klaim production-ready tanpa verifikasi VPS/staging (H1 cron eksternal VPS, H2 job overdue produksi). Bagian ini panduan monitoring untuk operator berwenang.
 
 ### 10.1 Job runner bawaan (`autoRun`)
 
@@ -384,7 +384,7 @@ Urutan minimum:
 
 | ID job (`payload_jobs`) | Artikel | `wait_until` (WIB) | Disposisi |
 | --- | --- | --- | --- |
-| 1 | articles/15 | 2026-12-18 08:00 WIB (`2026-12-18T01:00:00Z`) | **DIBATALKAN** — dihapus live (live) sebelum deploy agar tidak publish ganda; artikel 15 sudah published manual |
+| 1 | articles/15 | 2026-12-18 08:00 WIB (`2026-12-18T01:00:00Z`) | **DIBATALKAN** — dihapus di produksi sebelum deploy (rujuk `d9c64d5` + §10.4; verifikasi sesi deploy 18 Des 2026, HEAD server `a8dfda7`, container Up/HTTP 200) agar tidak publish ganda; artikel 15 sudah published manual |
 | 2 | articles/16 | 2026-12-19 08:00 WIB (`2026-12-19T01:00:00Z`) | Dibiarkan sesuai jadwal |
 | 3 | articles/19 | 2026-12-20 08:00 WIB (`2026-12-20T01:00:00Z`) | Dibiarkan sesuai jadwal |
 | 4 | articles/20 | 2026-12-21 08:00 WIB (`2026-12-21T01:00:00Z`) | Dibiarkan sesuai jadwal |

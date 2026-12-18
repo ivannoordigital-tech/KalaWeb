@@ -1,4 +1,4 @@
-export type ScheduleCollection = 'articles' | 'pages'
+﻿export type ScheduleCollection = 'articles' | 'pages'
 export type ScheduleEventType = 'publish' | 'unpublish'
 
 export interface ScheduledEvent {
@@ -9,6 +9,22 @@ export interface ScheduledEvent {
   waitUntil: string
   timezone?: string
 }
+
+/**
+ * Satu sumber label status tampilan admin.
+ * Nilai API/enum (_status, event.type) tetap Inggris; label UI pakai glosarium ini.
+ */
+export const STATUS_GLOSSARY = {
+  draft: 'Draf',
+  published: 'Terbit',
+  scheduledPublish: 'Terjadwal',
+  scheduledUnpublish: 'Terjadwal Turun',
+  overduePublish: 'Terjadwal (Lewat)',
+  overdueUnpublish: 'Terjadwal Turun (Lewat)',
+  inactive: 'Nonaktif',
+} as const
+
+export type StatusGlossaryKey = keyof typeof STATUS_GLOSSARY
 
 export function formatScheduleTimeWIB(iso: string, timeZone = 'Asia/Jakarta'): string {
   const d = new Date(iso)
@@ -28,17 +44,37 @@ export function deriveScheduleDisplay(args: {
   const isOverdue = Boolean(event) && new Date(event!.waitUntil).getTime() < Date.now()
   if (event?.type === 'publish') {
     if (isOverdue) {
-      return { label: 'Terjadwal (Lewat)', badgeClass: 'scheduled', detail: `Seharusnya terbit ${formatScheduleTimeWIB(event.waitUntil)}`, isScheduled: true }
+      return {
+        label: STATUS_GLOSSARY.overduePublish,
+        badgeClass: 'scheduled',
+        detail: `Seharusnya terbit ${formatScheduleTimeWIB(event.waitUntil)}`,
+        isScheduled: true,
+      }
     }
-    return { label: 'Terjadwal', badgeClass: 'scheduled', detail: `Terbit ${formatScheduleTimeWIB(event.waitUntil)}`, isScheduled: true }
+    return {
+      label: STATUS_GLOSSARY.scheduledPublish,
+      badgeClass: 'scheduled',
+      detail: `Terbit ${formatScheduleTimeWIB(event.waitUntil)}`,
+      isScheduled: true,
+    }
   }
   if (event?.type === 'unpublish') {
     if (isOverdue) {
-      return { label: 'Terjadwal Turun (Lewat)', badgeClass: 'scheduled', detail: `Seharusnya turun ${formatScheduleTimeWIB(event.waitUntil)}`, isScheduled: true }
+      return {
+        label: STATUS_GLOSSARY.overdueUnpublish,
+        badgeClass: 'scheduled',
+        detail: `Seharusnya turun ${formatScheduleTimeWIB(event.waitUntil)}`,
+        isScheduled: true,
+      }
     }
-    return { label: 'Terjadwal Turun', badgeClass: 'scheduled', detail: `Turun ${formatScheduleTimeWIB(event.waitUntil)}`, isScheduled: true }
+    return {
+      label: STATUS_GLOSSARY.scheduledUnpublish,
+      badgeClass: 'scheduled',
+      detail: `Turun ${formatScheduleTimeWIB(event.waitUntil)}`,
+      isScheduled: true,
+    }
   }
   return isPublished
-    ? { label: 'Published', badgeClass: 'published', detail: '', isScheduled: false }
-    : { label: 'Draft', badgeClass: 'draft', detail: '', isScheduled: false }
+    ? { label: STATUS_GLOSSARY.published, badgeClass: 'published', detail: '', isScheduled: false }
+    : { label: STATUS_GLOSSARY.draft, badgeClass: 'draft', detail: '', isScheduled: false }
 }

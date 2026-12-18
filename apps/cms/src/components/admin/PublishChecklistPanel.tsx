@@ -1,7 +1,9 @@
-'use client'
+﻿'use client'
 
 import React, { useMemo, useState } from 'react'
 import { useAllFormFields, useDocumentInfo } from '@payloadcms/ui'
+import { Dialog } from './Dialog'
+import { heroImageAltError } from '../../lib/heroImageAlt'
 
 interface ChecklistItem {
   id: string
@@ -26,7 +28,9 @@ export const PublishChecklistPanel: React.FC = () => {
     const site = getVal('site')
     const metaTitle = String(getVal('seo.metaTitle') || '').trim()
     const metaDesc = String(getVal('seo.metaDescription') || '').trim()
-    const heroAlt = String(getVal('heroImageAlt') || '').trim()
+    const heroImage = getVal('heroImage')
+    const heroImageAlt = String(getVal('heroImageAlt') || '').trim()
+    const heroImageUrlFallback = String(getVal('heroImageUrlFallback') || '').trim()
     const reviewer = String(getVal('author') || '').trim()
 
     const isArticle = collectionSlug === 'articles'
@@ -36,6 +40,16 @@ export const PublishChecklistPanel: React.FC = () => {
       (typeof layoutVal === 'number' && layoutVal > 0) ||
       Boolean(fields && Object.keys(fields).some((k) => k.startsWith('layout.0.')))
     const hasArticleContent = Boolean(getVal('content'))
+    const articleHeroAltError = heroImageAltError({
+      heroImage,
+      heroImageAlt,
+      heroImageUrlFallback,
+    })
+    const articleHasHeroImage = Boolean(
+      (heroImage && typeof heroImage === 'object'
+        ? (heroImage as Record<string, unknown>).id ?? (heroImage as Record<string, unknown>).value
+        : heroImage) || heroImageUrlFallback,
+    )
 
     return [
       {
@@ -66,12 +80,16 @@ export const PublishChecklistPanel: React.FC = () => {
       },
       {
         id: 'compliance',
-        label: isArticle ? 'Penulis & alt gambar terisi' : 'Deskripsi / alt gambar terisi',
+        label: isArticle
+          ? (articleHasHeroImage ? 'Penulis & alt gambar terisi' : 'Penulis terisi (alt gambar tidak wajib)')
+          : 'Deskripsi / alt gambar terisi',
         passed: isArticle
-          ? reviewer.length > 0 && heroAlt.length > 0
+          ? reviewer.length > 0 && !articleHeroAltError
           : Boolean(String(getVal('description') || '').trim() || hasBlocks),
         hint: isArticle
-          ? 'Isi Nama Penulis (Bidan) dan Teks Alt Gambar Hero.'
+          ? (articleHasHeroImage
+            ? 'Isi Nama Penulis (Bidan) dan Teks Alt Gambar Hero.'
+            : 'Isi Nama Penulis (Bidan). Alt gambar wajib hanya bila foto sampul/fallback diisi.')
           : 'Tambahkan ringkasan deskripsi halaman.',
       },
     ]
@@ -86,19 +104,19 @@ export const PublishChecklistPanel: React.FC = () => {
         marginTop: 12,
         padding: '12px 14px',
         borderRadius: 8,
-        border: `1px solid ${allPassed ? '#bbf7d0' : '#fde68a'}`,
-        background: allPassed ? '#f0fdf4' : '#fffbeb',
+        border: `1px solid ${allPassed ? 'var(--kala-success-border)' : 'var(--kala-warning-border)'}`,
+        background: allPassed ? 'var(--kala-success-surface)' : 'var(--kala-warning-surface)',
         fontSize: 12,
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-        <strong style={{ color: '#0f172a' }}>Checklist Publish ({passedCount}/5)</strong>
+        <strong style={{ color: 'var(--theme-text)' }}>Checklist Publish ({passedCount}/5)</strong>
         <button
           type="button"
           onClick={() => setModalOpen(true)}
           style={{
-            background: '#ffffff',
-            border: '1px solid #cbd5e1',
+            background: 'var(--theme-elevation-0)',
+            border: '1px solid var(--theme-elevation-200)',
             borderRadius: 6,
             padding: '2px 8px',
             fontSize: 11,
@@ -111,85 +129,61 @@ export const PublishChecklistPanel: React.FC = () => {
       </div>
       <ul style={{ margin: 0, paddingLeft: 16, display: 'grid', gap: 4 }}>
         {items.map((item) => (
-          <li key={item.id} style={{ color: item.passed ? '#15803d' : '#92400e' }}>
-            {item.passed ? '✓' : '○'} {item.label}
+          <li key={item.id} style={{ color: item.passed ? 'var(--kala-success-text)' : 'var(--kala-warning-text)' }}>
+            {item.passed ? <span aria-hidden="true">✓ </span> : <span aria-hidden="true">• </span>}{item.label}
           </li>
         ))}
       </ul>
 
-      {modalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Checklist Kesiapan Publish"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 9999,
-            background: 'rgba(15, 23, 42, 0.55)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 16,
-          }}
-        >
-          <div
+      <Dialog
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={`Checklist Kesiapan Publish (${passedCount}/5)`}
+        description={
+          allPassed
+            ? 'Semua syarat dasar terpenuhi. Dokumen siap diterbitkan.'
+            : 'Lengkapi item yang belum selesai sebelum menekan Publish:'
+        }
+        footer={
+          <button
+            type="button"
+            onClick={() => setModalOpen(false)}
             style={{
-              background: '#ffffff',
-              borderRadius: 12,
-              maxWidth: 460,
               width: '100%',
-              padding: 20,
-              boxShadow: '0 20px 40px rgba(0,0,0,0.2)',
+              padding: '8px 12px',
+              borderRadius: 8,
+              border: 'none',
+              background: 'var(--theme-text)',
+              color: 'var(--theme-elevation-0)',
+              fontWeight: 600,
+              cursor: 'pointer',
             }}
           >
-            <h3 style={{ margin: '0 0 8px', fontSize: 16, color: '#0f172a' }}>
-              Checklist Kesiapan Publish ({passedCount}/5)
-            </h3>
-            <p style={{ margin: '0 0 12px', fontSize: 12, color: '#64748b' }}>
-              {allPassed
-                ? 'Semua syarat dasar terpenuhi. Dokumen siap diterbitkan.'
-                : 'Lengkapi item yang belum selesai sebelum menekan Publish:'}
-            </p>
-            <div style={{ display: 'grid', gap: 8, marginBottom: 16 }}>
-              {items.map((item) => (
-                <div
-                  key={item.id}
-                  style={{
-                    padding: '8px 10px',
-                    borderRadius: 8,
-                    background: item.passed ? '#f0fdf4' : '#fef2f2',
-                    border: `1px solid ${item.passed ? '#bbf7d0' : '#fecaca'}`,
-                  }}
-                >
-                  <div style={{ fontWeight: 600, color: item.passed ? '#15803d' : '#b91c1c' }}>
-                    {item.passed ? '✓' : '✗'} {item.label}
-                  </div>
-                  {!item.passed && (
-                    <div style={{ fontSize: 11, color: '#7f1d1d', marginTop: 2 }}>{item.hint}</div>
-                  )}
-                </div>
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={() => setModalOpen(false)}
+            Tutup
+          </button>
+        }
+      >
+        <div style={{ display: 'grid', gap: 8 }}>
+          {items.map((item) => (
+            <div
+              key={item.id}
               style={{
-                width: '100%',
-                padding: '8px 12px',
+                padding: '8px 10px',
                 borderRadius: 8,
-                border: 'none',
-                background: '#0f172a',
-                color: '#ffffff',
-                fontWeight: 600,
-                cursor: 'pointer',
+                background: item.passed ? 'var(--kala-success-surface)' : 'var(--kala-danger-surface)',
+                border: `1px solid ${item.passed ? 'var(--kala-success-border)' : 'var(--kala-danger-border)'}`,
               }}
             >
-              Tutup
-            </button>
-          </div>
+              <div style={{ fontWeight: 600, color: item.passed ? 'var(--kala-success-text)' : 'var(--kala-danger-text)' }}>
+                {item.passed ? <span aria-hidden="true">✓ </span> : <span aria-hidden="true">✕ </span>}{item.label}
+              </div>
+              {!item.passed && (
+                <div style={{ fontSize: 11, color: 'var(--kala-danger-text)', marginTop: 2 }}>{item.hint}</div>
+              )}
+            </div>
+          ))}
         </div>
-      )}
+      </Dialog>
     </div>
   )
 }

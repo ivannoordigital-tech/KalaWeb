@@ -1,4 +1,4 @@
-import { id } from '@payloadcms/translations/languages/id'
+﻿import { id } from '@payloadcms/translations/languages/id'
 import { postgresAdapter } from '@payloadcms/db-postgres'
 import { EXPERIMENTAL_TableFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
 import path from 'path'
@@ -114,7 +114,7 @@ export default buildConfig({
       baseDir: path.resolve(dirname),
     },
     components: {
-      beforeNavLinks: ['/components/admin/SiteSwitcher#SiteSwitcher'],
+      beforeNavLinks: ['/components/admin/DashboardNavLink#DashboardNavLink', '/components/admin/SiteSwitcher#SiteSwitcher'],
       views: {
         dashboard: {
           Component: '/components/admin/CustomDashboard#CustomDashboard',
@@ -319,36 +319,76 @@ export default buildConfig({
         ]
       : []),
   ],
-  collections: [
-    // 1. Konten & Blog (Paling sering digunakan harian)
-    Articles,
-    Media,
+  collections: (() => {
+    const dirtyBridge = '/components/admin/DirtyStateBridge#DirtyStateBridge'
+    const withDirtyBridge = <T extends { admin?: any }>(entry: T): T => ({
+      ...entry,
+      admin: {
+        ...entry.admin,
+        components: {
+          ...entry.admin?.components,
+          edit: {
+            ...entry.admin?.components?.edit,
+            beforeDocumentControls: [
+              ...(entry.admin?.components?.edit?.beforeDocumentControls ?? []),
+              dirtyBridge,
+            ],
+          },
+        },
+      },
+    })
 
-    // 2. Halaman Website & Penawaran
-    Pages,
-    SiteHomeSettings,
-    // T4.3: LandingPages sudah dipensiunkan; hanya didaftarkan saat rollback
-    // darurat atau saat script migrasi menyalakan flag ini untuk membaca arsip.
-    ...(process.env.LANDING_PAGES_LEGACY === 'true' ? [LandingPages] : []),
-    PageTemplates,
-    BlockTemplates,
+    const allCollections = [
+      // 1. Konten & Blog (Paling sering digunakan harian)
+      Articles,
+      Media,
 
-    // 3. Layanan & Klinik
-    Services,
-    Midwives,
-    ServiceAreas,
-    Testimonials,
-    FAQ,
+      // 2. Halaman Website & Penawaran
+      Pages,
+      SiteHomeSettings,
+      // T4.3: LandingPages sudah dipensiunkan; hanya didaftarkan saat rollback
+      // darurat atau saat script migrasi menyalakan flag ini untuk membaca arsip.
+      ...(process.env.LANDING_PAGES_LEGACY === 'true' ? [LandingPages] : []),
+      PageTemplates,
+      BlockTemplates,
 
-    // 4. Pengaturan & Bantuan
-    Sites,
-    Deployments,
-    Redirects,
-    HelpCenter,
-    NewsletterSubscribers,
-    Users,
-  ],
-  globals: [SiteSettings],
+      // 3. Layanan & Klinik
+      Services,
+      Midwives,
+      ServiceAreas,
+      Testimonials,
+      FAQ,
+
+      // 4. Pengaturan & Bantuan
+      Sites,
+      Deployments,
+      Redirects,
+      HelpCenter,
+      NewsletterSubscribers,
+      Users,
+    ]
+    return allCollections.map((c) => withDirtyBridge(c as any))
+  })(),
+  globals: (() => {
+    const dirtyBridge = '/components/admin/DirtyStateBridge#DirtyStateBridge'
+    const withDirtyBridge = <T extends { admin?: any }>(entry: T): T => ({
+      ...entry,
+      admin: {
+        ...entry.admin,
+        components: {
+          ...entry.admin?.components,
+          elements: {
+            ...entry.admin?.components?.elements,
+            beforeDocumentControls: [
+              ...(entry.admin?.components?.elements?.beforeDocumentControls ?? []),
+              dirtyBridge,
+            ],
+          },
+        },
+      },
+    })
+    return [withDirtyBridge(SiteSettings as any)]
+  })(),
   i18n: {
     fallbackLanguage: 'id',
     supportedLanguages: { id },
@@ -403,3 +443,4 @@ export default buildConfig({
     },
   }),
 })
+

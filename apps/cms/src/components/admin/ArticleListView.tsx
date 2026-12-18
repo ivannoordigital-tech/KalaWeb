@@ -1,11 +1,12 @@
-'use client'
+﻿'use client'
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { deriveScheduleDisplay, type ScheduledEvent } from '../../lib/scheduleDisplay'
+import { ConfirmDialog } from './ConfirmDialog'
 
 /**
  * Daftar artikel ala WordPress: kolom Title/Author/Categories/Tags/Date,
- * aksi baris saat hover di bawah judul, dan Quick Edit inline.
+ * aksi baris saat hover di bawah judul, dan Edit Cepat inline.
  *
  * Semua aksi memakai REST API Payload yang sama dengan panel admin
  * (cookie sesi masuk ikut terkirim), jadi aturan akses & validasi
@@ -18,7 +19,15 @@ type ArticleRow = Record<string, any> & {
   _publishedDisplay?: boolean
 }
 
-type StatusFilter = 'all' | 'draft' | 'published' | 'scheduled'
+type StatusFilter = 'all' | 'draft' | 'published' | 'scheduled' | 'unpublished'
+
+type ConfirmState =
+  | { kind: 'trash'; doc: ArticleRow }
+  | { kind: 'bulkTrash' }
+  | { kind: 'cancelSchedule'; doc: ArticleRow }
+  | { kind: 'publishNow'; doc: ArticleRow }
+  | { kind: 'restore'; doc: ArticleRow }
+  | { kind: 'permanentDelete'; doc: ArticleRow }
 
 const CATEGORIES: Array<{ value: string; label: string }> = [
   { value: 'bayi', label: 'Bayi & Newborn' },
@@ -130,7 +139,11 @@ export const ArticleListView: React.FC = () => {
   const [busyId, setBusyId] = useState<string | null>(null)
   const [activeSiteId, setActiveSiteId] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
+  const [seoAttention, setSeoAttention] = useState(false)
   const [scheduledByDocId, setScheduledByDocId] = useState<Record<string, ScheduledEvent>>({})
+  const [viewTrash, setViewTrash] = useState(false)
+  const [confirm, setConfirm] = useState<ConfirmState | null>(null)
+  const [permanentDeleteInput, setPermanentDeleteInput] = useState('')
 
   useEffect(() => {
     const match = document.cookie.match(/(?:^|;\s*)kala_active_site_id=([^;]+)/)
@@ -138,7 +151,13 @@ export const ArticleListView: React.FC = () => {
   }, [])
 
   const load = useCallback(
-    async (pageNum: number, searchText: string, statusArg: StatusFilter = statusFilter) => {
+    async (
+      pageNum: number,
+      searchText: string,
+      statusArg: StatusFilter = statusFilter,
+      trashArg: boolean = viewTrash,
+      seoAttentionArg: boolean = seoAttention,
+    ) => {
       setLoading(true)
       setError('')
       const params = new URLSearchParams({
@@ -147,6 +166,8 @@ export const ArticleListView: React.FC = () => {
         limit: String(PER_PAGE),
         page: String(pageNum),
       })
+      if (trashArg) params.set('trash', 'true')
+      if (seoAttentionArg) params.set('seoAttention', '1')
       const { ok, json } = await fetchJson(`/api/articles-admin-list?${params.toString()}`)
       if (!ok) {
         setError(parseApiError(json, json?.error || 'Gagal memuat daftar artikel.'))
@@ -166,21 +187,56 @@ export const ArticleListView: React.FC = () => {
       }
       setLoading(false)
     },
-    [statusFilter]
+    [statusFilter, viewTrash, seoAttention]
   )
 
   useEffect(() => {
-    const statusParam = new URLSearchParams(window.location.search).get('status')
-    if (statusParam === 'draft' || statusParam === 'published' || statusParam === 'scheduled') {
-      setStatusFilter(statusParam)
-      void load(1, '', statusParam)
-    } else {
-      void load(1, '')
-    }
+    const url = new URL(window.location.href)
+    const viewParam = url.searchParams.get('view')
+    const statusParam = url.searchParams.get('status')
+    const seoAttentionParam = (url.searchParams.get('seoAttention') || '').trim().toLowerCase()
+    const trashMode = viewParam === 'trash'
+    const nextStatus: StatusFilter =
+      statusParam === 'draft' ||
+      statusParam === 'published' ||
+      statusParam === 'scheduled' ||
+      statusParam === 'unpublished'
+        ? statusParam
+        : 'all'
+    const nextSeoAttention = seoAttentionParam === '1' || seoAttentionParam === 'true'
+    setViewTrash(trashMode)
+    setStatusFilter(nextStatus)
+    setSeoAttention(nextSeoAttention)
+    void load(1, '', nextStatus, trashMode, nextSeoAttention)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const reload = useCallback(() => load(page, search), [load, page, search])
+  const reload = useCallback(
+    () => load(page, search, statusFilter, viewTrash, seoAttention),
+    [load, page, search, statusFilter, viewTrash, seoAttention],
+  )
+
+  const syncUrl = useCallback((nextTrash: boolean, nextStatus: StatusFilter, nextSeoAttention: boolean) => {
+    const url = new URL(window.location.href)
+    if (nextTrash) url.searchParams.set('view', 'trash')
+    else url.searchParams.delete('view')
+    if (nextStatus === 'all') url.searchParams.delete('status')
+    else url.searchParams.set('status', nextStatus)
+    if (nextSeoAttention) url.searchParams.set('seoAttention', '1')
+    else url.searchParams.delete('seoAttention')
+    window.history.replaceState({}, '', url.toString())
+  }, [])
+
+  const switchView = (nextTrash: boolean) => {
+    setViewTrash(nextTrash)
+    setSelected(new Set())
+    setEditingId(null)
+    setForm(null)
+    setError('')
+    setNotice('')
+    syncUrl(nextTrash, statusFilter, seoAttention)
+    void load(1, search, statusFilter, nextTrash, seoAttention)
+  }
 
   const allPageSelected = useMemo(
     () => docs.length > 0 && docs.every((d) => selected.has(String(d.id))),
@@ -243,30 +299,37 @@ export const ArticleListView: React.FC = () => {
         method: 'PATCH',
         body: JSON.stringify(merged),
       })
-      if (!ok) throw new Error(parseApiError(json, 'Gagal menyimpan Quick Edit.'))
+      if (!ok) throw new Error(parseApiError(json, 'Gagal menyimpan Edit Cepat.'))
       setEditingId(null)
       setForm(null)
       setNotice(`Artikel "${merged.title}" berhasil diperbarui.`)
       await reload()
     } catch (err: any) {
-      setError(err?.message || 'Gagal menyimpan Quick Edit.')
+      setError(err?.message || 'Gagal menyimpan Edit Cepat.')
     } finally {
       setSaving(false)
     }
   }
 
+  const askTrashDoc = (doc: ArticleRow) => {
+    setError('')
+    setConfirm({ kind: 'trash', doc })
+  }
+
   const trashDoc = async (doc: ArticleRow) => {
     const label = doc.title || '(no title)'
-    if (!window.confirm(`Pindahkan "${label}" ke Sampah? Artikel dapat dipulihkan dari Sampah selama belum dihapus permanen.`)) return
     setBusyId(String(doc.id))
     setError('')
-    const { ok, json } = await fetchJson(`/api/articles/${doc.id}`, { method: 'DELETE' })
+    const { ok, json } = await fetchJson(`/api/articles/${doc.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ deletedAt: new Date().toISOString() }),
+    })
     setBusyId(null)
     if (!ok) {
       setError(parseApiError(json, 'Gagal memindahkan artikel ke Sampah.'))
       return
     }
-    setNotice(`"${label}" dipindahkan ke Sampah.`)
+    setNotice(`"${label}" dipindahkan ke Sampah. Artikel bisa dipulihkan dari Sampah.`)
     await reload()
   }
 
@@ -308,18 +371,32 @@ export const ArticleListView: React.FC = () => {
     }
   }
 
+  const askBulkTrash = () => {
+    if (selected.size === 0) return
+    setError('')
+    setConfirm({ kind: 'bulkTrash' })
+  }
+
   const bulkTrash = async () => {
     const ids = Array.from(selected)
     if (ids.length === 0) return
-    if (!window.confirm(`Pindahkan ${ids.length} artikel terpilih ke Sampah?`)) return
     setError('')
     let failed = 0
+    let succeeded = 0
     for (const id of ids) {
-      const { ok } = await fetchJson(`/api/articles/${id}`, { method: 'DELETE' })
+      const { ok } = await fetchJson(`/api/articles/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ deletedAt: new Date().toISOString() }),
+      })
       if (!ok) failed += 1
+      else succeeded += 1
     }
     setSelected(new Set())
-    setNotice(failed > 0 ? `Selesai dengan ${failed} kegagalan.` : `${ids.length} artikel dipindahkan ke Sampah.`)
+    setNotice(
+      failed > 0
+        ? `${succeeded} artikel dipindahkan ke Sampah, ${failed} gagal.`
+        : `${succeeded} artikel dipindahkan ke Sampah. Artikel bisa dipulihkan dari Sampah.`
+    )
     await reload()
   }
 
@@ -349,9 +426,14 @@ export const ArticleListView: React.FC = () => {
     await reload()
   }
 
+  const askCancelSchedule = (doc: ArticleRow) => {
+    setError('')
+    setNotice('')
+    setConfirm({ kind: 'cancelSchedule', doc })
+  }
+
   const cancelSchedule = async (doc: ArticleRow) => {
     const label = doc.title || '(no title)'
-    if (!window.confirm(`Batalkan jadwal untuk "${label}"?`)) return
     setBusyId(String(doc.id))
     setError('')
     setNotice('')
@@ -367,7 +449,7 @@ export const ArticleListView: React.FC = () => {
         setNotice(`Jadwal untuk "${label}" dibatalkan.`)
       } else {
         setError(
-          `Tidak ada jadwal tertunda yang dibatalkan untuk "${label}". Jadwal mungkin sudah terproses atau waktunya sudah lewat.`,
+          `Tidak ada jadwal tertunda yang dibatalkan untuk "${label}". Jadwal mungkin sudah terproses atau waktunya sudah lewat.`
         )
       }
     } catch (err: any) {
@@ -377,9 +459,13 @@ export const ArticleListView: React.FC = () => {
     }
   }
 
+  const askPublishNow = (doc: ArticleRow) => {
+    setError('')
+    setConfirm({ kind: 'publishNow', doc })
+  }
+
   const publishNow = async (doc: ArticleRow) => {
     const label = doc.title || '(no title)'
-    if (!window.confirm(`Terbitkan "${label}" sekarang? Jadwal tertunda akan dibatalkan.`)) return
     setBusyId(String(doc.id))
     setError('')
     try {
@@ -402,63 +488,190 @@ export const ArticleListView: React.FC = () => {
     }
   }
 
+  const askRestore = (doc: ArticleRow) => {
+    setError('')
+    setConfirm({ kind: 'restore', doc })
+  }
+
+  const restoreDoc = async (doc: ArticleRow) => {
+    const label = doc.title || '(no title)'
+    setBusyId(String(doc.id))
+    setError('')
+    const { ok, json } = await fetchJson(`/api/articles/${doc.id}?trash=true`, {
+      method: 'PATCH',
+      body: JSON.stringify({ deletedAt: null, _status: 'draft' }),
+    })
+    setBusyId(null)
+    if (!ok) {
+      setError(parseApiError(json, 'Gagal memulihkan artikel dari Sampah.'))
+      return
+    }
+    setNotice(`"${label}" dipulihkan sebagai Draf. Jadwal lama tidak dipulihkan.`)
+    await reload()
+  }
+
+  const askPermanentDelete = (doc: ArticleRow) => {
+    setError('')
+    setPermanentDeleteInput('')
+    setConfirm({ kind: 'permanentDelete', doc })
+  }
+
+  const permanentDeleteDoc = async (doc: ArticleRow) => {
+    const label = doc.title || '(no title)'
+    setBusyId(String(doc.id))
+    setError('')
+    const { ok, json } = await fetchJson(`/api/articles/${doc.id}?trash=true`, {
+      method: 'DELETE',
+    })
+    setBusyId(null)
+    if (!ok) {
+      setError(parseApiError(json, 'Gagal menghapus permanen artikel.'))
+      return
+    }
+    setNotice(`"${label}" dihapus permanen.`)
+    await reload()
+  }
+
   const submitSearch = (e: React.FormEvent) => {
     e.preventDefault()
     setSearch(searchInput)
-    void load(1, searchInput)
+    syncUrl(viewTrash, statusFilter, seoAttention)
+    void load(1, searchInput, statusFilter, viewTrash, seoAttention)
   }
+
+  const clearFilters = () => {
+    setSearchInput('')
+    setSearch('')
+    setStatusFilter('all')
+    setSeoAttention(false)
+    syncUrl(viewTrash, 'all', false)
+    void load(1, '', 'all', viewTrash, false)
+  }
+
+  const closeConfirm = () => {
+    setConfirm(null)
+    setPermanentDeleteInput('')
+  }
+
+  const runConfirm = async () => {
+    if (!confirm) return
+    const current = confirm
+    closeConfirm()
+    if (current.kind === 'trash') await trashDoc(current.doc)
+    else if (current.kind === 'bulkTrash') await bulkTrash()
+    else if (current.kind === 'cancelSchedule') await cancelSchedule(current.doc)
+    else if (current.kind === 'publishNow') await publishNow(current.doc)
+    else if (current.kind === 'restore') await restoreDoc(current.doc)
+    else if (current.kind === 'permanentDelete') await permanentDeleteDoc(current.doc)
+  }
+
+  const confirmTitle = (() => {
+    if (!confirm) return ''
+    if (confirm.kind === 'trash') return 'Pindahkan ke Sampah?'
+    if (confirm.kind === 'bulkTrash') return 'Pindahkan artikel terpilih ke Sampah?'
+    if (confirm.kind === 'cancelSchedule') return 'Batalkan jadwal?'
+    if (confirm.kind === 'publishNow') return 'Terbitkan sekarang?'
+    if (confirm.kind === 'restore') return 'Pulihkan artikel?'
+    return 'Hapus permanen artikel?'
+  })()
+
+  const confirmDescription = (() => {
+    if (!confirm) return ''
+    if (confirm.kind === 'trash') {
+      const label = confirm.doc.title || '(no title)'
+      return `"${label}" akan dipindahkan ke Sampah. Artikel bisa dipulihkan dari Sampah.`
+    }
+    if (confirm.kind === 'bulkTrash') {
+      return `${selected.size} artikel terpilih akan dipindahkan ke Sampah. Artikel bisa dipulihkan dari Sampah.`
+    }
+    if (confirm.kind === 'cancelSchedule') {
+      const label = confirm.doc.title || '(no title)'
+      return `Jadwal tertunda untuk "${label}" akan dibatalkan.`
+    }
+    if (confirm.kind === 'publishNow') {
+      const label = confirm.doc.title || '(no title)'
+      return `"${label}" akan diterbitkan sekarang. Jadwal tertunda akan dibatalkan.`
+    }
+    if (confirm.kind === 'restore') {
+      const label = confirm.doc.title || '(no title)'
+      return `"${label}" akan dipulihkan sebagai Draf. Jadwal lama tidak dipulihkan.`
+    }
+    const label = confirm.doc.title || '(no title)'
+    return `"${label}" akan dihapus permanen. Tindakan ini tidak dapat dipulihkan. Versi dan jadwal ikut terhapus.`
+  })()
+
+  const confirmLabel = (() => {
+    if (!confirm) return 'Lanjutkan'
+    if (confirm.kind === 'trash' || confirm.kind === 'bulkTrash') return 'Pindahkan ke Sampah'
+    if (confirm.kind === 'cancelSchedule') return 'Batalkan Jadwal'
+    if (confirm.kind === 'publishNow') return 'Terbitkan Sekarang'
+    if (confirm.kind === 'restore') return 'Pulihkan'
+    return 'Hapus Permanen'
+  })()
+
+  const permanentDeleteExpected = confirm?.kind === 'permanentDelete'
+    ? String(confirm.doc.slug || confirm.doc.title || '').trim()
+    : ''
+  const permanentDeleteMatched = confirm?.kind !== 'permanentDelete'
+    ? true
+    : permanentDeleteInput.trim() === permanentDeleteExpected && permanentDeleteExpected.length > 0
 
   return (
     <div className="kala-articles">
       <style>{`
-        .kala-articles{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#1d2327}
+        .kala-articles{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--theme-elevation-900)}
         .kala-articles *{box-sizing:border-box}
         .kala-articles-head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin:0 0 16px}
         .kala-articles-title{font-size:23px;font-weight:400;margin:0}
-        .kala-articles-search{display:flex;gap:8px;align-items:center}
-        .kala-articles-input{border:1px solid #8c8f94;border-radius:4px;padding:6px 10px;font-size:14px;min-height:32px;background:#fff;color:#1d2327}
-        .kala-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid #2271b1;background:#2271b1;color:#fff;border-radius:4px;padding:6px 14px;font-size:13px;cursor:pointer;text-decoration:none;min-height:32px}
-        .kala-btn:hover{background:#135e96}
-        .kala-btn.secondary{background:#f6f7f7;color:#2271b1}
-        .kala-btn.secondary:hover{background:#f0f0f1;color:#135e96}
+        .kala-articles-search{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+        .kala-articles-input{border:1px solid var(--theme-elevation-400);border-radius:4px;padding:6px 10px;font-size:14px;min-height:32px;background:var(--theme-elevation-0);color:var(--theme-elevation-900)}
+        .kala-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--kala-info-text);background:var(--kala-info-text);color:var(--theme-elevation-0);border-radius:4px;padding:6px 14px;font-size:13px;cursor:pointer;text-decoration:none;min-height:32px}
+        .kala-btn:hover{background:var(--kala-info-text)}
+        .kala-btn.secondary{background:var(--theme-elevation-50);color:var(--kala-info-text)}
+        .kala-btn.secondary:hover{background:var(--theme-elevation-100);color:var(--kala-info-text)}
         .kala-btn:disabled{opacity:.55;cursor:default}
-        .kala-notice{background:#fff;border:1px solid #c3c4c7;border-left:4px solid #00a32a;padding:10px 14px;margin:0 0 14px;font-size:13px}
-        .kala-error{background:#fff;border:1px solid #c3c4c7;border-left:4px solid #d63638;padding:10px 14px;margin:0 0 14px;font-size:13px;white-space:pre-wrap}
+        .kala-notice{background:var(--theme-elevation-0);border:1px solid var(--theme-elevation-200);border-left:4px solid var(--kala-success-text);padding:10px 14px;margin:0 0 14px;font-size:13px}
+        .kala-error{background:var(--theme-elevation-0);border:1px solid var(--theme-elevation-200);border-left:4px solid var(--kala-danger-text);padding:10px 14px;margin:0 0 14px;font-size:13px;white-space:pre-wrap}
         .kala-bulk{display:none;gap:8px;align-items:center;margin:0 0 12px;font-size:13px}
         .kala-bulk.show{display:flex}
-        .kala-table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #c3c4c7}
-        .kala-table th{text-align:left;font-size:14px;font-weight:600;padding:10px;background:#fff;border-bottom:1px solid #c3c4c7}
-        .kala-table td{padding:10px;font-size:14px;vertical-align:top;border-bottom:1px solid #f0f0f1}
+        .kala-table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+        .kala-table{width:100%;min-width:920px;border-collapse:collapse;background:var(--theme-elevation-0);border:1px solid var(--theme-elevation-200)}
+        .kala-table th{text-align:left;font-size:14px;font-weight:600;padding:10px;background:var(--theme-elevation-0);border-bottom:1px solid var(--theme-elevation-200)}
+        .kala-table td{padding:10px;font-size:14px;vertical-align:top;border-bottom:1px solid var(--theme-elevation-100)}
         .kala-row-actions{opacity:0;font-size:13px;margin-top:4px}
         .kala-table tbody tr:hover .kala-row-actions,.kala-row-actions:focus-within{opacity:1}
         @media (hover:none){.kala-row-actions{opacity:1}}
-        .kala-row-actions a,.kala-row-actions button{color:#2271b1;text-decoration:none;background:none;border:0;padding:0;font-size:13px;cursor:pointer}
-        .kala-row-actions a:hover,.kala-row-actions button:hover{color:#135e96;text-decoration:underline}
-        .kala-row-actions .danger{color:#b32d2e}
-        .kala-sep{color:#c3c4c7;margin:0 4px}
+        .kala-row-actions a,.kala-row-actions button{color:var(--kala-info-text);text-decoration:none;background:none;border:0;padding:0;font-size:13px;cursor:pointer}
+        .kala-row-actions a:hover,.kala-row-actions button:hover{color:var(--kala-info-text);text-decoration:underline}
+        .kala-row-actions .danger{color:var(--kala-danger-text)}
+        .kala-sep{color:var(--theme-elevation-200);margin:0 4px}
         .kala-badge{display:inline-block;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:600}
-        .kala-badge.draft{background:#f0f0f1;color:#50575e}
-        .kala-badge.published{background:#d7f2e2;color:#0a5c2e}
-        .kala-badge.scheduled{background:#fef3c7;color:#b45309}
-        .kala-muted{color:#646970;font-size:12px}
+        .kala-badge.draft{background:var(--theme-elevation-100);color:var(--theme-elevation-600)}
+        .kala-badge.published{background:var(--kala-success-surface);color:var(--kala-success-text)}
+        .kala-badge.scheduled{background:var(--kala-warning-surface);color:var(--kala-warning-text)}
+        .kala-muted{color:var(--theme-elevation-500);font-size:12px}
         .kala-tags{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-        .kala-qe{background:#f6f7f7}
+        .kala-qe{background:var(--theme-elevation-50)}
         .kala-qe-grid{display:grid;grid-template-columns:1.25fr .8fr 1fr;gap:24px}
         @media (max-width:900px){.kala-qe-grid{grid-template-columns:1fr}}
         .kala-qe label{display:block;font-size:13px;margin:0 0 6px}
-        .kala-qe input[type="text"],.kala-qe input[type="datetime-local"],.kala-qe select,.kala-qe textarea{width:100%;border:1px solid #8c8f94;border-radius:4px;padding:7px 10px;font-size:14px;background:#fff;color:#1d2327}
+        .kala-qe input[type="text"],.kala-qe input[type="datetime-local"],.kala-qe select,.kala-qe textarea{width:100%;border:1px solid var(--theme-elevation-400);border-radius:4px;padding:7px 10px;font-size:14px;background:var(--theme-elevation-0);color:var(--theme-elevation-900)}
         .kala-qe .field{margin-bottom:14px}
-        .kala-qe .hint{color:#646970;font-size:12px;margin-top:4px}
+        .kala-qe .hint{color:var(--theme-elevation-500);font-size:12px;margin-top:4px}
         .kala-qe .checklist{display:flex;flex-direction:column;gap:8px;font-size:14px}
         .kala-qe .checklist label{display:flex;gap:8px;align-items:center;margin:0;font-size:14px}
         .kala-qe-foot{display:flex;gap:8px;margin-top:8px}
         .kala-pager{display:flex;gap:10px;align-items:center;margin-top:14px;font-size:13px}
-        .kala-empty{padding:28px;text-align:center;color:#646970;background:#fff;border:1px solid #c3c4c7}
+        .kala-empty{padding:28px;text-align:center;color:var(--theme-elevation-500);background:var(--theme-elevation-0);border:1px solid var(--theme-elevation-200)}
+        .kala-view-toggle{display:flex;gap:8px;align-items:center;margin:0 0 12px;font-size:13px}
+        .kala-view-toggle button{background:none;border:0;padding:0;color:var(--kala-info-text);cursor:pointer;font-size:13px}
+        .kala-view-toggle button[aria-current="page"]{color:var(--theme-elevation-900);font-weight:600}
+        .kala-view-toggle button:hover{text-decoration:underline}
       `}</style>
 
       <div className="kala-articles-head">
         <h1 className="kala-articles-title">
-          Artikel Edukasi
+          {viewTrash ? 'Sampah Artikel' : 'Artikel Edukasi'}
           {activeSiteId ? <span className="kala-muted"> · Situs aktif #{activeSiteId}</span> : null}
         </h1>
         <form className="kala-articles-search" onSubmit={submitSearch}>
@@ -466,9 +679,9 @@ export const ArticleListView: React.FC = () => {
             className="kala-articles-input"
             type="search"
             value={searchInput}
-            placeholder="Cari judul artikel…"
+            placeholder="Cari judul, slug, penulis, tag, kategori..."
             onChange={(e) => setSearchInput(e.target.value)}
-            aria-label="Cari judul artikel"
+            aria-label="Cari artikel (judul, slug, penulis, tag, kategori)"
           />
           <select
             className="kala-articles-input"
@@ -476,62 +689,117 @@ export const ArticleListView: React.FC = () => {
             onChange={(e) => {
               const next = e.target.value as StatusFilter
               setStatusFilter(next)
-              void load(1, search, next)
+              syncUrl(viewTrash, next, seoAttention)
+              void load(1, search, next, viewTrash, seoAttention)
             }}
             aria-label="Filter status artikel"
           >
             <option value="all">Semua Status</option>
-            <option value="draft">Draft</option>
-            <option value="published">Published</option>
+            <option value="draft">Draf</option>
+            <option value="published">Terbit</option>
             <option value="scheduled">Terjadwal</option>
+            <option value="unpublished">Belum terbit</option>
           </select>
           <button className="kala-btn secondary" type="submit">
             Cari Artikel
           </button>
-          <a className="kala-btn" href="/admin/collections/articles/create">
-            Buat Artikel
-          </a>
+          {!viewTrash ? (
+            <a className="kala-btn" href="/admin/collections/articles/create">
+              Buat Artikel
+            </a>
+          ) : null}
         </form>
       </div>
+
+      <div className="kala-view-toggle" aria-label="Tampilan daftar artikel">
+        <button type="button" aria-current={!viewTrash ? 'page' : undefined} onClick={() => switchView(false)}>
+          Semua Artikel
+        </button>
+        <span className="kala-sep">|</span>
+        <button type="button" aria-current={viewTrash ? 'page' : undefined} onClick={() => switchView(true)}>
+          Sampah
+        </button>
+      </div>
+
+      {seoAttention && !viewTrash ? (
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '0 0 12px', fontSize: 13 }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'var(--kala-warning-surface)', color: 'var(--kala-warning-text)', border: '1px solid var(--kala-warning-border)', borderRadius: 999, padding: '4px 10px', fontWeight: 600 }}>
+            Perlu perhatian SEO
+            <button
+              type="button"
+              aria-label="Hapus filter Perlu perhatian SEO"
+              onClick={() => {
+                setSeoAttention(false)
+                syncUrl(viewTrash, statusFilter, false)
+                void load(1, search, statusFilter, viewTrash, false)
+              }}
+              style={{ background: 'none', border: 0, cursor: 'pointer', color: 'var(--kala-warning-text)', fontWeight: 700, padding: 0, lineHeight: 1 }}
+            >
+              ×
+            </button>
+          </span>
+        </div>
+      ) : null}
 
       {notice ? <div className="kala-notice">{notice}</div> : null}
       {error ? <div className="kala-error">{error}</div> : null}
 
-      <div className={`kala-bulk${selected.size > 0 ? ' show' : ''}`}>
-        <strong>{selected.size} terpilih</strong>
-        <button className="kala-btn secondary" type="button" onClick={() => void bulkPublish()}>
-          Terbitkan
-        </button>
-        <button className="kala-btn secondary" type="button" onClick={() => void bulkTrash()}>
-          Pindahkan ke Sampah
-        </button>
-        <button className="kala-btn secondary" type="button" onClick={() => setSelected(new Set())}>
-          Batal Pilih
-        </button>
-      </div>
+      {!viewTrash ? (
+        <div className={`kala-bulk${selected.size > 0 ? ' show' : ''}`}>
+          <strong>{selected.size} terpilih</strong>
+          <button className="kala-btn secondary" type="button" onClick={() => void bulkPublish()}>
+            Terbitkan
+          </button>
+          <button className="kala-btn secondary" type="button" onClick={askBulkTrash}>
+            Pindahkan ke Sampah
+          </button>
+          <button className="kala-btn secondary" type="button" onClick={() => setSelected(new Set())}>
+            Batal Pilih
+          </button>
+        </div>
+      ) : null}
 
       {loading ? (
-        <div className="kala-empty">Memuat artikel…</div>
+        <div className="kala-empty">Memuat artikel...</div>
       ) : docs.length === 0 ? (
-        <div className="kala-empty">Tidak ada artikel yang cocok.</div>
+        <div className="kala-empty">
+          {viewTrash ? (
+            'Tidak ada artikel di Sampah.'
+          ) : (search.trim() || statusFilter !== 'all' || seoAttention) ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'center' }}>
+              <span>Tidak ada artikel yang cocok. Coba hapus filter.</span>
+              <button className="kala-btn secondary" type="button" onClick={clearFilters}>
+                Reset filter
+              </button>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'center' }}>
+              <span>Belum ada artikel.</span>
+              <a className="kala-btn" href="/admin/collections/articles/create">
+                Buat Artikel
+              </a>
+            </div>
+          )}
+        </div>
       ) : (
+        <div className="kala-table-wrap">
         <table className="kala-table">
           <thead>
             <tr>
               <th style={{ width: 36 }}>
                 <input type="checkbox" checked={allPageSelected} onChange={toggleSelectAll} aria-label="Pilih semua di halaman ini" />
               </th>
-              <th>Title</th>
-              <th style={{ width: 170 }}>Author</th>
-              <th style={{ width: 170 }}>Categories</th>
-              <th style={{ width: 220 }}>Tags</th>
-              <th style={{ width: 200 }}>Date</th>
+              <th>Judul</th>
+              <th style={{ width: 170 }}>Penulis</th>
+              <th style={{ width: 170 }}>Kategori</th>
+              <th style={{ width: 220 }}>Tag</th>
+              <th style={{ width: 200 }}>Tanggal</th>
             </tr>
           </thead>
           <tbody>
             {docs.map((doc) => {
               const id = String(doc.id)
-              const isEditing = editingId === id
+              const isEditing = !viewTrash && editingId === id
               const tagsText =
                 typeof doc.tags === 'string'
                   ? doc.tags
@@ -559,45 +827,59 @@ export const ArticleListView: React.FC = () => {
                       />
                     </td>
                     <td>
-                      <a href={`/admin/collections/articles/${id}`} style={{ fontWeight: 600, color: '#1d2327', textDecoration: 'none' }}>
+                      <a href={`/admin/collections/articles/${id}`} style={{ fontWeight: 600, color: 'var(--theme-elevation-900)', textDecoration: 'none' }}>
                         {doc.title || '(no title)'}
                       </a>{' '}
                       <span className={`kala-badge ${statusInfo.badgeClass}`}>{statusInfo.label}</span>
                       {doc.isSticky ? <span className="kala-badge draft">Sticky</span> : null}
                       <div className="kala-row-actions">
-                        <a href={`/admin/collections/articles/${id}`}>Edit</a>
-                        <span className="kala-sep">|</span>
-                        <button type="button" onClick={() => (isEditing ? (setEditingId(null), setForm(null)) : openQuickEdit(doc))}>
-                          Quick Edit
-                        </button>
-                        <span className="kala-sep">|</span>
-                        <button type="button" className="danger" disabled={busyId === id} onClick={() => void trashDoc(doc)}>
-                          Trash
-                        </button>
-                        <span className="kala-sep">|</span>
-                        <a href={`/api/preview-redirect?collection=articles&id=${id}`} target="_blank" rel="noreferrer">
-                          Preview
-                        </a>
-                        {statusInfo.isScheduled ? (
+                        {viewTrash ? (
                           <>
-                            <span className="kala-sep">|</span>
-                            <button type="button" disabled={busyId === id} onClick={() => void cancelSchedule(doc)}>
-                              Batalkan Jadwal
+                            <button type="button" disabled={busyId === id} onClick={() => askRestore(doc)}>
+                              Pulihkan
                             </button>
-                            {showPublishNow ? (
+                            <span className="kala-sep">|</span>
+                            <button type="button" className="danger" disabled={busyId === id} onClick={() => askPermanentDelete(doc)}>
+                              Hapus Permanen
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <a href={`/admin/collections/articles/${id}`}>Edit</a>
+                            <span className="kala-sep">|</span>
+                            <button type="button" onClick={() => (isEditing ? (setEditingId(null), setForm(null)) : openQuickEdit(doc))}>
+                              Edit Cepat
+                            </button>
+                            <span className="kala-sep">|</span>
+                            <button type="button" className="danger" disabled={busyId === id} onClick={() => askTrashDoc(doc)}>
+                              Pindahkan ke Sampah
+                            </button>
+                            <span className="kala-sep">|</span>
+                            <a href={`/api/preview-redirect?collection=articles&id=${id}`} target="_blank" rel="noreferrer">
+                              Preview
+                            </a>
+                            {statusInfo.isScheduled ? (
                               <>
                                 <span className="kala-sep">|</span>
-                                <button type="button" disabled={busyId === id} onClick={() => void publishNow(doc)}>
-                                  Terbitkan Sekarang
+                                <button type="button" disabled={busyId === id} onClick={() => askCancelSchedule(doc)}>
+                                  Batalkan Jadwal
                                 </button>
+                                {showPublishNow ? (
+                                  <>
+                                    <span className="kala-sep">|</span>
+                                    <button type="button" disabled={busyId === id} onClick={() => askPublishNow(doc)}>
+                                      Terbitkan Sekarang
+                                    </button>
+                                  </>
+                                ) : null}
                               </>
                             ) : null}
+                            <span className="kala-sep">|</span>
+                            <button type="button" disabled={busyId === id} onClick={() => void duplicateDoc(doc)}>
+                              Duplikat
+                            </button>
                           </>
-                        ) : null}
-                        <span className="kala-sep">|</span>
-                        <button type="button" disabled={busyId === id} onClick={() => void duplicateDoc(doc)}>
-                          Duplicate
-                        </button>
+                        )}
                       </div>
                     </td>
                     <td>{doc.author || '—'}</td>
@@ -610,18 +892,18 @@ export const ArticleListView: React.FC = () => {
                     <td>
                       <div>{statusInfo.label}</div>
                       {statusInfo.detail ? <div className="kala-muted">{statusInfo.detail}</div> : null}
-                      <div className="kala-muted">Last Modified</div>
+                      <div className="kala-muted">Terakhir Diubah</div>
                       <div>{formatModified(doc.updatedAt)}</div>
                     </td>
                   </tr>
                   {isEditing && form ? (
                     <tr className="kala-qe">
                       <td colSpan={6}>
-                        <div style={{ fontWeight: 600, letterSpacing: 0.4, marginBottom: 14 }}>QUICK EDIT</div>
+                        <div style={{ fontWeight: 600, letterSpacing: 0.4, marginBottom: 14 }}>EDIT CEPAT</div>
                         <div className="kala-qe-grid">
                           <div>
                             <div className="field">
-                              <label htmlFor={`qe-title-${id}`}>Title</label>
+                              <label htmlFor={`qe-title-${id}`}>Judul</label>
                               <input
                                 id={`qe-title-${id}`}
                                 type="text"
@@ -639,7 +921,7 @@ export const ArticleListView: React.FC = () => {
                               />
                             </div>
                             <div className="field">
-                              <label htmlFor={`qe-date-${id}`}>Date</label>
+                              <label htmlFor={`qe-date-${id}`}>Tanggal</label>
                               <input
                                 id={`qe-date-${id}`}
                                 type="datetime-local"
@@ -650,7 +932,7 @@ export const ArticleListView: React.FC = () => {
                             </div>
                           </div>
                           <div>
-                            <label htmlFor={`qe-category-${id}`}>Categories</label>
+                            <label htmlFor={`qe-category-${id}`}>Kategori</label>
                             <input
                               id={`qe-category-${id}`}
                               type="text"
@@ -671,14 +953,14 @@ export const ArticleListView: React.FC = () => {
                           </div>
                           <div>
                             <div className="field">
-                              <label htmlFor={`qe-tags-${id}`}>Tags</label>
+                              <label htmlFor={`qe-tags-${id}`}>Tag</label>
                               <textarea
                                 id={`qe-tags-${id}`}
                                 rows={3}
                                 value={form.tagsText}
                                 onChange={(e) => setForm({ ...form, tagsText: e.target.value })}
                               />
-                              <div className="hint">Separate tags with commas</div>
+                              <div className="hint">Pisahkan tag dengan koma</div>
                             </div>
                             <div className="field">
                               <label htmlFor={`qe-status-${id}`}>Status</label>
@@ -687,8 +969,8 @@ export const ArticleListView: React.FC = () => {
                                 value={form.status}
                                 onChange={(e) => setForm({ ...form, status: e.target.value as 'draft' | 'published' })}
                               >
-                                <option value="draft">Draft</option>
-                                <option value="published">Published</option>
+                                <option value="draft">Draf</option>
+                                <option value="published">Terbit</option>
                               </select>
                               {statusInfo.isScheduled ? (
                                 <div className="hint">Mengubah status manual akan membatalkan jadwal tertunda.</div>
@@ -700,13 +982,13 @@ export const ArticleListView: React.FC = () => {
                                 checked={form.isSticky}
                                 onChange={(e) => setForm({ ...form, isSticky: e.target.checked })}
                               />{' '}
-                              Make this post sticky
+                              Jadikan artikel ini sticky
                             </label>
                           </div>
                         </div>
                         <div className="kala-qe-foot">
                           <button className="kala-btn" type="button" disabled={saving} onClick={() => void saveQuickEdit(doc)}>
-                            {saving ? 'Menyimpan…' : 'Update'}
+                            {saving ? 'Menyimpan...' : 'Simpan'}
                           </button>
                           <button
                             className="kala-btn secondary"
@@ -717,7 +999,7 @@ export const ArticleListView: React.FC = () => {
                               setForm(null)
                             }}
                           >
-                            Cancel
+                              Batal
                           </button>
                         </div>
                       </td>
@@ -728,11 +1010,12 @@ export const ArticleListView: React.FC = () => {
             })}
           </tbody>
         </table>
+        </div>
       )}
 
       <div className="kala-pager">
-        <button className="kala-btn secondary" type="button" disabled={page <= 1 || loading} onClick={() => void load(page - 1, search)}>
-          ← Sebelumnya
+        <button className="kala-btn secondary" type="button" disabled={page <= 1 || loading} onClick={() => void load(page - 1, search, statusFilter, viewTrash)}>
+            ← Sebelumnya
         </button>
         <span>
           Halaman {page} dari {totalPages} · {totalDocs} artikel
@@ -741,11 +1024,46 @@ export const ArticleListView: React.FC = () => {
           className="kala-btn secondary"
           type="button"
           disabled={page >= totalPages || loading}
-          onClick={() => void load(page + 1, search)}
+          onClick={() => void load(page + 1, search, statusFilter, viewTrash)}
         >
           Berikutnya →
         </button>
       </div>
+
+      <ConfirmDialog
+        open={confirm !== null}
+        title={confirmTitle}
+        description={confirmDescription}
+        confirmLabel={confirmLabel}
+        cancelLabel="Batal"
+        variant={confirm?.kind === 'permanentDelete' ? 'danger' : 'default'}
+        confirmDisabled={confirm?.kind === 'permanentDelete' ? !permanentDeleteMatched : false}
+        onConfirm={() => void runConfirm()}
+        onCancel={closeConfirm}
+      >
+        {confirm?.kind === 'permanentDelete' ? (
+          <div>
+            <label htmlFor="kala-permanent-delete-input" style={{ display: 'block', fontSize: '13px', marginBottom: '6px', color: 'var(--theme-elevation-900)' }}>
+              Ketik <strong>{permanentDeleteExpected}</strong> untuk konfirmasi hapus permanen.
+            </label>
+            <input
+              id="kala-permanent-delete-input"
+              type="text"
+              value={permanentDeleteInput}
+              onChange={(e) => setPermanentDeleteInput(e.target.value)}
+              placeholder={permanentDeleteExpected}
+              autoComplete="off"
+              style={{ width: '100%', border: '1px solid var(--theme-elevation-400)', borderRadius: '4px', padding: '6px 10px', fontSize: '14px', minHeight: '32px', background: 'var(--theme-elevation-0)', color: 'var(--theme-elevation-900)' }}
+            />
+            <p style={{ margin: '8px 0 0', color: 'var(--theme-elevation-500)', fontSize: '12px', lineHeight: 1.5 }}>
+              Tindakan ini tidak dapat dipulihkan. Versi dan jadwal ikut terhapus.
+            </p>
+          </div>
+        ) : null}
+      </ConfirmDialog>
     </div>
   )
 }
+
+
+

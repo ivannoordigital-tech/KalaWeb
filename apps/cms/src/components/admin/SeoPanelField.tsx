@@ -5,6 +5,8 @@ import { useFormFields } from '@payloadcms/ui'
 import { calculateSeoScore } from '../../lib/seo-engine/calculateSeoScore'
 import { SEO_THRESHOLDS } from '../../lib/seo-engine/constants'
 import type { NormalizedSeoInput } from '../../lib/seo-engine/types'
+import { hasHeroImageInput } from '../../lib/heroImageAlt'
+import { resolveSeoScore } from '../../lib/seo-engine/display'
 
 interface ChecklistItemData {
   id: string
@@ -23,12 +25,16 @@ export const SeoPanelField: React.FC = () => {
   const ogImage = useFormFields(([fields]) => fields?.['seo.ogImage']?.value)
   const heroImage = useFormFields(([fields]) => fields?.heroImage?.value)
   const heroImageAlt = (useFormFields(([fields]) => fields?.heroImageAlt?.value) as string) || ''
+  const heroImageUrlFallback = (useFormFields(([fields]) => fields?.heroImageUrlFallback?.value) as string) || ''
+  const savedSeoScore = useFormFields(([fields]) => fields?.seoScore?.value)
+  const savedAuditScore = useFormFields(([fields]) => fields?.['seoAudit.score']?.value)
+  const savedLastAuditedAt = useFormFields(([fields]) => fields?.['seoAudit.lastAuditedAt']?.value) as string | null | undefined
 
   // Compute live SEO audit result
   const auditResult = useMemo(() => {
-    const hasHero = Boolean(heroImage)
+    const hasHero = hasHeroImageInput({ heroImage, heroImageUrlFallback })
     const hasAlt = Boolean(heroImageAlt?.trim())
-    const hasOg = Boolean(ogImage || heroImage)
+    const hasOg = Boolean(ogImage || hasHero)
 
     const input: NormalizedSeoInput = {
       title,
@@ -44,9 +50,18 @@ export const SeoPanelField: React.FC = () => {
     }
 
     return calculateSeoScore(input)
-  }, [title, metaTitle, metaDescription, focusKeyword, slug, ogImage, heroImage, heroImageAlt])
+  }, [title, metaTitle, metaDescription, focusKeyword, slug, ogImage, heroImage, heroImageAlt, heroImageUrlFallback])
 
   const { score, grade, isUnrated } = auditResult
+  const savedScore = resolveSeoScore({
+    seoScore: savedSeoScore,
+    auditScore: savedAuditScore,
+    lastAuditedAt: typeof savedLastAuditedAt === 'string' ? savedLastAuditedAt : null,
+  })
+  const savedScoreLabel =
+    savedScore === null
+      ? '— (Belum pernah diaudit)'
+      : `${Math.round(savedScore)}/100${typeof savedLastAuditedAt === 'string' && savedLastAuditedAt ? ` (audit terakhir: ${new Date(savedLastAuditedAt).toLocaleString('id-ID')})` : ''}`
 
   // Effective values for Google Snippet Preview
   const displayTitle = (metaTitle || title || 'Judul Halaman Belum Diisi').trim()
@@ -62,22 +77,22 @@ export const SeoPanelField: React.FC = () => {
   const descLen = metaDescription.trim().length
 
   // Grade badge styling
-  let badgeBg = '#f1f5f9'
-  let badgeColor = '#475569'
+  let badgeBg = 'var(--theme-elevation-100)'
+  let badgeColor = 'var(--theme-elevation-600)'
   let badgeText = 'Belum dinilai'
 
   if (!isUnrated && effectiveTitle.length > 0) {
     if (grade === 'good') {
-      badgeBg = '#dcfce7'
-      badgeColor = '#15803d'
+      badgeBg = 'var(--kala-success-surface)'
+      badgeColor = 'var(--kala-success-text)'
       badgeText = 'Baik'
     } else if (grade === 'fair') {
-      badgeBg = '#fef3c7'
-      badgeColor = '#b45309'
+      badgeBg = 'var(--kala-warning-surface)'
+      badgeColor = 'var(--kala-warning-text)'
       badgeText = 'Cukup'
     } else {
-      badgeBg = '#fee2e2'
-      badgeColor = '#b91c1c'
+      badgeBg = 'var(--kala-danger-surface)'
+      badgeColor = 'var(--kala-danger-text)'
       badgeText = 'Perlu diperbaiki'
     }
   }
@@ -301,10 +316,10 @@ export const SeoPanelField: React.FC = () => {
         flexDirection: 'column',
         gap: '16px',
         padding: '20px',
-        backgroundColor: '#ffffff',
-        border: '1px solid #e2e8f0',
+        backgroundColor: 'var(--theme-elevation-0)',
+        border: '1px solid var(--theme-elevation-150)',
         borderRadius: '12px',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
+        boxShadow: 'var(--kala-shadow-card)',
         marginBottom: '24px',
         fontFamily: 'inherit',
       }}
@@ -316,27 +331,33 @@ export const SeoPanelField: React.FC = () => {
           alignItems: 'center',
           justifyContent: 'space-between',
           paddingBottom: '16px',
-          borderBottom: '1px solid #f1f5f9',
+          borderBottom: '1px solid var(--theme-elevation-100)',
         }}
       >
         <div>
+          <div style={{ fontSize: '12px', color: 'var(--theme-elevation-500)', fontWeight: 600, marginBottom: '4px' }}>
+            Skor draf saat ini (belum disimpan)
+          </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
             <span
               style={{
                 fontSize: '32px',
                 fontWeight: 800,
-                color: isUnrated ? '#64748b' : '#0f172a',
+                color: isUnrated ? 'var(--theme-elevation-500)' : 'var(--theme-text)',
                 lineHeight: 1,
               }}
             >
               {isUnrated ? '—' : score}
             </span>
-            <span style={{ fontSize: '15px', color: '#64748b', fontWeight: 500 }}>/ 100</span>
+            <span style={{ fontSize: '15px', color: 'var(--theme-elevation-500)', fontWeight: 500 }}>/ 100</span>
           </div>
-          <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#64748b' }}>
+          <p style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--theme-elevation-500)' }}>
             {isUnrated
               ? 'Belum ada konten untuk dinilai'
               : `${passedCount} dari ${totalCount} pemeriksaan lolos`}
+          </p>
+          <p style={{ margin: '4px 0 0', fontSize: '12px', color: 'var(--theme-elevation-500)' }}>
+            Skor tersimpan: {savedScoreLabel}
           </p>
         </div>
 
@@ -364,7 +385,7 @@ export const SeoPanelField: React.FC = () => {
             fontWeight: 700,
             textTransform: 'uppercase',
             letterSpacing: '0.04em',
-            color: '#475569',
+            color: 'var(--theme-elevation-600)',
             marginBottom: '8px',
           }}
         >
@@ -373,8 +394,8 @@ export const SeoPanelField: React.FC = () => {
         <div
           style={{
             padding: '16px',
-            backgroundColor: '#f8fafc',
-            border: '1px solid #e2e8f0',
+            backgroundColor: 'var(--theme-elevation-50)',
+            border: '1px solid var(--theme-elevation-150)',
             borderRadius: '8px',
           }}
         >
@@ -384,8 +405,8 @@ export const SeoPanelField: React.FC = () => {
                 width: '20px',
                 height: '20px',
                 borderRadius: '50%',
-                backgroundColor: '#0369a1',
-                color: '#ffffff',
+                backgroundColor: 'var(--kala-info-text)',
+                color: 'var(--theme-elevation-0)',
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -435,17 +456,17 @@ export const SeoPanelField: React.FC = () => {
             backgroundColor:
               titleLen >= SEO_THRESHOLDS.TITLE_MIN_OPTIMAL &&
               titleLen <= SEO_THRESHOLDS.TITLE_MAX_OPTIMAL
-                ? '#f0fdf4'
-                : '#fffbeb',
+                ? 'var(--kala-success-surface)'
+                : 'var(--kala-warning-surface)',
             border: `1px solid ${
               titleLen >= SEO_THRESHOLDS.TITLE_MIN_OPTIMAL &&
               titleLen <= SEO_THRESHOLDS.TITLE_MAX_OPTIMAL
-                ? '#bbf7d0'
-                : '#fde68a'
+                ? 'var(--kala-success-border)'
+                : 'var(--kala-warning-border)'
             }`,
             borderRadius: '8px',
             fontSize: '13px',
-            color: '#334155',
+            color: 'var(--theme-elevation-800)',
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600 }}>
@@ -455,22 +476,22 @@ export const SeoPanelField: React.FC = () => {
                 color:
                   titleLen >= SEO_THRESHOLDS.TITLE_MIN_OPTIMAL &&
                   titleLen <= SEO_THRESHOLDS.TITLE_MAX_OPTIMAL
-                    ? '#15803d'
-                    : '#b45309',
+                    ? 'var(--kala-success-text)'
+                    : 'var(--kala-warning-text)',
               }}
             >
               {titleLen} / {SEO_THRESHOLDS.TITLE_MAX_OPTIMAL} karakter
             </span>
           </div>
-          <div style={{ fontSize: '12px', color: '#64748b', marginTop: '3px' }}>
+          <div style={{ fontSize: '12px', color: 'var(--theme-elevation-500)', marginTop: '3px' }}>
             {titleLen === 0
               ? `Belum diisi. Masukkan judul ${SEO_THRESHOLDS.TITLE_MIN_OPTIMAL}–${SEO_THRESHOLDS.TITLE_MAX_OPTIMAL} karakter.`
               : titleLen >= SEO_THRESHOLDS.TITLE_MIN_OPTIMAL &&
                 titleLen <= SEO_THRESHOLDS.TITLE_MAX_OPTIMAL
-              ? '🟢 Panjang pas untuk hasil pencarian Google.'
+              ? <><span aria-hidden="true">🟢 </span>Panjang pas untuk hasil pencarian Google.</>
               : titleLen > SEO_THRESHOLDS.TITLE_MAX_OPTIMAL
-              ? `⚠️ Melebihi ${SEO_THRESHOLDS.TITLE_MAX_OPTIMAL} karakter. Berisiko terpotong di Google.`
-              : `⚠️ Agak pendek. Tambahkan detail agar minimal ${SEO_THRESHOLDS.TITLE_MIN_OPTIMAL} karakter.`}
+              ? <><span aria-hidden="true">⚠️ </span>{`Melebihi ${SEO_THRESHOLDS.TITLE_MAX_OPTIMAL} karakter. Berisiko terpotong di Google.`}</>
+              : <><span aria-hidden="true">⚠️ </span>{`Agak pendek. Tambahkan detail agar minimal ${SEO_THRESHOLDS.TITLE_MIN_OPTIMAL} karakter.`}</>}
           </div>
         </div>
 
@@ -481,17 +502,17 @@ export const SeoPanelField: React.FC = () => {
             backgroundColor:
               descLen >= SEO_THRESHOLDS.DESC_MIN_OPTIMAL &&
               descLen <= SEO_THRESHOLDS.DESC_MAX_OPTIMAL
-                ? '#f0fdf4'
-                : '#fffbeb',
+                ? 'var(--kala-success-surface)'
+                : 'var(--kala-warning-surface)',
             border: `1px solid ${
               descLen >= SEO_THRESHOLDS.DESC_MIN_OPTIMAL &&
               descLen <= SEO_THRESHOLDS.DESC_MAX_OPTIMAL
-                ? '#bbf7d0'
-                : '#fde68a'
+                ? 'var(--kala-success-border)'
+                : 'var(--kala-warning-border)'
             }`,
             borderRadius: '8px',
             fontSize: '13px',
-            color: '#334155',
+            color: 'var(--theme-elevation-800)',
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600 }}>
@@ -501,22 +522,22 @@ export const SeoPanelField: React.FC = () => {
                 color:
                   descLen >= SEO_THRESHOLDS.DESC_MIN_OPTIMAL &&
                   descLen <= SEO_THRESHOLDS.DESC_MAX_OPTIMAL
-                    ? '#15803d'
-                    : '#b45309',
+                    ? 'var(--kala-success-text)'
+                    : 'var(--kala-warning-text)',
               }}
             >
               {descLen} / {SEO_THRESHOLDS.DESC_MAX_OPTIMAL} karakter
             </span>
           </div>
-          <div style={{ fontSize: '12px', color: '#64748b', marginTop: '3px' }}>
+          <div style={{ fontSize: '12px', color: 'var(--theme-elevation-500)', marginTop: '3px' }}>
             {descLen === 0
               ? `Belum diisi. Tulis deskripsi ${SEO_THRESHOLDS.DESC_MIN_OPTIMAL}–${SEO_THRESHOLDS.DESC_MAX_OPTIMAL} karakter.`
               : descLen >= SEO_THRESHOLDS.DESC_MIN_OPTIMAL &&
                 descLen <= SEO_THRESHOLDS.DESC_MAX_OPTIMAL
-              ? '🟢 Panjang pas dan informatif untuk cuplikan Google.'
+              ? <><span aria-hidden="true">🟢 </span>Panjang pas dan informatif untuk cuplikan Google.</>
               : descLen > SEO_THRESHOLDS.DESC_MAX_OPTIMAL
-              ? `⚠️ Melebihi ${SEO_THRESHOLDS.DESC_MAX_OPTIMAL} karakter. Google akan memotong bagian belakang.`
-              : `⚠️ Agak pendek. Jelaskan keunggulan dan manfaat bagi Bunda (min ${SEO_THRESHOLDS.DESC_MIN_OPTIMAL} karakter).`}
+              ? <><span aria-hidden="true">⚠️ </span>{`Melebihi ${SEO_THRESHOLDS.DESC_MAX_OPTIMAL} karakter. Google akan memotong bagian belakang.`}</>
+              : <><span aria-hidden="true">⚠️ </span>{`Agak pendek. Jelaskan keunggulan dan manfaat bagi Bunda (min ${SEO_THRESHOLDS.DESC_MIN_OPTIMAL} karakter).`}</>}
           </div>
         </div>
       </div>
@@ -537,12 +558,12 @@ export const SeoPanelField: React.FC = () => {
               fontWeight: 700,
               textTransform: 'uppercase',
               letterSpacing: '0.04em',
-              color: '#475569',
+              color: 'var(--theme-elevation-600)',
             }}
           >
             Checklist SEO ({passedCount}/{totalCount} Lolos)
           </label>
-          <span style={{ fontSize: '11px', color: '#94a3b8' }}>Urut dari prioritas tertinggi</span>
+          <span style={{ fontSize: '11px', color: 'var(--theme-elevation-400)' }}>Urut dari prioritas tertinggi</span>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -556,23 +577,23 @@ export const SeoPanelField: React.FC = () => {
 }
 
 const ChecklistItemRow: React.FC<{ item: ChecklistItemData }> = ({ item }) => {
-  let bg = '#f8fafc'
-  let border = '#e2e8f0'
-  let textColor = '#334155'
-  let hintColor = '#64748b'
+  let bg = 'var(--theme-elevation-50)'
+  let border = 'var(--theme-elevation-150)'
+  let textColor = 'var(--theme-elevation-800)'
+  let hintColor = 'var(--theme-elevation-500)'
   let icon = '✅'
 
   if (item.status === 'critical') {
-    bg = '#fef2f2'
-    border = '#fecaca'
-    textColor = '#991b1b'
-    hintColor = '#b91c1c'
+    bg = 'var(--kala-danger-surface)'
+    border = 'var(--kala-danger-border)'
+    textColor = 'var(--kala-danger-text)'
+    hintColor = 'var(--kala-danger-text)'
     icon = '🔴'
   } else if (item.status === 'warning') {
-    bg = '#fffbeb'
-    border = '#fde68a'
-    textColor = '#92400e'
-    hintColor = '#b45309'
+    bg = 'var(--kala-warning-surface)'
+    border = 'var(--kala-warning-border)'
+    textColor = 'var(--kala-warning-text)'
+    hintColor = 'var(--kala-warning-text)'
     icon = '🟡'
   }
 
@@ -588,7 +609,7 @@ const ChecklistItemRow: React.FC<{ item: ChecklistItemData }> = ({ item }) => {
         border: `1px solid ${border}`,
       }}
     >
-      <span style={{ marginTop: '1px', fontSize: '13px', lineHeight: 1 }}>{icon}</span>
+      <span aria-hidden="true" style={{ marginTop: '1px', fontSize: '13px', lineHeight: 1 }}>{icon}</span>
       <div style={{ flex: 1 }}>
         <div style={{ fontSize: '13px', fontWeight: 650, color: textColor, lineHeight: 1.35 }}>
           {item.title}

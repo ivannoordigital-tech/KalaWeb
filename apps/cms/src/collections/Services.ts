@@ -1,4 +1,4 @@
-import type { CollectionConfig } from 'payload'
+﻿import type { CollectionConfig } from 'payload'
 import { triggerCloudflareDeploy } from '../utilities/triggerDeployHook'
 import { validatePositiveInteger, validateOriginalPrice } from '../utilities/validators'
 import { buildSeoFields } from '../fields/seoFields'
@@ -277,9 +277,9 @@ export const Services: CollectionConfig = {
       name: 'recommended',
       type: 'checkbox',
       defaultValue: false,
-      label: 'Tandai sebagai Paket Unggulan / Rekomendasi Utama',
+      label: 'Paket Unggulan',
       admin: {
-        description: 'Jika dicentang, paket ini akan diberi bingkai warna aksen dan diprioritaskan di beranda.',
+        description: 'Tandai sebagai rekomendasi utama. Jika dicentang, paket ini diberi bingkai aksen dan diprioritaskan di beranda.',
       },
     },
     // Pengaturan Lanjutan (Bisa Dilipat di Sidebar)
@@ -337,3 +337,4 @@ export const Services: CollectionConfig = {
     buildSeoFields({ titleSourceField: 'name', descriptionSourceField: 'shortDescription' }),
   ],
 }
+

@@ -1,6 +1,14 @@
-'use client'
+﻿'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useAuth } from '@payloadcms/ui'
+import { roleHasCapability } from '../../access/capabilities'
+import { ConfirmDialog } from './ConfirmDialog'
+import {
+  getFormDirtyServerSnapshot,
+  getFormDirtySnapshot,
+  subscribeFormDirty,
+} from '../../lib/formDirtyStore'
 
 const COOKIE = 'kala_active_site_id'
 const MAX_AGE = 60 * 60 * 24 * 365
@@ -31,40 +39,49 @@ interface SiteOption {
 
 /**
  * Dropdown situs aktif di atas sidebar admin.
- * - Memilih situs → semua list view yang punya relasi `site` otomatis terfilter.
- * - "Tambah website" → halaman create Sites.
+ * - Memilih situs -> semua list view yang punya relasi `site` otomatis terfilter.
+ * - "Tambah website" -> halaman create Sites.
  */
 export const SiteSwitcher: React.FC = () => {
+  const { user } = useAuth()
+  const canManageSites = roleHasCapability(user, 'manageSites')
+  const isDirty = useSyncExternalStore(subscribeFormDirty, getFormDirtySnapshot, getFormDirtyServerSnapshot)
   const [sites, setSites] = useState<SiteOption[]>([])
   const [active, setActive] = useState('')
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [pendingValue, setPendingValue] = useState<string | null>(null)
 
-  useEffect(() => {
-    let cancelled = false
-    fetch('/api/sites?limit=100&depth=0&sort=id', { credentials: 'include' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (cancelled) return
-        const docs: SiteOption[] = Array.isArray(data?.docs) ? data.docs : []
-        setSites(docs)
-        const cookieValue = readCookie(COOKIE)
-        if (cookieValue && docs.some((s) => String(s.id) === cookieValue)) {
-          setActive(cookieValue)
-        } else if (cookieValue) {
-          clearCookie(COOKIE)
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
-    return () => {
-      cancelled = true
+  const loadSites = useCallback(async () => {
+    setLoading(true)
+    setLoadError(null)
+    try {
+      const res = await fetch('/api/sites?limit=100&depth=0&sort=id', { credentials: 'include' })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const data = await res.json()
+      const docs: SiteOption[] = Array.isArray(data?.docs) ? data.docs : []
+      setSites(docs)
+      const cookieValue = readCookie(COOKIE)
+      if (cookieValue && docs.some((s) => String(s.id) === cookieValue)) {
+        setActive(cookieValue)
+      } else if (cookieValue) {
+        clearCookie(COOKIE)
+        setActive('')
+      } else {
+        setActive('')
+      }
+    } catch {
+      setLoadError('Gagal memuat daftar situs.')
+    } finally {
+      setLoading(false)
     }
   }, [])
 
-  const onChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
-    const value = event.target.value
+  useEffect(() => {
+    void loadSites()
+  }, [loadSites])
+
+  const applySwitch = (value: string) => {
     if (value === '__add') {
       window.location.href = '/admin/collections/sites/create'
       return
@@ -80,10 +97,82 @@ export const SiteSwitcher: React.FC = () => {
     window.location.reload()
   }
 
+  const onChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
+    const value = event.target.value
+    if (value === active || (value === '__all' && !active)) return
+    if (!isDirty) {
+      applySwitch(value)
+      return
+    }
+    // Dirty: jangan cookie/reload/navigasi. Tampilkan konfirmasi.
+    setPendingValue(value)
+  }
+
+  const pendingLabel = (() => {
+    if (!pendingValue) return ''
+    if (pendingValue === '__add') return 'Tambah website'
+    if (pendingValue === '__all') return 'Semua situs'
+    const site = sites.find((s) => String(s.id) === pendingValue)
+    return site?.name || 'Situs lain'
+  })()
+
   if (loading) {
     return (
       <div style={{ padding: '12px 16px', color: 'var(--theme-elevation-500)', fontSize: 12 }}>
         Memuat situs…
+      </div>
+    )
+  }
+
+  if (loadError) {
+    return (
+      <div
+        style={{
+          padding: '14px 16px 12px',
+          borderBottom: '1px solid var(--theme-elevation-100)',
+          marginBottom: 4,
+          fontSize: 12,
+          color: 'var(--theme-error-500, #b91c1c)',
+        }}
+      >
+        <div style={{ marginBottom: 8 }}>{loadError}</div>
+        <button
+          type="button"
+          onClick={() => void loadSites()}
+          style={{
+            padding: '6px 10px',
+            borderRadius: 6,
+            border: '1px solid var(--theme-elevation-200)',
+            background: 'var(--theme-elevation-0)',
+            color: 'var(--theme-text)',
+            cursor: 'pointer',
+            fontSize: 12,
+            fontWeight: 600,
+          }}
+        >
+          Coba lagi
+        </button>
+      </div>
+    )
+  }
+
+  if (sites.length === 0) {
+    return (
+      <div
+        style={{
+          padding: '14px 16px 12px',
+          borderBottom: '1px solid var(--theme-elevation-100)',
+          marginBottom: 4,
+          fontSize: 12,
+          color: 'var(--theme-elevation-500)',
+        }}
+      >
+        <div style={{ marginBottom: 8 }}>Belum ada situs.</div>
+        {canManageSites ? (
+          <a href="/admin/collections/sites/create" style={{ color: 'var(--theme-elevation-800)', textDecoration: 'underline', fontWeight: 600 }}>
+            + Tambah website
+          </a>
+        ) : null}
       </div>
     )
   }
@@ -130,10 +219,10 @@ export const SiteSwitcher: React.FC = () => {
         {sites.map((site) => (
           <option key={site.id} value={String(site.id)}>
             {site.name}
-            {site.status && site.status !== 'active' ? ` (${site.status})` : ''}
+            {site.status && site.status !== 'active' ? ` (${site.status === 'draft' ? 'Draf' : site.status === 'archived' ? 'Diarsipkan' : site.status})` : ''}
           </option>
         ))}
-        <option value="__add">+ Tambah website</option>
+        {canManageSites ? <option value="__add">+ Tambah website</option> : null}
       </select>
 
       <div
@@ -147,31 +236,55 @@ export const SiteSwitcher: React.FC = () => {
         }}
       >
         {active ? (
-          <a
-            href={`/admin/collections/sites/${active}`}
-            style={{
-              color: 'var(--theme-elevation-800)',
-              textDecoration: 'underline',
-              fontWeight: 600,
-            }}
-          >
-            Edit situs ini
-          </a>
+          canManageSites ? (
+            <a
+              href={`/admin/collections/sites/${active}`}
+              style={{
+                color: 'var(--theme-elevation-800)',
+                textDecoration: 'underline',
+                fontWeight: 600,
+              }}
+            >
+              Edit situs ini
+            </a>
+          ) : (
+            <span style={{ color: 'var(--theme-elevation-500)' }}>Situs aktif dipilih</span>
+          )
         ) : (
           <span style={{ color: 'var(--theme-elevation-400)' }}>Semua situs</span>
         )}
-        <a
-          href="/admin/collections/sites"
-          style={{
-            color: 'var(--theme-elevation-600)',
-            textDecoration: 'underline',
-          }}
-        >
-          Pengaturan Situs
-        </a>
+        {canManageSites ? (
+          <a
+            href="/admin/collections/sites"
+            style={{
+              color: 'var(--theme-elevation-600)',
+              textDecoration: 'underline',
+            }}
+          >
+            Pengaturan Situs
+          </a>
+        ) : (
+          <span style={{ color: 'var(--theme-elevation-400)' }}>Kelola situs</span>
+        )}
       </div>
+
+      <ConfirmDialog
+        open={pendingValue !== null}
+        title="Ganti situs tanpa menyimpan?"
+        description={`Perubahan yang belum disimpan bisa hilang. Lanjut pindah ke "${pendingLabel}"?`}
+        confirmLabel="Buang Perubahan & Ganti Situs"
+        cancelLabel="Batal"
+        variant="danger"
+        onCancel={() => setPendingValue(null)}
+        onConfirm={() => {
+          const value = pendingValue
+          setPendingValue(null)
+          if (value) applySwitch(value)
+        }}
+      />
     </div>
   )
 }
 
 export default SiteSwitcher
+

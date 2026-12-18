@@ -1,17 +1,20 @@
 import type { Access, AccessArgs } from 'payload'
+import {
+  CAPABILITY_ROLES,
+  canUploadMedia,
+  getUserRole as getUserRoleFromCapabilities,
+  roleHasCapability,
+  type Capability,
+  type UserRole,
+} from './capabilities'
 
 /**
  * AUT-013 & FIX-002: Matriks Peran Pengguna (Role-Based Access Control)
  * Mengimplementasikan prinsip Least Privilege untuk melindungi data operasional dan klinis.
+ * Sumber kebenaran role/capability: capabilities.ts (client-safe).
  */
-export type UserRole =
-  | 'superadmin'
-  | 'operator'
-  | 'author'
-  | 'seo'
-  | 'midwife_coordinator'
-  | 'marketing'
-  | 'automation';
+export type { Capability, UserRole }
+export { CAPABILITY_ROLES, canUploadMedia, roleHasCapability }
 
 export interface UserDoc {
   id: string;
@@ -21,8 +24,7 @@ export interface UserDoc {
 }
 
 export function getUserRole(user?: any): UserRole | null {
-  if (!user || !user.role) return null;
-  return user.role as UserRole;
+  return getUserRoleFromCapabilities(user)
 }
 
 /**
@@ -42,41 +44,34 @@ export const isSuperAdmin: Access = ({ req: { user } }: AccessArgs) => {
 };
 
 export const canManagePagesAndLPs: Access = ({ req: { user } }: AccessArgs) => {
-  const role = getUserRole(user);
-  return role === 'superadmin' || role === 'operator' || role === 'marketing' || role === 'seo';
+  return roleHasCapability(user, 'managePages')
 };
 
 export const canManageArticles: Access = ({ req: { user } }: AccessArgs) => {
-  const role = getUserRole(user);
-  return role === 'superadmin' || role === 'author' || role === 'seo' || role === 'operator' || role === 'automation';
+  return roleHasCapability(user, 'manageArticles')
 };
 
 export const canManageServices: Access = ({ req: { user } }: AccessArgs) => {
-  const role = getUserRole(user);
-  return role === 'superadmin' || role === 'operator' || role === 'seo';
+  return roleHasCapability(user, 'manageServices')
 };
 
 export const canManageAreas: Access = ({ req: { user } }: AccessArgs) => {
-  const role = getUserRole(user);
-  return role === 'superadmin' || role === 'operator' || role === 'seo';
+  return roleHasCapability(user, 'manageAreas')
 };
 
 export const canManageMidwives: Access = ({ req: { user } }: AccessArgs) => {
-  const role = getUserRole(user);
-  return role === 'superadmin' || role === 'operator' || role === 'midwife_coordinator' || role === 'seo';
+  return roleHasCapability(user, 'manageMidwives')
 };
 
 export const canManageTestimonials: Access = ({ req: { user } }: AccessArgs) => {
-  const role = getUserRole(user);
-  return role === 'superadmin' || role === 'operator' || role === 'midwife_coordinator' || role === 'seo';
+  return roleHasCapability(user, 'manageTestimonials')
 };
 
 export const canManageFAQ: Access = ({ req: { user } }: AccessArgs) => {
-  const role = getUserRole(user);
-  return role === 'superadmin' || role === 'operator' || role === 'seo';
+  return roleHasCapability(user, 'manageFAQ')
 };
 
+// Nuansa signature existing dipertahankan (bukan Payload Access type).
 export const canManageSiteSettings = ({ req: { user } }: { req: { user?: any } }) => {
-  const role = getUserRole(user);
-  return role === 'superadmin' || role === 'operator' || role === 'marketing';
+  return roleHasCapability(user, 'manageSiteSettings')
 };

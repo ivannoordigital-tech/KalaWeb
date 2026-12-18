@@ -1,4 +1,4 @@
-import React from 'react'
+﻿import React from 'react'
 import Link from 'next/link'
 import { cookies } from 'next/headers'
 import configPromise from '@payload-config'
@@ -11,10 +11,11 @@ import {
   type SeoAuditResult,
 } from '../../lib/seo-engine'
 import { getDeployStatus, fetchRealCloudflareDeployStatus } from '../../utilities/triggerDeployHook'
-import { getUserRole } from '../../access/roles'
+import { getUserRole, roleHasCapability } from '../../access/roles'
 import { hasUsableSeoMetrics } from '../../lib/seo-engine/display'
+import { hasSeoAttention } from '../../lib/seo-engine/attention'
 import { ACTIVE_SITE_COOKIE, getActiveSiteId } from '../../utilities/activeSite'
-import { getPendingScheduledEvents } from '../../utilities/scheduledPublish'
+import { getPendingScheduledEvents, getSchedulePreview } from '../../utilities/scheduledPublish'
 import { deriveScheduleDisplay, formatScheduleTimeWIB, type ScheduledEvent } from '../../lib/scheduleDisplay'
 
 interface CustomDashboardProps {
@@ -37,20 +38,20 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
 
   // Role labels and badges (UX-004)
   const roleLabels: Record<string, { label: string; bg: string; color: string; border: string }> = {
-    superadmin: { label: 'Super Administrator', bg: '#f5f3ff', color: '#6d28d9', border: '#ddd6fe' },
-    operator: { label: 'Operator Klinik', bg: '#eff6ff', color: '#1d4ed8', border: '#bfdbfe' },
-    author: { label: 'Penulis (Author)', bg: '#f0fdf4', color: '#15803d', border: '#bbf7d0' },
-    seo: { label: 'SEO Specialist', bg: '#fffbeb', color: '#b45309', border: '#fde68a' },
-    midwife_coordinator: { label: 'Koordinator Bidan', bg: '#fdf2f8', color: '#be185d', border: '#fbcfe8' },
-    marketing: { label: 'Marketing Specialist', bg: '#fff7ed', color: '#c2410c', border: '#ffedd5' },
-    automation: { label: 'Agen Otomasi / API Bot', bg: '#ecfeff', color: '#0e7490', border: '#a5f3fc' },
+    superadmin: { label: 'Super Administrator', bg: 'var(--kala-info-surface)', color: 'var(--kala-info-text)', border: 'var(--kala-info-border)' },
+    operator: { label: 'Operator Klinik', bg: 'var(--kala-info-surface)', color: 'var(--kala-info-text)', border: 'var(--kala-info-border)' },
+    author: { label: 'Penulis (Author)', bg: 'var(--kala-success-surface)', color: 'var(--kala-success-text)', border: 'var(--kala-success-border)' },
+    seo: { label: 'SEO Specialist', bg: 'var(--kala-warning-surface)', color: 'var(--kala-warning-text)', border: 'var(--kala-warning-border)' },
+    midwife_coordinator: { label: 'Koordinator Bidan', bg: 'var(--kala-danger-surface)', color: 'var(--kala-danger-text)', border: 'var(--kala-danger-border)' },
+    marketing: { label: 'Marketing Specialist', bg: 'var(--kala-warning-surface)', color: 'var(--kala-warning-text)', border: 'var(--kala-warning-border)' },
+    automation: { label: 'Agen Otomasi / API Bot', bg: 'var(--kala-info-surface)', color: 'var(--kala-info-text)', border: 'var(--kala-info-border)' },
   }
-  const currentRoleInfo = (role && roleLabels[role]) || { label: 'Tamu / Tanpa Login', bg: '#f1f5f9', color: '#475569', border: '#cbd5e1' }
+  const currentRoleInfo = (role && roleLabels[role]) || { label: 'Tamu / Tanpa Login', bg: 'var(--theme-elevation-100)', color: 'var(--theme-elevation-600)', border: 'var(--theme-elevation-200)' }
 
-  // Action permissions (UX-001)
-  const canCreateArticles = role === 'superadmin' || role === 'operator' || role === 'author' || role === 'seo'
-  const canCreatePages = role === 'superadmin' || role === 'operator' || role === 'marketing' || role === 'seo'
-  const canManageMidwives = role === 'superadmin' || role === 'operator' || role === 'midwife_coordinator'
+  // Action permissions (UX-001) — capability map (sumber: access/capabilities.ts)
+  const canCreateArticles = roleHasCapability(user, 'manageArticles')
+  const canCreatePages = roleHasCapability(user, 'managePages')
+  const canManageMidwives = roleHasCapability(user, 'manageMidwives')
   const canUploadMedia = role !== null
 
   // SITE-CONTEXT-004: baca cookie situs aktif dan muat profil situs.
@@ -180,68 +181,36 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
   )
   const recentActivities = allDocs.slice(0, 6)
 
-  let upcomingSchedule: ScheduledEvent[] = []
+  let upcomingNext5: Array<{ event: ScheduledEvent; title: string }> = []
   try {
-    upcomingSchedule = await getPendingScheduledEvents(payload)
+    upcomingNext5 = await getSchedulePreview(payload, {
+      siteId: activeSiteId || undefined,
+      limit: 5,
+    })
   } catch {
-    upcomingSchedule = []
+    upcomingNext5 = []
   }
+
+  // scheduleByKey dibatasi docIds recentActivities per koleksi (bounded), bukan seluruh pending universe.
   const scheduleByKey = new Map<string, ScheduledEvent>()
-  for (const ev of upcomingSchedule) {
-    const key = `${ev.collection}:${ev.docId}`
-    if (!scheduleByKey.has(key)) scheduleByKey.set(key, ev)
-  }
-  const upcomingTitleByKey = new Map<string, string>()
-  // Bila situs aktif dipilih, lookup judul dibatasi situs tsb dan hanya
-  // event yang judulnya ditemukan dalam lookup terfilter yang dirender.
-  // Tanpa situs aktif, perilaku lama (5 pertama, judul apa adanya).
-  const lookupEvents = activeSiteId ? upcomingSchedule : upcomingSchedule.slice(0, 5)
-  const buildSiteScopedIdWhere = (ids: string[]) =>
-    activeSiteId
-      ? { and: [{ id: { in: ids } }, { site: { equals: activeSiteId } }] }
-      : { id: { in: ids } }
   try {
-    const articleIds = [
-      ...new Set(lookupEvents.filter((e) => e.collection === 'articles').map((e) => String(e.docId))),
-    ]
-    const pageIds = [
-      ...new Set(lookupEvents.filter((e) => e.collection === 'pages').map((e) => String(e.docId))),
-    ]
-    const [upcomingArticlesRes, upcomingPagesRes] = await Promise.all([
-      articleIds.length
-        ? payload.find({
-            collection: 'articles',
-            where: buildSiteScopedIdWhere(articleIds) as any,
-            depth: 0,
-            overrideAccess: true,
-            pagination: false,
-          })
-        : Promise.resolve({ docs: [] }),
-      pageIds.length
-        ? payload.find({
-            collection: 'pages',
-            where: buildSiteScopedIdWhere(pageIds) as any,
-            depth: 0,
-            overrideAccess: true,
-            pagination: false,
-          })
-        : Promise.resolve({ docs: [] }),
+    const recentArticleIds = [...new Set(recentActivities.filter((d: any) => d._collSlug === 'articles').map((d: any) => String(d.id)))]
+    const recentPageIds = [...new Set(recentActivities.filter((d: any) => d._collSlug === 'pages').map((d: any) => String(d.id)))]
+    const [articleEvents, pageEvents] = await Promise.all([
+      recentArticleIds.length
+        ? getPendingScheduledEvents(payload, { collection: 'articles', docIds: recentArticleIds })
+        : Promise.resolve([]),
+      recentPageIds.length
+        ? getPendingScheduledEvents(payload, { collection: 'pages', docIds: recentPageIds })
+        : Promise.resolve([]),
     ])
-    for (const d of upcomingArticlesRes?.docs || []) {
-      upcomingTitleByKey.set(`articles:${d.id}`, d.title || d.name || 'Tanpa Judul')
-    }
-    for (const d of upcomingPagesRes?.docs || []) {
-      upcomingTitleByKey.set(`pages:${d.id}`, d.title || d.name || 'Tanpa Judul')
+    for (const ev of [...articleEvents, ...pageEvents]) {
+      const key = `${ev.collection}:${ev.docId}`
+      if (!scheduleByKey.has(key)) scheduleByKey.set(key, ev)
     }
   } catch {
-    // Judul jadwal tidak tersedia; kartu tetap menampilkan tautan dokumen
-    // (hanya bila tanpa situs aktif; dengan situs aktif gagal = fail-closed).
+    // Abaikan; badge jadwal di aktivitas terakhir hanya tidak tampil.
   }
-  const upcomingNext5 = activeSiteId
-    ? upcomingSchedule
-        .filter((ev) => upcomingTitleByKey.has(`${ev.collection}:${ev.docId}`))
-        .slice(0, 5)
-    : upcomingSchedule.slice(0, 5)
 
   // Real Dynamic SEO Audit Calculation (No Mock Data)
   interface AuditedItem {
@@ -272,7 +241,7 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
   const auditedItems: AuditedItem[] = allDocs.map((doc: any) => {
     const isPublished = doc._status === 'published' || doc.status === 'published'
 
-    if (doc.seoAudit?.score) {
+    if (typeof doc.seoAudit?.score === 'number') {
       return {
         id: doc.id,
         title: doc.title || doc.name || 'Tanpa Judul',
@@ -317,6 +286,33 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
     (i) => i.collSlug === 'articles' && !i.isPublished,
   ).length
 
+  // Count real "Belum terbit" (_status != published), bukan sampel limit 50.
+  let articleUnpublishedCount = articleDraftCount
+  let pageUnpublishedCount = draftItems.filter((i) => i.collSlug === 'pages').length
+  try {
+    const unpublishedWhere = (extra?: any) => {
+      const and: any[] = [{ _status: { not_equals: 'published' } }]
+      if (extra) and.push(extra)
+      return { and }
+    }
+    const [aCount, pCount] = await Promise.all([
+      payload.count({
+        collection: 'articles',
+        where: unpublishedWhere(siteWhere),
+        overrideAccess: true,
+      }),
+      payload.count({
+        collection: 'pages',
+        where: unpublishedWhere(siteWhere),
+        overrideAccess: true,
+      }),
+    ])
+    if (typeof aCount?.totalDocs === 'number') articleUnpublishedCount = aCount.totalDocs
+    if (typeof pCount?.totalDocs === 'number') pageUnpublishedCount = pCount.totalDocs
+  } catch {
+    // fallback ke sampel audit jika count gagal
+  }
+
   // Calculate average score prioritizing published content
   const targetForScore = publishedItems.length > 0 ? publishedItems : auditedItems
   const avgScore =
@@ -325,22 +321,22 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
       : 0
 
   let avgGradeText = 'Belum Ada Data'
-  let avgGradeBg = '#f1f5f9'
-  let avgGradeColor = '#475569'
+  let avgGradeBg = 'var(--theme-elevation-100)'
+  let avgGradeColor = 'var(--theme-elevation-600)'
 
   if (targetForScore.length > 0) {
     if (avgScore >= 80) {
       avgGradeText = 'Baik'
-      avgGradeBg = '#dcfce7'
-      avgGradeColor = '#15803d'
+      avgGradeBg = 'var(--kala-success-surface)'
+      avgGradeColor = 'var(--kala-success-text)'
     } else if (avgScore >= 60) {
       avgGradeText = 'Cukup'
-      avgGradeBg = '#fef3c7'
-      avgGradeColor = '#b45309'
+      avgGradeBg = 'var(--kala-warning-surface)'
+      avgGradeColor = 'var(--kala-warning-text)'
     } else {
       avgGradeText = 'Perlu diperbaiki'
-      avgGradeBg = '#fee2e2'
-      avgGradeColor = '#b91c1c'
+      avgGradeBg = 'var(--kala-danger-surface)'
+      avgGradeColor = 'var(--kala-danger-text)'
     }
   }
 
@@ -388,6 +384,7 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
   }> = []
 
   for (const doc of auditedItems) {
+    if (!hasSeoAttention({ score: doc.score, issues: doc.issues })) continue
     if (doc.issues.length > 0) {
       const topIssue = doc.issues.find((i) => i.severity === 'critical') || doc.issues[0]
       attentionItems.push({
@@ -397,7 +394,7 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
         issueMessage: topIssue.message,
         severity: topIssue.severity,
       })
-    } else if (doc.score < 80) {
+    } else {
       attentionItems.push({
         id: doc.id,
         title: doc.title,
@@ -516,6 +513,7 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
 
   return (
     <main
+      className="kala-dashboard"
       style={{
         padding: '24px 32px 48px 32px',
         maxWidth: '1280px',
@@ -559,12 +557,12 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                 borderRadius: '9999px',
                 fontSize: '12px',
                 fontWeight: 700,
-                backgroundColor: activeSiteId ? '#ecfeff' : '#f1f5f9',
-                color: activeSiteId ? '#0e7490' : '#475569',
-                border: `1px solid ${activeSiteId ? '#a5f3fc' : '#cbd5e1'}`,
+                backgroundColor: activeSiteId ? 'var(--kala-info-surface)' : 'var(--theme-elevation-100)',
+                color: activeSiteId ? 'var(--kala-info-text)' : 'var(--theme-elevation-600)',
+                border: `1px solid ${activeSiteId ? 'var(--kala-info-border)' : 'var(--theme-elevation-200)'}`,
               }}
             >
-              <span>🌐</span>
+              <span aria-hidden="true">🌐</span>
               <span>{activeSiteName}</span>
               {activeSiteDoc?.status && activeSiteDoc.status !== 'active' && (
                 <span style={{ opacity: 0.75 }}>({activeSiteDoc.status})</span>
@@ -595,7 +593,7 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
               border: `1px solid ${currentRoleInfo.border}`,
             }}
           >
-            <span>👤</span>
+            <span aria-hidden="true">👤</span>
             <span>{currentRoleInfo.label}</span>
           </div>
           <div
@@ -608,27 +606,27 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
               fontSize: '12px',
               fontWeight: 600,
               backgroundColor: deployStatus.isBuilding
-                ? '#fef3c7'
+                ? 'var(--kala-warning-surface)'
                 : deployStatus.status === 'failed'
-                ? '#fee2e2'
+                ? 'var(--kala-danger-surface)'
                 : !hasCloudflareApi
-                ? '#fffbeb'
-                : '#ecfdf5',
+                ? 'var(--kala-warning-surface)'
+                : 'var(--kala-success-surface)',
               color: deployStatus.isBuilding
-                ? '#b45309'
+                ? 'var(--kala-warning-text)'
                 : deployStatus.status === 'failed'
-                ? '#b91c1c'
+                ? 'var(--kala-danger-text)'
                 : !hasCloudflareApi
-                ? '#92400e'
-                : '#047857',
+                ? 'var(--kala-warning-text)'
+                : 'var(--kala-success-text)',
               border: `1px solid ${
                 deployStatus.isBuilding
-                  ? '#fde68a'
+                  ? 'var(--kala-warning-border)'
                   : deployStatus.status === 'failed'
-                  ? '#fca5a5'
+                  ? 'var(--kala-danger-border)'
                   : !hasCloudflareApi
-                  ? '#fde68a'
-                  : '#a7f3d0'
+                  ? 'var(--kala-warning-border)'
+                  : 'var(--kala-success-border)'
               }`,
             }}
           >
@@ -638,12 +636,12 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                 height: '8px',
                 borderRadius: '50%',
                 backgroundColor: deployStatus.isBuilding
-                  ? '#f59e0b'
+                  ? 'var(--kala-warning-text)'
                   : deployStatus.status === 'failed'
-                  ? '#ef4444'
+                  ? 'var(--kala-danger-text)'
                   : !hasCloudflareApi
-                  ? '#f59e0b'
-                  : '#10b981',
+                  ? 'var(--kala-warning-text)'
+                  : 'var(--kala-success-text)',
               }}
             />
             <span>
@@ -673,16 +671,16 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
               borderRadius: '8px',
               fontSize: '13px',
               fontWeight: 600,
-              color: '#0f172a',
-              backgroundColor: '#ffffff',
-              border: '1px solid #cbd5e1',
+              color: 'var(--theme-text)',
+              backgroundColor: 'var(--theme-elevation-0)',
+              border: '1px solid var(--theme-elevation-200)',
               textDecoration: 'none',
-              boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
+              boxShadow: 'var(--kala-shadow-card)',
             }}
           >
-            <span>🌐</span>
+            <span aria-hidden="true">🌐</span>
             <span>Lihat Website</span>
-            <span style={{ color: '#64748b', fontSize: '12px' }}>↗</span>
+            <span style={{ color: 'var(--theme-elevation-500)', fontSize: '12px' }}>↗</span>
           </a>
         </div>
       </div>
@@ -705,12 +703,12 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
               alignItems: 'flex-start',
               gap: '16px',
               padding: '20px',
-              backgroundColor: '#ffffff',
+              backgroundColor: 'var(--theme-elevation-0)',
               borderRadius: '12px',
-              border: '1px solid #e2e8f0',
+              border: '1px solid var(--theme-elevation-150)',
               textDecoration: 'none',
               color: 'inherit',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
+              boxShadow: 'var(--kala-shadow-card)',
               transition: 'border-color 0.15s ease',
             }}
           >
@@ -719,8 +717,8 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                 width: '44px',
                 height: '44px',
                 borderRadius: '10px',
-                backgroundColor: '#f0fdf4',
-                color: '#16a34a',
+                backgroundColor: 'var(--kala-success-surface)',
+                color: 'var(--kala-success-text)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -728,13 +726,13 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                 flexShrink: 0,
               }}
             >
-              ✍️
+              <span aria-hidden="true">✍️</span>
             </div>
             <div>
-              <h2 style={{ margin: '0 0 4px 0', fontSize: '16px', fontWeight: 650, color: '#0f172a' }}>
+              <h2 style={{ margin: '0 0 4px 0', fontSize: '16px', fontWeight: 650, color: 'var(--theme-text)' }}>
                 Tulis Artikel Baru
               </h2>
-              <p style={{ margin: 0, fontSize: '13px', color: '#475569', lineHeight: 1.45 }}>
+              <p style={{ margin: 0, fontSize: '13px', color: 'var(--theme-elevation-600)', lineHeight: 1.45 }}>
                 Publikasikan panduan kesehatan ibu dan buah hati dengan checklist SEO otomatis.
               </p>
             </div>
@@ -747,12 +745,12 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
               alignItems: 'flex-start',
               gap: '16px',
               padding: '20px',
-              backgroundColor: '#ffffff',
+              backgroundColor: 'var(--theme-elevation-0)',
               borderRadius: '12px',
-              border: '1px solid #e2e8f0',
+              border: '1px solid var(--theme-elevation-150)',
               textDecoration: 'none',
               color: 'inherit',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
+              boxShadow: 'var(--kala-shadow-card)',
             }}
           >
             <div
@@ -760,8 +758,8 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                 width: '44px',
                 height: '44px',
                 borderRadius: '10px',
-                backgroundColor: '#fdf2f8',
-                color: '#be185d',
+                backgroundColor: 'var(--kala-danger-surface)',
+                color: 'var(--kala-danger-text)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -769,13 +767,13 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                 flexShrink: 0,
               }}
             >
-              👩‍⚕️
+              <span aria-hidden="true">👩‍⚕️</span>
             </div>
             <div>
-              <h2 style={{ margin: '0 0 4px 0', fontSize: '16px', fontWeight: 650, color: '#0f172a' }}>
+              <h2 style={{ margin: '0 0 4px 0', fontSize: '16px', fontWeight: 650, color: 'var(--theme-text)' }}>
                 Kelola Tim Bidan & STR
               </h2>
-              <p style={{ margin: 0, fontSize: '13px', color: '#475569', lineHeight: 1.45 }}>
+              <p style={{ margin: 0, fontSize: '13px', color: 'var(--theme-elevation-600)', lineHeight: 1.45 }}>
                 Kelola data keahlian klinis dan validasi nomor Surat Tanda Registrasi nakes.
               </p>
             </div>
@@ -791,12 +789,12 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
               alignItems: 'flex-start',
               gap: '16px',
               padding: '20px',
-              backgroundColor: '#ffffff',
+              backgroundColor: 'var(--theme-elevation-0)',
               borderRadius: '12px',
-              border: '1px solid #e2e8f0',
+              border: '1px solid var(--theme-elevation-150)',
               textDecoration: 'none',
               color: 'inherit',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
+              boxShadow: 'var(--kala-shadow-card)',
               transition: 'border-color 0.15s ease',
             }}
           >
@@ -805,8 +803,8 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                 width: '44px',
                 height: '44px',
                 borderRadius: '10px',
-                backgroundColor: '#eff6ff',
-                color: '#2563eb',
+                backgroundColor: 'var(--kala-info-surface)',
+                color: 'var(--kala-info-text)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -814,13 +812,13 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                 flexShrink: 0,
               }}
             >
-              📄
+              <span aria-hidden="true">📄</span>
             </div>
             <div>
-              <h2 style={{ margin: '0 0 4px 0', fontSize: '16px', fontWeight: 650, color: '#0f172a' }}>
+              <h2 style={{ margin: '0 0 4px 0', fontSize: '16px', fontWeight: 650, color: 'var(--theme-text)' }}>
                 Buat Halaman Baru
               </h2>
-              <p style={{ margin: 0, fontSize: '13px', color: '#475569', lineHeight: 1.45 }}>
+              <p style={{ margin: 0, fontSize: '13px', color: 'var(--theme-elevation-600)', lineHeight: 1.45 }}>
                 Susun halaman informasi klinik atau halaman penawaran khusus kampanye iklan.
               </p>
             </div>
@@ -833,12 +831,12 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
               alignItems: 'flex-start',
               gap: '16px',
               padding: '20px',
-              backgroundColor: '#ffffff',
+              backgroundColor: 'var(--theme-elevation-0)',
               borderRadius: '12px',
-              border: '1px solid #e2e8f0',
+              border: '1px solid var(--theme-elevation-150)',
               textDecoration: 'none',
               color: 'inherit',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
+              boxShadow: 'var(--kala-shadow-card)',
             }}
           >
             <div
@@ -846,8 +844,8 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                 width: '44px',
                 height: '44px',
                 borderRadius: '10px',
-                backgroundColor: '#fffbeb',
-                color: '#b45309',
+                backgroundColor: 'var(--kala-warning-surface)',
+                color: 'var(--kala-warning-text)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -855,13 +853,13 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                 flexShrink: 0,
               }}
             >
-              💬
+              <span aria-hidden="true">💬</span>
             </div>
             <div>
-              <h2 style={{ margin: '0 0 4px 0', fontSize: '16px', fontWeight: 650, color: '#0f172a' }}>
+              <h2 style={{ margin: '0 0 4px 0', fontSize: '16px', fontWeight: 650, color: 'var(--theme-text)' }}>
                 Moderasi Testimoni Pasien
               </h2>
-              <p style={{ margin: 0, fontSize: '13px', color: '#475569', lineHeight: 1.45 }}>
+              <p style={{ margin: 0, fontSize: '13px', color: 'var(--theme-elevation-600)', lineHeight: 1.45 }}>
                 Tinjau izin tayang (consent) ulasan pasien sebelum ditampilkan di website.
               </p>
             </div>
@@ -876,12 +874,12 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
             alignItems: 'flex-start',
             gap: '16px',
             padding: '20px',
-            backgroundColor: '#ffffff',
+            backgroundColor: 'var(--theme-elevation-0)',
             borderRadius: '12px',
-            border: '1px solid #e2e8f0',
+            border: '1px solid var(--theme-elevation-150)',
             textDecoration: 'none',
             color: 'inherit',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
+            boxShadow: 'var(--kala-shadow-card)',
             transition: 'border-color 0.15s ease',
           }}
         >
@@ -890,8 +888,8 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
               width: '44px',
               height: '44px',
               borderRadius: '10px',
-              backgroundColor: '#f8fafc',
-              color: '#475569',
+              backgroundColor: 'var(--theme-elevation-50)',
+              color: 'var(--theme-elevation-600)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -899,7 +897,7 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
               flexShrink: 0,
             }}
           >
-            🖼️
+            <span aria-hidden="true">🖼️</span>
           </div>
           <div>
             <h2
@@ -907,19 +905,19 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                 margin: '0 0 4px 0',
                 fontSize: '16px',
                 fontWeight: 650,
-                color: '#0f172a',
+                color: 'var(--theme-text)',
               }}
             >
               Unggah Media
             </h2>
-            <p style={{ margin: 0, fontSize: '13px', color: '#475569', lineHeight: 1.45 }}>
+            <p style={{ margin: 0, fontSize: '13px', color: 'var(--theme-elevation-600)', lineHeight: 1.45 }}>
               Kompresi format WebP otomatis dan verifikasi teks alt aksesibilitas.
             </p>
           </div>
         </Link>
       </div>
 
-      {/* UX-006: Inbox Status & Tindakan Tim (Perlu Review, Perlu Deploy, Status Build) */}
+      {/* UX-006: Inbox Status & Tindakan Tim (Perlu Ditinjau, Perlu Deploy, Status Build) */}
       <div
         style={{
           display: 'grid',
@@ -928,13 +926,13 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
           marginBottom: '32px',
         }}
       >
-        {/* Inbox 1: Perlu Review */}
+        {/* Inbox 1: Belum terbit (real count, bukan sampel 50) */}
         <div
           style={{
             padding: '16px 20px',
-            backgroundColor: draftItems.length > 0 ? '#fffbeb' : '#f8fafc',
+            backgroundColor: (articleUnpublishedCount + pageUnpublishedCount) > 0 ? 'var(--kala-warning-surface)' : 'var(--theme-elevation-50)',
             borderRadius: '12px',
-            border: `1px solid ${draftItems.length > 0 ? '#fde68a' : '#e2e8f0'}`,
+            border: `1px solid ${(articleUnpublishedCount + pageUnpublishedCount) > 0 ? 'var(--kala-warning-border)' : 'var(--theme-elevation-150)'}`,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -942,31 +940,47 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <span style={{ fontSize: '24px' }}>📝</span>
+            <span aria-hidden="true" style={{ fontSize: '24px' }}>📝</span>
             <div>
-              <div style={{ fontSize: '12px', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Perlu Review / Draft
+              <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--theme-elevation-500)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                Belum terbit
               </div>
-              <div style={{ fontSize: '15px', fontWeight: 700, color: draftItems.length > 0 ? '#92400e' : '#0f172a' }}>
-                {draftItems.length > 0 ? `${draftItems.length} dokumen draf` : 'Semua konten sudah terbit'}
+              <div style={{ fontSize: '15px', fontWeight: 700, color: (articleUnpublishedCount + pageUnpublishedCount) > 0 ? 'var(--kala-warning-text)' : 'var(--theme-text)' }}>
+                {(articleUnpublishedCount + pageUnpublishedCount) > 0 ? `${articleUnpublishedCount + pageUnpublishedCount} dokumen belum terbit` : 'Semua konten sudah terbit'}
               </div>
             </div>
           </div>
-          {draftItems.length > 0 && (
-            <Link
-              href="/admin/collections/articles?status=draft"
-              style={{
-                fontSize: '12px',
-                fontWeight: 600,
-                color: '#b45309',
-                backgroundColor: '#fef3c7',
-                padding: '4px 10px',
-                borderRadius: '6px',
-                textDecoration: 'none',
-              }}
-            >
-              Lihat {articleDraftCount > 0 ? `${articleDraftCount} ` : ''}draf artikel →
-            </Link>
+          {(articleUnpublishedCount + pageUnpublishedCount) > 0 && (
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              <Link
+                href="/admin/collections/articles?status=unpublished"
+                style={{
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  color: 'var(--kala-warning-text)',
+                  backgroundColor: 'var(--kala-warning-surface)',
+                  padding: '4px 10px',
+                  borderRadius: '6px',
+                  textDecoration: 'none',
+                }}
+              >
+                Artikel: {articleUnpublishedCount}
+              </Link>
+              <Link
+                href="/admin/collections/pages?status=unpublished"
+                style={{
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  color: 'var(--kala-warning-text)',
+                  backgroundColor: 'var(--kala-warning-surface)',
+                  padding: '4px 10px',
+                  borderRadius: '6px',
+                  textDecoration: 'none',
+                }}
+              >
+                Halaman: {pageUnpublishedCount}
+              </Link>
+            </div>
           )}
         </div>
 
@@ -976,19 +990,19 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
             padding: '16px 20px',
             backgroundColor:
               deployStatus.status === 'failed'
-                ? '#fef2f2'
+                ? 'var(--kala-danger-surface)'
                 : deployStatus.isBuilding
-                ? '#fffbeb'
+                ? 'var(--kala-warning-surface)'
                 : !hasCloudflareApi
-                ? '#fffbeb'
-                : '#f0fdf4',
+                ? 'var(--kala-warning-surface)'
+                : 'var(--kala-success-surface)',
             borderRadius: '12px',
             border: `1px solid ${
               deployStatus.status === 'failed'
-                ? '#fca5a5'
+                ? 'var(--kala-danger-border)'
                 : deployStatus.isBuilding || !hasCloudflareApi
-                ? '#fde68a'
-                : '#bbf7d0'
+                ? 'var(--kala-warning-border)'
+                : 'var(--kala-success-border)'
             }`,
             display: 'flex',
             alignItems: 'center',
@@ -997,14 +1011,14 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <span style={{ fontSize: '24px' }}>
+            <span aria-hidden="true" style={{ fontSize: '24px' }}>
               {deployStatus.status === 'failed' ? '❌' : deployStatus.isBuilding ? '⚙️' : !hasCloudflareApi ? '⚠️' : '🚀'}
             </span>
             <div>
-              <div style={{ fontSize: '12px', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--theme-elevation-500)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                 Sinkronisasi Cloudflare
               </div>
-              <div style={{ fontSize: '15px', fontWeight: 700, color: deployStatus.status === 'failed' ? '#b91c1c' : deployStatus.isBuilding || !hasCloudflareApi ? '#92400e' : '#15803d' }}>
+              <div style={{ fontSize: '15px', fontWeight: 700, color: deployStatus.status === 'failed' ? 'var(--kala-danger-text)' : deployStatus.isBuilding || !hasCloudflareApi ? 'var(--kala-warning-text)' : 'var(--kala-success-text)' }}>
                 {deployStatus.status === 'failed'
                   ? 'Gagal Build (Perlu Bantuan)'
                   : deployStatus.isBuilding
@@ -1018,7 +1032,7 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                   : 'Status deploy belum terverifikasi'}
               </div>
               {latestDeploymentDoc?.triggerReason && (
-                <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
+                <div style={{ fontSize: '11px', color: 'var(--theme-elevation-500)', marginTop: '2px' }}>
                   Terakhir: {latestDeploymentDoc.triggerReason} ({latestDeploymentDoc.status})
                 </div>
               )}
@@ -1029,9 +1043,9 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
             style={{
               fontSize: '12px',
               fontWeight: 600,
-              color: '#0f172a',
-              backgroundColor: '#ffffff',
-              border: '1px solid #cbd5e1',
+              color: 'var(--theme-text)',
+              backgroundColor: 'var(--theme-elevation-0)',
+              border: '1px solid var(--theme-elevation-200)',
               padding: '4px 10px',
               borderRadius: '6px',
               textDecoration: 'none',
@@ -1045,9 +1059,9 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
         <div
           style={{
             padding: '16px 20px',
-            backgroundColor: '#ffffff',
+            backgroundColor: 'var(--theme-elevation-0)',
             borderRadius: '12px',
-            border: '1px solid #e2e8f0',
+            border: '1px solid var(--theme-elevation-150)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -1055,12 +1069,12 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <span style={{ fontSize: '24px' }}>📖</span>
+            <span aria-hidden="true" style={{ fontSize: '24px' }}>📖</span>
             <div>
-              <div style={{ fontSize: '12px', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--theme-elevation-500)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                 Pusat Bantuan & SOP
               </div>
-              <div style={{ fontSize: '15px', fontWeight: 700, color: '#0f172a' }}>
+              <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--theme-text)' }}>
                 Panduan Kerja & Etika Medis
               </div>
             </div>
@@ -1070,8 +1084,8 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
             style={{
               fontSize: '12px',
               fontWeight: 600,
-              color: '#0369a1',
-              backgroundColor: '#f0f9ff',
+              color: 'var(--kala-info-text)',
+              backgroundColor: 'var(--kala-info-surface)',
               padding: '4px 10px',
               borderRadius: '6px',
               textDecoration: 'none',
@@ -1086,9 +1100,9 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
       <section
         aria-label="Sumber Konten"
         style={{
-          backgroundColor: '#ffffff',
+          backgroundColor: 'var(--theme-elevation-0)',
           borderRadius: '12px',
-          border: '1px solid #e2e8f0',
+          border: '1px solid var(--theme-elevation-150)',
           padding: '16px 20px',
           marginBottom: '24px',
         }}
@@ -1104,10 +1118,10 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
           }}
         >
           <div>
-            <h2 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: '#0f172a' }}>
+            <h2 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: 'var(--theme-text)' }}>
               Sumber Konten
             </h2>
-            <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748b' }}>
+            <p style={{ margin: '2px 0 0', fontSize: '12px', color: 'var(--theme-elevation-500)' }}>
               Filter aktif: <strong>{activeSiteName}</strong>
               {activeSiteSlug ? ` (${activeSiteSlug})` : ''} · Build terakhir:{' '}
               <strong>{deployStatus.status}</strong>
@@ -1120,14 +1134,14 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
               fontWeight: 600,
               padding: '4px 10px',
               borderRadius: '999px',
-              backgroundColor: missingSiteTotal > 0 ? '#fef2f2' : '#f0fdf4',
-              color: missingSiteTotal > 0 ? '#b91c1c' : '#15803d',
-              border: `1px solid ${missingSiteTotal > 0 ? '#fecaca' : '#bbf7d0'}`,
+              backgroundColor: missingSiteTotal > 0 ? 'var(--kala-danger-surface)' : 'var(--kala-success-surface)',
+              color: missingSiteTotal > 0 ? 'var(--kala-danger-text)' : 'var(--kala-success-text)',
+              border: `1px solid ${missingSiteTotal > 0 ? 'var(--kala-danger-border)' : 'var(--kala-success-border)'}`,
             }}
           >
             {missingSiteTotal > 0
-              ? `⚠️ ${missingSiteTotal} dokumen tanpa site`
-              : '✓ 0 dokumen tanpa site'}
+              ? <><span aria-hidden="true">⚠️</span> {missingSiteTotal} dokumen tanpa site</>
+              : <><span aria-hidden="true">✓</span> 0 dokumen tanpa site</>}
           </span>
         </div>
         <div
@@ -1146,13 +1160,13 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                 flexDirection: 'column',
                 padding: '10px 12px',
                 borderRadius: '8px',
-                border: '1px solid #e2e8f0',
-                backgroundColor: '#f8fafc',
+                border: '1px solid var(--theme-elevation-150)',
+                backgroundColor: 'var(--theme-elevation-50)',
                 textDecoration: 'none',
-                color: '#0f172a',
+                color: 'var(--theme-text)',
               }}
             >
-              <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>
+              <span style={{ fontSize: '11px', color: 'var(--theme-elevation-500)', fontWeight: 600 }}>
                 {item.label}
               </span>
               <span style={{ fontSize: '18px', fontWeight: 700, marginTop: '2px' }}>
@@ -1165,21 +1179,20 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
 
       {/* 3. Baris Tengah: Perlu Perhatian SEO & Kesehatan SEO */}
       <div
+        className="kala-dash-two-col"
         style={{
           display: 'grid',
-          gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr)',
-          gap: '24px',
           marginBottom: '32px',
         }}
       >
         {/* Kolom Kiri: Perlu Perhatian SEO (Maks 3 item + Lihat Semua) */}
         <div
           style={{
-            backgroundColor: '#ffffff',
+            backgroundColor: 'var(--theme-elevation-0)',
             borderRadius: '12px',
-            border: '1px solid #e2e8f0',
+            border: '1px solid var(--theme-elevation-150)',
             padding: '24px',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
+            boxShadow: 'var(--kala-shadow-card)',
             display: 'flex',
             flexDirection: 'column',
           }}
@@ -1194,12 +1207,12 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
               gap: '8px',
             }}
           >
-            <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: '#0f172a' }}>
+            <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: 'var(--theme-text)' }}>
               Perlu perhatian SEO
             </h2>
-            <span style={{ fontSize: '13px', color: '#475569', fontWeight: 500 }}>
+            <span style={{ fontSize: '13px', color: 'var(--theme-elevation-600)', fontWeight: 500 }}>
               {totalContentCount > 0
-                ? `${totalAttentionCount} dari ${totalContentCount} konten`
+                ? `${totalAttentionCount} dari ${totalContentCount} konten terbaru (sampel 50)`
                 : 'Belum ada dokumen'}
             </span>
           </div>
@@ -1215,8 +1228,8 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     padding: '14px 16px',
-                    backgroundColor: '#f8fafc',
-                    border: '1px solid #f1f5f9',
+                    backgroundColor: 'var(--theme-elevation-50)',
+                    border: '1px solid var(--theme-elevation-100)',
                     borderRadius: '10px',
                     gap: '12px',
                   }}
@@ -1236,8 +1249,8 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                         borderRadius: '6px',
                         fontSize: '11px',
                         fontWeight: 700,
-                        backgroundColor: item.severity === 'critical' ? '#fee2e2' : '#fef3c7',
-                        color: item.severity === 'critical' ? '#b91c1c' : '#b45309',
+                        backgroundColor: item.severity === 'critical' ? 'var(--kala-danger-surface)' : 'var(--kala-warning-surface)',
+                        color: item.severity === 'critical' ? 'var(--kala-danger-text)' : 'var(--kala-warning-text)',
                         lineHeight: 1.2,
                         marginTop: '2px',
                         flexShrink: 0,
@@ -1251,7 +1264,7 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                           margin: '0 0 3px 0',
                           fontSize: '14px',
                           fontWeight: 650,
-                          color: '#0f172a',
+                          color: 'var(--theme-text)',
                           whiteSpace: 'nowrap',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
@@ -1265,7 +1278,7 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                         style={{
                           margin: 0,
                           fontSize: '13px',
-                          color: '#475569',
+                          color: 'var(--theme-elevation-600)',
                           lineHeight: 1.4,
                         }}
                       >
@@ -1281,14 +1294,14 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                     style={{
                       padding: '6px 14px',
                       borderRadius: '8px',
-                      backgroundColor: '#ffffff',
-                      border: '1px solid #cbd5e1',
+                      backgroundColor: 'var(--theme-elevation-0)',
+                      border: '1px solid var(--theme-elevation-200)',
                       fontSize: '12px',
                       fontWeight: 600,
-                      color: '#0f172a',
+                      color: 'var(--theme-text)',
                       textDecoration: 'none',
                       whiteSpace: 'nowrap',
-                      boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
+                      boxShadow: 'var(--kala-shadow-card)',
                       flexShrink: 0,
                     }}
                   >
@@ -1299,17 +1312,28 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
 
               {/* Tautan Lihat Semua jika lebih dari 3 isu */}
               {totalAttentionCount > 3 && (
-                <div style={{ paddingTop: '8px', textAlign: 'right' }}>
+                <div style={{ paddingTop: '8px', textAlign: 'right', display: 'flex', gap: '12px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
                   <Link
-                    href="/admin/collections/articles?where[seoScore][less_than]=80"
+                    href="/admin/collections/articles?seoAttention=1"
                     style={{
                       fontSize: '13px',
-                      color: '#0369a1',
+                      color: 'var(--kala-info-text)',
                       fontWeight: 600,
                       textDecoration: 'none',
                     }}
                   >
-                    Lihat semua {totalAttentionCount} isu SEO selengkapnya →
+                    Lihat artikel perlu perhatian SEO {'->'}
+                  </Link>
+                  <Link
+                    href="/admin/collections/pages?seoAttention=1"
+                    style={{
+                      fontSize: '13px',
+                      color: 'var(--kala-info-text)',
+                      fontWeight: 600,
+                      textDecoration: 'none',
+                    }}
+                  >
+                    Halaman perlu perhatian SEO {'->'}
                   </Link>
                 </div>
               )}
@@ -1327,18 +1351,18 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                 justifyContent: 'center',
                 padding: '32px 16px',
                 textAlign: 'center',
-                backgroundColor: '#f0fdf4',
+                backgroundColor: 'var(--kala-success-surface)',
                 borderRadius: '10px',
-                border: '1px dashed #bbf7d0',
+                border: '1px dashed var(--kala-success-border)',
               }}
             >
-              <div style={{ fontSize: '32px', marginBottom: '8px' }}>🎉</div>
+              <div style={{ fontSize: '32px', marginBottom: '8px' }}><span aria-hidden="true">🎉</span></div>
               <h3
                 style={{
                   margin: '0 0 6px 0',
                   fontSize: '15px',
                   fontWeight: 650,
-                  color: '#15803d',
+                  color: 'var(--kala-success-text)',
                 }}
               >
                 Semua Konten Memenuhi Standar SEO
@@ -1347,7 +1371,7 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                 style={{
                   margin: 0,
                   fontSize: '13px',
-                  color: '#166534',
+                  color: 'var(--kala-success-text)',
                   maxWidth: '380px',
                   lineHeight: 1.45,
                 }}
@@ -1369,18 +1393,18 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                 justifyContent: 'center',
                 padding: '32px 16px',
                 textAlign: 'center',
-                backgroundColor: '#f8fafc',
+                backgroundColor: 'var(--theme-elevation-50)',
                 borderRadius: '10px',
-                border: '1px dashed #cbd5e1',
+                border: '1px dashed var(--theme-elevation-200)',
               }}
             >
-              <div style={{ fontSize: '32px', marginBottom: '8px' }}>📝</div>
+              <div style={{ fontSize: '32px', marginBottom: '8px' }}><span aria-hidden="true">📝</span></div>
               <h3
                 style={{
                   margin: '0 0 6px 0',
                   fontSize: '15px',
                   fontWeight: 650,
-                  color: '#0f172a',
+                  color: 'var(--theme-text)',
                 }}
               >
                 Belum Ada Halaman atau Artikel
@@ -1389,7 +1413,7 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                 style={{
                   margin: '0 0 16px 0',
                   fontSize: '13px',
-                  color: '#475569',
+                  color: 'var(--theme-elevation-600)',
                   maxWidth: '380px',
                   lineHeight: 1.45,
                 }}
@@ -1402,8 +1426,8 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                 style={{
                   padding: '8px 16px',
                   borderRadius: '8px',
-                  backgroundColor: '#0369a1',
-                  color: '#ffffff',
+                  backgroundColor: 'var(--kala-info-text)',
+                  color: 'var(--theme-elevation-0)',
                   fontSize: '13px',
                   fontWeight: 600,
                   textDecoration: 'none',
@@ -1418,11 +1442,11 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
         {/* Kolom Kanan: Kesehatan SEO (Dihitung dari Data Nyata) */}
         <div
           style={{
-            backgroundColor: '#ffffff',
+            backgroundColor: 'var(--theme-elevation-0)',
             borderRadius: '12px',
-            border: '1px solid #e2e8f0',
+            border: '1px solid var(--theme-elevation-150)',
             padding: '24px',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
+            boxShadow: 'var(--kala-shadow-card)',
           }}
         >
           <div
@@ -1433,10 +1457,10 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
               marginBottom: '16px',
             }}
           >
-            <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: '#0f172a' }}>
+            <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: 'var(--theme-text)' }}>
               Kesehatan SEO
             </h2>
-            <span style={{ fontSize: '12px', color: '#64748b' }}>
+            <span style={{ fontSize: '12px', color: 'var(--theme-elevation-500)' }}>
               {publishedItems.length} Terbit • {draftItems.length} Draf
             </span>
           </div>
@@ -1455,14 +1479,14 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                 style={{
                   fontSize: '44px',
                   fontWeight: 800,
-                  color: '#0f172a',
+                  color: 'var(--theme-text)',
                   lineHeight: 1,
                   letterSpacing: '-0.03em',
                 }}
               >
                 {avgScore}
               </span>
-              <span style={{ fontSize: '18px', color: '#64748b', fontWeight: 500 }}>/ 100</span>
+              <span style={{ fontSize: '18px', color: 'var(--theme-elevation-500)', fontWeight: 500 }}>/ 100</span>
             </div>
             <span
               style={{
@@ -1484,25 +1508,25 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
               <ProgressBar
                 label="Judul dan meta description"
                 percent={titleDescPct}
-                barColor={titleDescPct >= 80 ? '#16a34a' : titleDescPct >= 60 ? '#f59e0b' : '#dc2626'}
+                barColor={titleDescPct >= 80 ? 'var(--kala-success-text)' : titleDescPct >= 60 ? 'var(--kala-warning-text)' : 'var(--kala-danger-text)'}
               />
               <ProgressBar
                 label="Teks alt gambar"
                 percent={imageAltPct}
-                barColor={imageAltPct >= 80 ? '#16a34a' : imageAltPct >= 60 ? '#f59e0b' : '#dc2626'}
+                barColor={imageAltPct >= 80 ? 'var(--kala-success-text)' : imageAltPct >= 60 ? 'var(--kala-warning-text)' : 'var(--kala-danger-text)'}
               />
               <ProgressBar
                 label="Struktur heading (H1)"
                 percent={headingPct}
-                barColor={headingPct >= 80 ? '#16a34a' : headingPct >= 60 ? '#f59e0b' : '#dc2626'}
+                barColor={headingPct >= 80 ? 'var(--kala-success-text)' : headingPct >= 60 ? 'var(--kala-warning-text)' : 'var(--kala-danger-text)'}
               />
               <ProgressBar
                 label="Kata kunci fokus & slug URL"
                 percent={keywordPct}
-                barColor={keywordPct >= 80 ? '#16a34a' : keywordPct >= 60 ? '#f59e0b' : '#dc2626'}
+                barColor={keywordPct >= 80 ? 'var(--kala-success-text)' : keywordPct >= 60 ? 'var(--kala-warning-text)' : 'var(--kala-danger-text)'}
               />
               {metricItems.length < totalContentCount && (
-                <p style={{ margin: 0, fontSize: '12px', color: '#64748b' }}>
+                <p style={{ margin: 0, fontSize: '12px', color: 'var(--theme-elevation-500)' }}>
                   Rincian metrik tersedia untuk {metricItems.length} dari {totalContentCount} konten.
                   Jalankan audit ulang untuk melengkapi sisanya.
                 </p>
@@ -1513,10 +1537,10 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
               style={{
                 padding: '14px 16px',
                 borderRadius: '10px',
-                backgroundColor: '#f8fafc',
-                border: '1px solid #e2e8f0',
+                backgroundColor: 'var(--theme-elevation-50)',
+                border: '1px solid var(--theme-elevation-150)',
                 fontSize: '13px',
-                color: '#475569',
+                color: 'var(--theme-elevation-600)',
                 lineHeight: 1.5,
               }}
             >
@@ -1529,38 +1553,37 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
             style={{
               margin: '20px 0 0 0',
               fontSize: '12px',
-              color: '#64748b',
+              color: 'var(--theme-elevation-500)',
               lineHeight: 1.4,
-              borderTop: '1px solid #f1f5f9',
+              borderTop: '1px solid var(--theme-elevation-100)',
               paddingTop: '12px',
             }}
           >
-            ⚡ Skor rata-rata dihitung dari konten terbit. Rincian per kategori hanya ditampilkan
+            <span aria-hidden="true">⚡</span> Skor rata-rata dihitung dari konten terbit. Rincian per kategori hanya ditampilkan
             jika metrik audit tersedia.
           </p>
         </div>
       </div>
 
-      {/* Jadwal Terbit/Turun Mendatang */}
+      {/* Jadwal Terbit/Turun Mendatang & Lewat */}
       <section
-        aria-label="Jadwal Terbit/Turun Mendatang"
+        aria-label="Jadwal Terbit/Turun Mendatang & Lewat"
         style={{
-          backgroundColor: '#ffffff',
+          backgroundColor: 'var(--theme-elevation-0)',
           borderRadius: '12px',
-          border: '1px solid #e2e8f0',
+          border: '1px solid var(--theme-elevation-150)',
           padding: '24px',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
+          boxShadow: 'var(--kala-shadow-card)',
           marginBottom: '24px',
         }}
       >
-        <h2 style={{ margin: '0 0 16px 0', fontSize: '17px', fontWeight: 700, color: '#0f172a' }}>
-          Jadwal Terbit/Turun Mendatang
+        <h2 style={{ margin: '0 0 16px 0', fontSize: '17px', fontWeight: 700, color: 'var(--theme-text)' }}>
+          Jadwal Terbit/Turun Mendatang &amp; Lewat
         </h2>
         {upcomingNext5.length > 0 ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {upcomingNext5.map((ev) => {
-              const key = `${ev.collection}:${ev.docId}`
-              const title = upcomingTitleByKey.get(key) || `Dokumen #${ev.docId}`
+            {upcomingNext5.map(({ event: ev, title }) => {
+              const info = deriveScheduleDisplay({ isPublished: ev.type === 'unpublish', event: ev })
               return (
                 <div
                   key={String(ev.jobId)}
@@ -1570,8 +1593,8 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                     justifyContent: 'space-between',
                     gap: '12px',
                     padding: '12px 16px',
-                    backgroundColor: '#f8fafc',
-                    border: '1px solid #f1f5f9',
+                    backgroundColor: 'var(--theme-elevation-50)',
+                    border: '1px solid var(--theme-elevation-100)',
                     borderRadius: '10px',
                     flexWrap: 'wrap',
                   }}
@@ -1583,20 +1606,20 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                         borderRadius: '6px',
                         fontSize: '11px',
                         fontWeight: 700,
-                        backgroundColor: '#fef3c7',
-                        color: '#b45309',
+                        backgroundColor: 'var(--kala-warning-surface)',
+                        color: 'var(--kala-warning-text)',
                         lineHeight: 1.2,
                         flexShrink: 0,
                       }}
                     >
-                      {ev.type === 'publish' ? 'Terbit' : 'Turun'}
+                      {info.label}
                     </span>
                     <Link
                       href={`/admin/collections/${ev.collection}/${ev.docId}`}
                       style={{
                         fontSize: '14px',
                         fontWeight: 650,
-                        color: '#0f172a',
+                        color: 'var(--theme-text)',
                         textDecoration: 'none',
                         whiteSpace: 'nowrap',
                         overflow: 'hidden',
@@ -1607,7 +1630,7 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                       {title}
                     </Link>
                   </div>
-                  <span style={{ fontSize: '13px', color: '#475569', whiteSpace: 'nowrap' }}>
+                  <span style={{ fontSize: '13px', color: 'var(--theme-elevation-600)', whiteSpace: 'nowrap' }}>
                     {formatScheduleTimeWIB(ev.waitUntil)}
                   </span>
                 </div>
@@ -1615,28 +1638,27 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
             })}
           </div>
         ) : (
-          <p style={{ margin: 0, fontSize: '13px', color: '#475569' }}>
-            Belum ada jadwal terbit/turun mendatang.
+          <p style={{ margin: 0, fontSize: '13px', color: 'var(--theme-elevation-600)' }}>
+            Belum ada jadwal terbit/turun mendatang atau lewat.
           </p>
         )}
       </section>
 
       {/* 4. Baris Bawah: Aktivitas Terakhir (Kiri) & Status Sistem & Panduan (Kanan) */}
       <div
+        className="kala-dash-two-col"
         style={{
           display: 'grid',
-          gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr)',
-          gap: '24px',
         }}
       >
         {/* Kolom Kiri: Aktivitas Terakhir */}
         <div
           style={{
-            backgroundColor: '#ffffff',
+            backgroundColor: 'var(--theme-elevation-0)',
             borderRadius: '12px',
-            border: '1px solid #e2e8f0',
+            border: '1px solid var(--theme-elevation-150)',
             padding: '24px',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
+            boxShadow: 'var(--kala-shadow-card)',
           }}
         >
           <div
@@ -1647,14 +1669,14 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
               marginBottom: '16px',
             }}
           >
-            <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: '#0f172a' }}>
+            <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: 'var(--theme-text)' }}>
               Aktivitas terakhir
             </h2>
             <Link
               href="/admin/collections/pages"
               style={{
                 fontSize: '13px',
-                color: '#0369a1',
+                color: 'var(--kala-info-text)',
                 fontWeight: 600,
                 textDecoration: 'none',
               }}
@@ -1667,13 +1689,13 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
                 <thead>
-                  <tr style={{ borderBottom: '1px solid #e2e8f0' }}>
+                  <tr style={{ borderBottom: '1px solid var(--theme-elevation-150)' }}>
                     <th
                       style={{
                         padding: '8px 10px',
                         fontSize: '12px',
                         fontWeight: 700,
-                        color: '#475569',
+                        color: 'var(--theme-elevation-600)',
                       }}
                     >
                       JUDUL
@@ -1683,7 +1705,7 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                         padding: '8px 10px',
                         fontSize: '12px',
                         fontWeight: 700,
-                        color: '#475569',
+                        color: 'var(--theme-elevation-600)',
                       }}
                     >
                       JENIS
@@ -1693,7 +1715,7 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                         padding: '8px 10px',
                         fontSize: '12px',
                         fontWeight: 700,
-                        color: '#475569',
+                        color: 'var(--theme-elevation-600)',
                       }}
                     >
                       STATUS
@@ -1703,7 +1725,7 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                         padding: '8px 10px',
                         fontSize: '12px',
                         fontWeight: 700,
-                        color: '#475569',
+                        color: 'var(--theme-elevation-600)',
                       }}
                     >
                       DIPERBARUI
@@ -1721,14 +1743,14 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                       event: ev,
                     })
                     const statusLabel = scheduleInfo.label
-                    let statusBg = '#f1f5f9'
-                    let statusColor = '#475569'
+                    let statusBg = 'var(--theme-elevation-100)'
+                    let statusColor = 'var(--theme-elevation-600)'
                     if (scheduleInfo.isScheduled) {
-                      statusBg = '#fef3c7'
-                      statusColor = '#b45309'
-                    } else if (scheduleInfo.label === 'Published') {
-                      statusBg = '#dcfce7'
-                      statusColor = '#15803d'
+                      statusBg = 'var(--kala-warning-surface)'
+                      statusColor = 'var(--kala-warning-text)'
+                    } else if ((doc._status || doc.status) === 'published') {
+                      statusBg = 'var(--kala-success-surface)'
+                      statusColor = 'var(--kala-success-text)'
                     }
 
                     const timeStr = doc.updatedAt
@@ -1744,7 +1766,7 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                       <tr
                         key={idx}
                         style={{
-                          borderBottom: '1px solid #f8fafc',
+                          borderBottom: '1px solid var(--theme-elevation-50)',
                           fontSize: '13px',
                         }}
                       >
@@ -1760,7 +1782,7 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                         >
                           {doc._collSlug === 'landing-pages' ? (
                             <span
-                              style={{ color: '#475569' }}
+                              style={{ color: 'var(--theme-elevation-600)' }}
                               title="Dokumen arsip legacy. Tidak tersedia sebagai menu edit; migrasikan ke Halaman jika masih dipakai."
                             >
                               {doc.title || doc.name || 'Tanpa Judul'}
@@ -1769,7 +1791,7 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                           ) : (
                             <Link
                               href={`/admin/collections/${doc._collSlug}/${doc.id}`}
-                              style={{ color: '#0f172a', textDecoration: 'none' }}
+                              style={{ color: 'var(--theme-text)', textDecoration: 'none' }}
                               title={doc.title || doc.name || 'Tanpa Judul'}
                             >
                               {doc.title || doc.name || 'Tanpa Judul'}
@@ -1779,7 +1801,7 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                         <td
                           style={{
                             padding: '12px 10px',
-                            color: '#475569',
+                            color: 'var(--theme-elevation-600)',
                             fontSize: '12px',
                             whiteSpace: 'nowrap',
                           }}
@@ -1803,7 +1825,7 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                         <td
                           style={{
                             padding: '12px 10px',
-                            color: '#475569',
+                            color: 'var(--theme-elevation-600)',
                             fontSize: '12px',
                             whiteSpace: 'nowrap',
                           }}
@@ -1821,23 +1843,23 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
               style={{
                 padding: '36px 16px',
                 textAlign: 'center',
-                backgroundColor: '#f8fafc',
+                backgroundColor: 'var(--theme-elevation-50)',
                 borderRadius: '8px',
-                border: '1px dashed #e2e8f0',
+                border: '1px dashed var(--theme-elevation-150)',
               }}
             >
-              <div style={{ fontSize: '28px', marginBottom: '8px' }}>📁</div>
+              <div style={{ fontSize: '28px', marginBottom: '8px' }}><span aria-hidden="true">📁</span></div>
               <h3
                 style={{
                   margin: '0 0 4px 0',
                   fontSize: '14px',
                   fontWeight: 600,
-                  color: '#0f172a',
+                  color: 'var(--theme-text)',
                 }}
               >
                 Belum Ada Aktivitas Terbaru
               </h3>
-              <p style={{ margin: 0, fontSize: '13px', color: '#475569' }}>
+              <p style={{ margin: 0, fontSize: '13px', color: 'var(--theme-elevation-600)' }}>
                 Setiap perubahan atau pembuatan konten baru akan tercatat di sini secara otomatis.
               </p>
             </div>
@@ -1847,17 +1869,17 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
         {/* Kolom Kanan: Status Sistem & Panduan Penerbitan */}
         <div
           style={{
-            backgroundColor: '#ffffff',
+            backgroundColor: 'var(--theme-elevation-0)',
             borderRadius: '12px',
-            border: '1px solid #e2e8f0',
+            border: '1px solid var(--theme-elevation-150)',
             padding: '24px',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
+            boxShadow: 'var(--kala-shadow-card)',
             display: 'flex',
             flexDirection: 'column',
             gap: '16px',
           }}
         >
-          <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: '#0f172a' }}>
+          <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: 'var(--theme-text)' }}>
             Status Sistem & Panduan
           </h2>
 
@@ -1865,18 +1887,18 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
           <div
             style={{
               padding: '14px 16px',
-              backgroundColor: '#f8fafc',
+              backgroundColor: 'var(--theme-elevation-50)',
               borderRadius: '10px',
-              border: '1px solid #f1f5f9',
+              border: '1px solid var(--theme-elevation-100)',
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-              <span style={{ fontSize: '16px' }}>⚡</span>
-              <strong style={{ fontSize: '13px', color: '#0f172a' }}>
+              <span aria-hidden="true" style={{ fontSize: '16px' }}>⚡</span>
+              <strong style={{ fontSize: '13px', color: 'var(--theme-text)' }}>
                 Penerbitan Otomatis (Cloudflare Pages)
               </strong>
             </div>
-            <p style={{ margin: 0, fontSize: '12px', color: '#475569', lineHeight: 1.45 }}>
+            <p style={{ margin: 0, fontSize: '12px', color: 'var(--theme-elevation-600)', lineHeight: 1.45 }}>
               Saat Anda menekan <strong>Terbitkan</strong> pada artikel atau halaman, Cloudflare
               otomatis membangun ulang website statis dalam 60–90 detik tanpa perlu tindakan teknis
               manual.
@@ -1887,18 +1909,18 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
           <div
             style={{
               padding: '14px 16px',
-              backgroundColor: '#f8fafc',
+              backgroundColor: 'var(--theme-elevation-50)',
               borderRadius: '10px',
-              border: '1px solid #f1f5f9',
+              border: '1px solid var(--theme-elevation-100)',
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-              <span style={{ fontSize: '16px' }}>💬</span>
-              <strong style={{ fontSize: '13px', color: '#0f172a' }}>
+              <span aria-hidden="true" style={{ fontSize: '16px' }}>💬</span>
+              <strong style={{ fontSize: '13px', color: 'var(--theme-text)' }}>
                 Integrasi Chat Reservasi WhatsApp
               </strong>
             </div>
-            <p style={{ margin: 0, fontSize: '12px', color: '#475569', lineHeight: 1.45 }}>
+            <p style={{ margin: 0, fontSize: '12px', color: 'var(--theme-elevation-600)', lineHeight: 1.45 }}>
               Seluruh tombol WhatsApp pada halaman penawaran menyematkan kode referensi otomatis agar
               admin CS mengetahui sumber iklan pasien dengan tepat.
             </p>
@@ -1909,7 +1931,7 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
             style={{
               marginTop: 'auto',
               paddingTop: '8px',
-              borderTop: '1px solid #f1f5f9',
+              borderTop: '1px solid var(--theme-elevation-100)',
             }}
           >
             <Link
@@ -1920,15 +1942,15 @@ export async function CustomDashboard(props?: CustomDashboardProps) {
                 justifyContent: 'space-between',
                 padding: '10px 14px',
                 borderRadius: '8px',
-                backgroundColor: '#eff6ff',
-                color: '#1d4ed8',
+                backgroundColor: 'var(--kala-info-surface)',
+                color: 'var(--kala-info-text)',
                 fontSize: '13px',
                 fontWeight: 600,
                 textDecoration: 'none',
               }}
             >
-              <span>📖 Buka Pusat Bantuan & SOP Admin</span>
-              <span>→</span>
+              <span><span aria-hidden="true">📖 </span>Buka Pusat Bantuan & SOP Admin</span>
+              <span aria-hidden="true">→</span>
             </Link>
           </div>
         </div>
@@ -1956,14 +1978,14 @@ function ProgressBar({
           marginBottom: '6px',
         }}
       >
-        <span style={{ color: '#334155', fontWeight: 500 }}>{label}</span>
-        <span style={{ fontWeight: 700, color: '#0f172a' }}>{percent}%</span>
+        <span style={{ color: 'var(--theme-elevation-800)', fontWeight: 500 }}>{label}</span>
+        <span style={{ fontWeight: 700, color: 'var(--theme-text)' }}>{percent}%</span>
       </div>
       <div
         style={{
           width: '100%',
           height: '7px',
-          backgroundColor: '#e2e8f0',
+          backgroundColor: 'var(--theme-elevation-150)',
           borderRadius: '9999px',
           overflow: 'hidden',
         }}
@@ -1983,3 +2005,4 @@ function ProgressBar({
 }
 
 export default CustomDashboard
+

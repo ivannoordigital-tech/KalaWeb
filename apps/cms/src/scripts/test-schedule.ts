@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Test regresi khusus scheduled publish (Fase 4, ED-004 lanjutan).
  *
  * Tanpa DB: hanya mengimpor helper murni dari `../lib/scheduleDisplay` dan
@@ -13,7 +13,9 @@ import {
 import {
   cancelPendingScheduledEvents,
   getPendingScheduledEvents,
+  getSchedulePreview,
   getUpcomingScheduledEvents,
+  parseScheduleCancelId,
 } from '../utilities/scheduledPublish';
 
 let passed = 0;
@@ -81,11 +83,11 @@ async function main() {
   );
 
   const publishedDisplay = deriveScheduleDisplay({ isPublished: true, event: null });
-  assert('Published tanpa event -> label Published', publishedDisplay.label === 'Published', JSON.stringify(publishedDisplay));
+  assert('Published tanpa event -> label Terbit', publishedDisplay.label === 'Terbit', JSON.stringify(publishedDisplay));
   assert('Published tanpa event -> isScheduled false', publishedDisplay.isScheduled === false);
 
   const draftDisplay = deriveScheduleDisplay({ isPublished: false, event: null });
-  assert('Draft tanpa event -> label Draft', draftDisplay.label === 'Draft', JSON.stringify(draftDisplay));
+  assert('Draft tanpa event -> label Draf', draftDisplay.label === 'Draf', JSON.stringify(draftDisplay));
   assert('Draft tanpa event -> isScheduled false', draftDisplay.isScheduled === false);
 
   // Overdue: waitUntil lampau, tetap terjadwal tapi diberi indikasi lewat.
@@ -316,6 +318,113 @@ async function main() {
   assert('cancelPending hasil kosong -> deleted 0', emptyDeleted === 0, String(emptyDeleted));
   assert('cancelPending hasil kosong -> delete tidak dipanggil', emptyDeleteCalls.length === 0, JSON.stringify(emptyDeleteCalls));
 
+
+  // --- 6. parseScheduleCancelId ---
+  console.log('\n--- 6. parseScheduleCancelId ---');
+  assert('parseScheduleCancelId(1) => "1"', parseScheduleCancelId(1) === '1', String(parseScheduleCancelId(1)));
+  assert('parseScheduleCancelId(42) => "42"', parseScheduleCancelId(42) === '42', String(parseScheduleCancelId(42)));
+  assert('parseScheduleCancelId("7") => "7"', parseScheduleCancelId('7') === '7', String(parseScheduleCancelId('7')));
+  assert('parseScheduleCancelId(" 12 ") trim => "12"', parseScheduleCancelId(' 12 ') === '12', String(parseScheduleCancelId(' 12 ')));
+  for (const [name, value] of [
+    ['array', [1]],
+    ['object', { id: 1 }],
+    ['bool true', true],
+    ['bool false', false],
+    ['null', null],
+    ['undefined', undefined],
+    ['empty string', ''],
+    ['whitespace', '   '],
+    ['NaN', NaN],
+    ['0', 0],
+    ['neg', -1],
+    ['float', 1.2],
+    ['12.5 string', '12.5'],
+    ['float number 12.5', 12.5],
+    ['Infinity', Infinity],
+    ['-1 string', '-1'],
+  ]) {
+    assert(`parseScheduleCancelId tolak ${name}`, parseScheduleCancelId(value) === null, JSON.stringify(value));
+  }
+
+  // --- 7. getSchedulePreview (batched, limit, site, overdue, kosong) ---
+  console.log('\n--- 7. getSchedulePreview (payload tiruan) ---');
+  const previewFindCalls: any[] = [];
+  const previewPayload = {
+    find: async (args: any) => {
+      previewFindCalls.push(args);
+      if (args.collection === 'payload-jobs') {
+        if (args.page === 1) {
+          return {
+            docs: [
+              { id: 101, waitUntil: '2000-01-01T00:00:00.000Z', input: { type: 'publish', doc: { relationTo: 'articles', value: 'a1' }, timezone: 'Asia/Jakarta' } },
+              { id: 102, waitUntil: '2099-01-01T00:00:00.000Z', input: { type: 'unpublish', doc: { relationTo: 'pages', value: 'p1' }, timezone: 'Asia/Jakarta' } },
+            ],
+            hasNextPage: true,
+          };
+        }
+        if (args.page === 2) {
+          return {
+            docs: [
+              { id: 103, waitUntil: '2099-02-01T00:00:00.000Z', input: { type: 'publish', doc: { relationTo: 'articles', value: 'a2' }, timezone: 'Asia/Jakarta' } },
+            ],
+            hasNextPage: false,
+          };
+        }
+        return { docs: [], hasNextPage: false };
+      }
+      if (args.collection === 'articles') {
+        // site filter aktif: hanya a1 yang cocok situs aktif
+        const ids = args?.where?.and?.[0]?.id?.in || args?.where?.id?.in || [];
+        const docs = [{ id: 'a1', title: 'Artikel A1' }, { id: 'a2', title: 'Artikel A2' }].filter((d) => ids.includes(d.id));
+        const filtered = args?.where?.and ? docs.filter((d) => d.id === 'a1') : docs;
+        return { docs: filtered };
+      }
+      if (args.collection === 'pages') {
+        return { docs: [{ id: 'p1', title: 'Halaman P1' }] };
+      }
+      return { docs: [] };
+    },
+  };
+
+  const previewSite = await getSchedulePreview(previewPayload as any, { siteId: 'site-1', limit: 5 });
+  assert('getSchedulePreview site filter mengembalikan item yang cocok', previewSite.length === 2, JSON.stringify(previewSite));
+  assert('getSchedulePreview item pertama overdue publish', previewSite[0]?.event.type === 'publish' && previewSite[0]?.event.waitUntil.startsWith('2000-'), JSON.stringify(previewSite[0]));
+  assert('getSchedulePreview item kedua page unpublish', previewSite[1]?.event.collection === 'pages' && previewSite[1]?.event.type === 'unpublish', JSON.stringify(previewSite[1]));
+  assert('getSchedulePreview mengembalikan title', previewSite[0]?.title === 'Artikel A1' && previewSite[1]?.title === 'Halaman P1', JSON.stringify(previewSite));
+
+  const jobCalls = previewFindCalls.filter((c: any) => c.collection === 'payload-jobs');
+  assert('getSchedulePreview jobs query batched page+limit (bukan pagination:false universe)', jobCalls.length >= 1 && jobCalls.every((c: any) => c.pagination !== false && c.limit === 50), JSON.stringify(jobCalls.map((c: any) => ({ page: c.page, limit: c.limit, pagination: c.pagination }))));
+  assert('getSchedulePreview jobs sort waitUntil', jobCalls.every((c: any) => c.sort === 'waitUntil'), JSON.stringify(jobCalls));
+  assert('getSchedulePreview jobs where pending (completedAt exists false, processing false, taskSlug schedulePublish)', jobCalls[0]?.where?.and?.some((c: any) => c?.completedAt?.exists === false) && jobCalls[0]?.where?.and?.some((c: any) => c?.processing?.equals === false) && jobCalls[0]?.where?.and?.some((c: any) => c?.taskSlug?.equals === 'schedulePublish'), JSON.stringify(jobCalls[0]?.where));
+
+  // stop saat limit tercapai
+  const previewFindCalls2: any[] = [];
+  const previewPayloadLimit = {
+    find: async (args: any) => {
+      previewFindCalls2.push(args);
+      if (args.collection === 'payload-jobs') {
+        return {
+          docs: [
+            { id: 201, waitUntil: '2099-01-01T00:00:00.000Z', input: { type: 'publish', doc: { relationTo: 'articles', value: 'x1' } } },
+            { id: 202, waitUntil: '2099-01-02T00:00:00.000Z', input: { type: 'publish', doc: { relationTo: 'articles', value: 'x2' } } },
+          ],
+          hasNextPage: true,
+        };
+      }
+      if (args.collection === 'articles') {
+        return { docs: [{ id: 'x1', title: 'X1' }, { id: 'x2', title: 'X2' }] };
+      }
+      return { docs: [] };
+    },
+  };
+  const limited = await getSchedulePreview(previewPayloadLimit as any, { limit: 1 });
+  assert('getSchedulePreview stop saat limit tercapai', limited.length === 1 && limited[0]?.title === 'X1', JSON.stringify(limited));
+  const jobCalls2 = previewFindCalls2.filter((c: any) => c.collection === 'payload-jobs');
+  assert('getSchedulePreview limit tercapai -> tidak fetch batch jobs berikutnya', jobCalls2.length === 1, JSON.stringify(jobCalls2.map((c: any) => c.page)));
+
+  // kosong
+  const emptyPreview = await getSchedulePreview({ find: async () => ({ docs: [], hasNextPage: false }) } as any, { limit: 5 });
+  assert('getSchedulePreview kosong -> []', Array.isArray(emptyPreview) && emptyPreview.length === 0, JSON.stringify(emptyPreview));
   console.log('\n========================================================================================');
   if (failed === 0) {
     console.log(`🎉 SEMUA ${passed} PENGUJIAN SCHEDULED PUBLISH LULUS (0 GAGAL)!`);
@@ -332,3 +441,4 @@ main().catch((err) => {
   console.error('❌ GAGAL: test-schedule melempar error tak tertangani:', err);
   process.exit(1);
 });
+

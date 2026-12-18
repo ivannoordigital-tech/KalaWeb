@@ -1,8 +1,10 @@
 import type { CollectionConfig } from 'payload'
 import { triggerCloudflareDeploy } from '../utilities/triggerDeployHook'
-import { canManageSiteSettings, getUserRole } from '../access/roles'
+import { roleHasCapability } from '../access/capabilities'
 import { activeSiteFilter, scopedMutationAccess, scopedReadAccess } from '../utilities/activeSite'
 import { resolveSiteDeploy } from '../utilities/siteDeploy'
+
+const canManageRedirects = ({ req: { user } }: any) => roleHasCapability(user, 'manageRedirects')
 
 export const Redirects: CollectionConfig = {
   slug: 'redirects',
@@ -18,16 +20,13 @@ export const Redirects: CollectionConfig = {
       beforeList: ['/components/admin/SiteContextBanner#SiteContextBanner'],
     },
     defaultColumns: ['site', 'from', 'to', 'type', 'active'],
-    hidden: ({ user }) => {
-      const role = getUserRole(user);
-      return role === 'author' || role === 'midwife_coordinator';
-    },
+    hidden: ({ user }) => !roleHasCapability(user, 'manageRedirects'),
   },
   access: {
     read: scopedReadAccess(() => true, { includeGlobal: true }),
-    create: canManageSiteSettings,
-    update: scopedMutationAccess(canManageSiteSettings, { includeGlobal: true }),
-    delete: scopedMutationAccess(canManageSiteSettings, { includeGlobal: true }),
+    create: canManageRedirects,
+    update: scopedMutationAccess(canManageRedirects, { includeGlobal: true }),
+    delete: scopedMutationAccess(canManageRedirects, { includeGlobal: true }),
   },
   hooks: {
     afterChange: [

@@ -12,6 +12,7 @@ import { activeSiteFilter, ensureSiteFromRequest, scopedMutationAccess, scopedRe
 import { resolveSiteDeploy } from '../utilities/siteDeploy'
 import { createSlugChangeRedirect } from '../utilities/autoRedirect'
 import { cancelPendingScheduledEvents } from '../utilities/scheduledPublish'
+import { shouldCancelScheduleOnChange } from '../utilities/scheduleLifecycle'
 
 const RESERVED_SLUGS = [
   'admin',
@@ -42,11 +43,16 @@ export const Pages: CollectionConfig = {
     baseFilter: activeSiteFilter(),
     components: {
       beforeList: ['/components/admin/SiteContextBanner#SiteContextBanner'],
+      views: {
+        list: {
+          Component: '/components/admin/PagesListView#PagesListView',
+        },
+      },
     },
     defaultColumns: ['title', 'site', 'slug', 'pageType', 'pageLayout', 'seoScore', 'updatedAt', '_status'],
     hidden: ({ user }) => {
       const role = getUserRole(user)
-      return role === 'author' || role === 'midwife_coordinator'
+      return role === 'author' || role === 'midwife_coordinator' || role === 'automation'
     },
     preview: (doc) => {
       if (!doc?.id) return null
@@ -196,9 +202,14 @@ export const Pages: CollectionConfig = {
       async ({ doc, previousDoc, req }) => {
         const isNowPublished = doc._status === 'published'
         const wasPublished = previousDoc?._status === 'published'
+        const enteredTrash = Boolean((doc as any)?.deletedAt) && !Boolean((previousDoc as any)?.deletedAt)
         const deployTarget = await resolveSiteDeploy(req, (doc as any).site)
 
-        if (isNowPublished && !wasPublished) {
+        // Guard: saat dokumen published masuk Sampah, picu deploy DELETE (sama seperti
+        // afterDelete) dan lewati logika publish/unpublish biasa agar tidak dobel deploy.
+        if (enteredTrash && (isNowPublished || wasPublished)) {
+          triggerCloudflareDeploy({ resource: 'Pages', action: 'delete', slug: doc.slug, ...deployTarget })
+        } else if (isNowPublished && !wasPublished) {
           triggerCloudflareDeploy({ resource: 'Pages', action: 'publish', slug: doc.slug, ...deployTarget })
         } else if (!isNowPublished && wasPublished) {
           triggerCloudflareDeploy({ resource: 'Pages', action: 'unpublish', slug: doc.slug, ...deployTarget })
@@ -206,18 +217,23 @@ export const Pages: CollectionConfig = {
           triggerCloudflareDeploy({ resource: 'Pages', action: 'publish', slug: doc.slug, ...deployTarget })
         }
 
-        try {
-          const isDraftAutosave = Boolean((req as any)?.query?.draft) && doc._status !== 'published'
-          const becamePublished = doc._status === 'published' && previousDoc?._status !== 'published'
-          const becameDraft = doc._status !== 'published' && previousDoc?._status === 'published'
-          if ((req as any)?.payloadAPI === 'REST' && !isDraftAutosave && (becamePublished || becameDraft)) {
+        const scheduleDecision = shouldCancelScheduleOnChange({ doc: doc as any, previousDoc: previousDoc as any, req: req as any })
+        if (scheduleDecision.cancel) {
+          try {
             await cancelPendingScheduledEvents(req.payload, {
               collection: 'pages',
               docId: doc.id,
             })
+          } catch (err) {
+            req.payload.logger.error(
+              { err, docId: doc.id, reason: scheduleDecision.reason },
+              '[Schedule] Gagal membatalkan jadwal tertunda',
+            )
+            throw new APIError(
+              'Perubahan disimpan namun jadwal tertunda gagal dibatalkan. Periksa kembali jadwal dokumen ini.',
+              500,
+            )
           }
-        } catch (err) {
-          req.payload.logger.error({ err, docId: doc.id }, '[Schedule] Gagal membatalkan jadwal tertunda')
         }
 
         // T2.5: Auto-redirect 301 saat slug halaman berubah

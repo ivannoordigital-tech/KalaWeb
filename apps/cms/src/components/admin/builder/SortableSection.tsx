@@ -66,7 +66,7 @@ export const SortableSection: React.FC<SortableSectionProps> = ({
             {...attributes}
             {...listeners}
             onClick={(e) => e.stopPropagation()}
-            className="text-slate-400 hover:text-slate-700 cursor-grab active:cursor-grabbing p-0.5 rounded hover:bg-slate-100"
+            className="text-slate-400 hover:text-slate-700 cursor-grab active:cursor-grabbing p-1 min-h-[28px] min-w-[28px] inline-flex items-center justify-center rounded hover:bg-slate-100"
             title="Geser untuk mengubah urutan"
             aria-label="Geser bagian untuk mengubah urutan"
           >
@@ -80,13 +80,13 @@ export const SortableSection: React.FC<SortableSectionProps> = ({
                 {label}
               </span>
               {block.disabled && (
-                <span className="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded font-mono">
+                <span className="text-xs bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded font-mono">
                   Nonaktif
                 </span>
               )}
             </div>
             {headline && (
-              <p className="text-[11px] text-slate-500 truncate mt-0.5 font-normal">
+              <p className="text-xs text-slate-500 truncate mt-0.5 font-normal">
                 {headline}
               </p>
             )}
@@ -100,7 +100,7 @@ export const SortableSection: React.FC<SortableSectionProps> = ({
             onClick={onToggleDisabled}
             title={block.disabled ? 'Tampilkan bagian' : 'Sembunyikan bagian'}
             aria-label={block.disabled ? 'Tampilkan bagian' : 'Sembunyikan bagian'}
-            className={`p-1 rounded hover:bg-slate-200/80 transition-colors ${
+            className={`p-1 min-h-[28px] min-w-[28px] inline-flex items-center justify-center rounded hover:bg-slate-200/80 transition-colors ${
               block.disabled ? 'text-amber-600' : 'text-slate-500'
             }`}
           >
@@ -112,7 +112,7 @@ export const SortableSection: React.FC<SortableSectionProps> = ({
             onClick={onDuplicate}
             title="Duplikasi bagian ini"
             aria-label="Duplikasi bagian ini"
-            className="p-1 text-slate-500 hover:text-slate-800 rounded hover:bg-slate-200/80 transition-colors"
+            className="p-1 min-h-[28px] min-w-[28px] inline-flex items-center justify-center text-slate-500 hover:text-slate-800 rounded hover:bg-slate-200/80 transition-colors"
           >
             <Copy size={15} />
           </button>
@@ -122,7 +122,7 @@ export const SortableSection: React.FC<SortableSectionProps> = ({
             onClick={onDelete}
             title="Hapus bagian"
             aria-label="Hapus bagian"
-            className="p-1 text-rose-500 hover:text-rose-700 rounded hover:bg-rose-50 transition-colors"
+            className="p-1 min-h-[28px] min-w-[28px] inline-flex items-center justify-center text-rose-500 hover:text-rose-700 rounded hover:bg-rose-50 transition-colors"
           >
             <Trash2 size={15} />
           </button>
@@ -137,7 +137,7 @@ export const SortableSection: React.FC<SortableSectionProps> = ({
               title={isExpanded ? 'Sembunyikan isi kolom' : 'Tampilkan isi kolom'}
               aria-label={isExpanded ? 'Sembunyikan isi kolom' : 'Tampilkan isi kolom'}
               aria-expanded={isExpanded}
-              className={`p-1 rounded hover:bg-slate-200/80 transition-colors ${
+              className={`p-1 min-h-[28px] min-w-[28px] inline-flex items-center justify-center rounded hover:bg-slate-200/80 transition-colors ${
                 isSelected ? 'text-teal-600' : 'text-slate-400'
               }`}
             >

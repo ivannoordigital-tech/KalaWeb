@@ -103,16 +103,16 @@ export async function WhyLivePanel(props?: WhyLivePanelProps) {
         marginTop: 12,
         padding: '12px 14px',
         borderRadius: 8,
-        border: `1px solid ${isPublished && siteId ? '#bbf7d0' : '#e2e8f0'}`,
-        background: '#f8fafc',
+        border: `1px solid ${isPublished && siteId ? 'var(--kala-success-border)' : 'var(--theme-elevation-150)'}`,
+        background: 'var(--theme-elevation-50)',
         fontSize: 12,
-        color: '#0f172a',
+        color: 'var(--theme-text)',
       }}
     >
       <div style={{ fontWeight: 700, marginBottom: 6 }}>Kenapa (tidak) tayang?</div>
       <div style={{ display: 'grid', gap: 4 }}>
         <div>
-          Status: <strong style={{ color: display.isScheduled ? '#b45309' : isPublished ? '#15803d' : undefined }}>{display.label}{display.detail ? ` — ${display.detail}` : ''}</strong>
+          Status: <strong style={{ color: display.isScheduled ? 'var(--kala-warning-text)' : isPublished ? 'var(--kala-success-text)' : undefined }}>{display.label}{display.detail ? ` — ${display.detail}` : ''}</strong>
         </div>
         <div>
           Situs: <strong>{siteLabel}</strong>
@@ -127,7 +127,7 @@ export async function WhyLivePanel(props?: WhyLivePanelProps) {
         </div>
       </div>
       {reasons.length > 0 && (
-        <ul style={{ margin: '8px 0 0', paddingLeft: 16, color: '#b45309', fontSize: 11 }}>
+        <ul style={{ margin: '8px 0 0', paddingLeft: 16, color: 'var(--kala-warning-text)', fontSize: 11 }}>
           {reasons.map((r) => (
             <li key={r}>{r}</li>
           ))}

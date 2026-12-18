@@ -12,6 +12,8 @@ import { siteField } from '../fields/siteField'
 import { activeSiteFilter, ensureSiteFromRequest, scopedMutationAccess, scopedReadAccess } from '../utilities/activeSite'
 import { resolveSiteDeploy } from '../utilities/siteDeploy'
 import { cancelPendingScheduledEvents } from '../utilities/scheduledPublish'
+import { shouldCancelScheduleOnChange } from '../utilities/scheduleLifecycle'
+import { heroImageAltError } from '../lib/heroImageAlt'
 
 export const Articles: CollectionConfig = {
   slug: 'articles',
@@ -197,9 +199,14 @@ export const Articles: CollectionConfig = {
       async ({ doc, previousDoc, req }) => {
         const isNowPublished = doc._status === 'published' || doc.status === 'published'
         const wasPublished = previousDoc?._status === 'published' || previousDoc?.status === 'published'
+        const enteredTrash = Boolean((doc as any)?.deletedAt) && !Boolean((previousDoc as any)?.deletedAt)
         const deployTarget = await resolveSiteDeploy(req, (doc as any).site)
 
-        if (isNowPublished && !wasPublished) {
+        // Guard: saat dokumen published masuk Sampah, picu deploy DELETE (sama seperti
+        // afterDelete) dan lewati logika publish/unpublish biasa agar tidak dobel deploy.
+        if (enteredTrash && (isNowPublished || wasPublished)) {
+          triggerCloudflareDeploy({ resource: 'Articles', action: 'delete', slug: doc.slug, ...deployTarget })
+        } else if (isNowPublished && !wasPublished) {
           triggerCloudflareDeploy({ resource: 'Articles', action: 'publish', slug: doc.slug, ...deployTarget })
         } else if (!isNowPublished && wasPublished) {
           triggerCloudflareDeploy({ resource: 'Articles', action: 'unpublish', slug: doc.slug, ...deployTarget })
@@ -207,18 +214,23 @@ export const Articles: CollectionConfig = {
           triggerCloudflareDeploy({ resource: 'Articles', action: 'publish', slug: doc.slug, ...deployTarget })
         }
 
-        try {
-          const isDraftAutosave = Boolean((req as any)?.query?.draft) && doc._status !== 'published'
-          const becamePublished = doc._status === 'published' && previousDoc?._status !== 'published'
-          const becameDraft = doc._status !== 'published' && previousDoc?._status === 'published'
-          if ((req as any)?.payloadAPI === 'REST' && !isDraftAutosave && (becamePublished || becameDraft)) {
+        const scheduleDecision = shouldCancelScheduleOnChange({ doc: doc as any, previousDoc: previousDoc as any, req: req as any })
+        if (scheduleDecision.cancel) {
+          try {
             await cancelPendingScheduledEvents(req.payload, {
               collection: 'articles',
               docId: doc.id,
             })
+          } catch (err) {
+            req.payload.logger.error(
+              { err, docId: doc.id, reason: scheduleDecision.reason },
+              '[Schedule] Gagal membatalkan jadwal tertunda',
+            )
+            throw new APIError(
+              'Perubahan disimpan namun jadwal tertunda gagal dibatalkan. Periksa kembali jadwal dokumen ini.',
+              500,
+            )
           }
-        } catch (err) {
-          req.payload.logger.error({ err, docId: doc.id }, '[Schedule] Gagal membatalkan jadwal tertunda')
         }
 
         // DAT-007: Otomatis buat pengalihan URL 301 saat slug artikel berubah.
@@ -360,12 +372,13 @@ export const Articles: CollectionConfig = {
             {
               name: 'heroImageAlt',
               type: 'text',
-              required: true,
               label: 'Alt Text Foto Sampul (Wajib untuk Aksesibilitas & SEO)',
+              validate: (_val: unknown, { data, siblingData }: { data?: Record<string, unknown>; siblingData?: Record<string, unknown> }) =>
+                heroImageAltError({ ...(data || {}), ...(siblingData || {}) }) ?? true,
               admin: {
                 disableListColumn: true,
                 disableListFilter: true,
-                description: 'Deskripsikan isi visual gambar secara jelas. Contoh: Bidan sedang mengedukasi teknik pijat ILU pada bayi.',
+                description: 'Wajib diisi bila Foto Sampul Utama atau URL Fallback diisi.',
                 placeholder: 'Deskripsikan isi gambar...',
               },
             },
@@ -444,18 +457,6 @@ export const Articles: CollectionConfig = {
     // Sidebar fields (Selalu terlihat di sisi kanan saat mengedit tab apapun)
     siteField,
     {
-      name: 'slug',
-      type: 'text',
-      required: true,
-      unique: false,
-      label: 'Slug URL (/blog/[slug])',
-      admin: {
-        position: 'sidebar',
-        description: 'Alamat URL artikel (otomatis terisi dari judul jika kosong).',
-        placeholder: 'cara-mengatasi-bayi-kolik',
-      },
-    },
-    {
       name: 'category',
       type: 'text',
       required: true,
@@ -473,6 +474,18 @@ export const Articles: CollectionConfig = {
         },
         description:
           'Pilih kategori yang ada atau ketik kategori baru (tambah kategori): huruf kecil dengan tanda hubung, mis. "balita-sehat".',
+      },
+    },
+    {
+      name: 'slug',
+      type: 'text',
+      required: true,
+      unique: false,
+      label: 'Slug URL (/blog/[slug])',
+      admin: {
+        position: 'sidebar',
+        description: 'Alamat URL artikel (otomatis terisi dari judul jika kosong).',
+        placeholder: 'cara-mengatasi-bayi-kolik',
       },
     },
     {
@@ -510,57 +523,63 @@ export const Articles: CollectionConfig = {
     },
     // [AG] Target panduan untuk halaman Loyalty Program (/loyalty/:phone)
     {
-      name: 'showInLoyaltyGuidance',
-      type: 'checkbox',
-      defaultValue: false,
-      label: '[AG] Tampilkan di Panduan Kartu Loyalty',
+      type: 'collapsible',
+      label: 'Khusus Loyalty',
       admin: {
         position: 'sidebar',
-        description: 'Opt-in: hanya artikel edukasi yang dicentang yang tampil di halaman loyalty customer.',
+        initCollapsed: true,
       },
-    },
-    {
-      name: 'minAgeMonths',
-      type: 'number',
-      min: 0,
-      max: 180,
-      label: '[AG] Usia Minimal Bayi/Anak (Bulan)',
-      admin: {
-        position: 'sidebar',
-        condition: (data) => Boolean(data?.showInLoyaltyGuidance),
-      },
-    },
-    {
-      name: 'maxAgeMonths',
-      type: 'number',
-      min: 0,
-      max: 180,
-      label: '[AG] Usia Maksimal Bayi/Anak (Bulan)',
-      admin: {
-        position: 'sidebar',
-        condition: (data) => Boolean(data?.showInLoyaltyGuidance),
-      },
-      validate: (val: unknown, { siblingData }: { siblingData?: Record<string, unknown> }) => {
-        if (val != null && siblingData?.minAgeMonths != null && Number(val) < Number(siblingData.minAgeMonths)) {
-          return 'Usia maksimal harus >= usia minimal.'
-        }
-        return true
-      },
-    },
-    {
-      name: 'targetMomStage',
-      type: 'select',
-      options: [
-        { label: 'Semua Tahap Ibu', value: 'any' },
-        { label: 'Ibu Hamil', value: 'pregnant' },
-        { label: 'Ibu Nifas / Postpartum', value: 'postpartum' },
-        { label: 'Ibu Menyusui / Laktasi', value: 'lactating' },
+      fields: [
+        {
+          name: 'showInLoyaltyGuidance',
+          type: 'checkbox',
+          defaultValue: false,
+          label: '[AG] Tampilkan di Panduan Kartu Loyalty',
+          admin: {
+            description: 'Opt-in: hanya artikel edukasi yang dicentang yang tampil di halaman loyalty customer.',
+          },
+        },
+        {
+          name: 'minAgeMonths',
+          type: 'number',
+          min: 0,
+          max: 180,
+          label: '[AG] Usia Minimal Bayi/Anak (Bulan)',
+          admin: {
+            condition: (data) => Boolean(data?.showInLoyaltyGuidance),
+          },
+        },
+        {
+          name: 'maxAgeMonths',
+          type: 'number',
+          min: 0,
+          max: 180,
+          label: '[AG] Usia Maksimal Bayi/Anak (Bulan)',
+          admin: {
+            condition: (data) => Boolean(data?.showInLoyaltyGuidance),
+          },
+          validate: (val: unknown, { siblingData }: { siblingData?: Record<string, unknown> }) => {
+            if (val != null && siblingData?.minAgeMonths != null && Number(val) < Number(siblingData.minAgeMonths)) {
+              return 'Usia maksimal harus >= usia minimal.'
+            }
+            return true
+          },
+        },
+        {
+          name: 'targetMomStage',
+          type: 'select',
+          options: [
+            { label: 'Semua Tahap Ibu', value: 'any' },
+            { label: 'Ibu Hamil', value: 'pregnant' },
+            { label: 'Ibu Nifas / Postpartum', value: 'postpartum' },
+            { label: 'Ibu Menyusui / Laktasi', value: 'lactating' },
+          ],
+          label: '[AG] Target Tahap Ibu (Opsional)',
+          admin: {
+            condition: (data) => Boolean(data?.showInLoyaltyGuidance),
+          },
+        },
       ],
-      label: '[AG] Target Tahap Ibu (Opsional)',
-      admin: {
-        position: 'sidebar',
-        condition: (data) => Boolean(data?.showInLoyaltyGuidance),
-      },
     },
     seoScoreField,
     seoAuditFields,

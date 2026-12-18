@@ -3,6 +3,41 @@
 /* Kala Moms and Baby Spa - Custom Admin Styling */
 :root {
   --theme-success-500: #10b981;
+
+  /* Token status semantik global (Fase 6). Nilai terang; override dark di bawah.
+     Elevation/text/success theme disediakan Payload; status tidak otomatis adaptif. */
+  --kala-success-surface: #f0fdf4;
+  --kala-success-text: #166534;
+  --kala-success-border: #bbf7d0;
+  --kala-warning-surface: #fffbeb;
+  --kala-warning-text: #92400e;
+  --kala-warning-border: #fde68a;
+  --kala-danger-surface: #fef2f2;
+  --kala-danger-text: #b91c1c;
+  --kala-danger-border: #fecaca;
+  --kala-info-surface: #eff6ff;
+  --kala-info-text: #1e40af;
+  --kala-info-border: #bfdbfe;
+
+  /* Shadow card global (duplikat nilai kala-dashboard.scss untuk komponen luar dashboard; tanpa tabrakan nilai). */
+  --kala-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+[data-theme='dark'] {
+  --kala-success-surface: #052e1a;
+  --kala-success-text: #86efac;
+  --kala-success-border: #166534;
+  --kala-warning-surface: #3a2a06;
+  --kala-warning-text: #fde68a;
+  --kala-warning-border: #92400e;
+  --kala-danger-surface: #3a0d0d;
+  --kala-danger-text: #fca5a5;
+  --kala-danger-border: #991b1b;
+  --kala-info-surface: #0c1f3a;
+  --kala-info-text: #bfdbfe;
+  --kala-info-border: #1e40af;
+
+  --kala-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.4);
 }
 
 /* 1. Sidebar Nav Hierarchy, High Contrast, & Visual Indentation */

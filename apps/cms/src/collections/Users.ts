@@ -65,7 +65,7 @@ export const Users: CollectionConfig = {
         { label: 'Super Admin (Akses Penuh)', value: 'superadmin' },
         { label: 'Admin Operasional (Layanan, Area, Banner, FAQ)', value: 'operator' },
         { label: 'Penulis Konten (Artikel Edukasi & Media)', value: 'author' },
-        { label: 'SEO Specialist (Optimasi Metadata & Redirects)', value: 'seo' },
+        { label: 'SEO Specialist (Optimasi Metadata & Konten SEO)', value: 'seo' },
         { label: 'Koordinator Bidan (Data Tim Bidan & Ulasan)', value: 'midwife_coordinator' },
         { label: 'Marketing Specialist (Landing Pages, Pages & Templates)', value: 'marketing' },
         { label: '🤖 Agen Otomasi / API Bot (Drafting & Validasi)', value: 'automation' },

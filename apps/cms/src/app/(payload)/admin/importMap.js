@@ -32,11 +32,14 @@ import { WhyLivePanel as WhyLivePanel_84ce74b9c63c263651c6fda7ff462978 } from '.
 import { OneClickRollbackButton as OneClickRollbackButton_a242a9b0fd71b117b19581f2d586871c } from '../../../components/admin/OneClickRollbackButton'
 import { SeoScoreCell as SeoScoreCell_2ea760479321e603308d6fc1ef48049f } from '../../../components/admin/SeoScoreCell'
 import { SiteContextBanner as SiteContextBanner_ecfa708235c21e2648a75011bd8e4b25 } from '../../../components/admin/SiteContextBanner'
+import { DirtyStateBridge as DirtyStateBridge_72b9e8d55faa5eb6c076adacebeeef1d } from '../../../components/admin/DirtyStateBridge'
 import { ArticleListView as ArticleListView_4482f90ab63269b44f998d52f31edad8 } from '../../../components/admin/ArticleListView'
 import { BuilderField as BuilderField_2c98b36521b906af460e963a683bb5a9 } from '../../../components/admin/builder/BuilderField'
 import { TemplatePickerField as TemplatePickerField_ca45391334fbbe32ed108b05093a6926 } from '../../../components/admin/TemplatePickerField'
+import { PagesListView as PagesListView_d027b32979a012c51529bfaff92efd04 } from '../../../components/admin/PagesListView'
 import { PriceCell as PriceCell_d96a76b8370ca7c1f6af323c4250ccc0 } from '../../../components/admin/PriceCell'
 import { DeployRetryButton as DeployRetryButton_fea5d0fe56758c410d3c9ee0a03ec750 } from '../../../components/admin/DeployRetryButton'
+import { DashboardNavLink as DashboardNavLink_fc56cb2194b7502b86cb11a3f2f00e19 } from '../../../components/admin/DashboardNavLink'
 import { SiteSwitcher as SiteSwitcher_92948cb3fbea2ea0f3fd03e90e7a7bb5 } from '../../../components/admin/SiteSwitcher'
 import { CustomDashboard as CustomDashboard_bff5a882fa66ab8185114b0a616ede47 } from '../../../components/admin/CustomDashboard'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
@@ -77,11 +80,14 @@ export const importMap = {
   "/components/admin/OneClickRollbackButton#OneClickRollbackButton": OneClickRollbackButton_a242a9b0fd71b117b19581f2d586871c,
   "/components/admin/SeoScoreCell#SeoScoreCell": SeoScoreCell_2ea760479321e603308d6fc1ef48049f,
   "/components/admin/SiteContextBanner#SiteContextBanner": SiteContextBanner_ecfa708235c21e2648a75011bd8e4b25,
+  "/components/admin/DirtyStateBridge#DirtyStateBridge": DirtyStateBridge_72b9e8d55faa5eb6c076adacebeeef1d,
   "/components/admin/ArticleListView#ArticleListView": ArticleListView_4482f90ab63269b44f998d52f31edad8,
   "/components/admin/builder/BuilderField#BuilderField": BuilderField_2c98b36521b906af460e963a683bb5a9,
   "/components/admin/TemplatePickerField#TemplatePickerField": TemplatePickerField_ca45391334fbbe32ed108b05093a6926,
+  "/components/admin/PagesListView#PagesListView": PagesListView_d027b32979a012c51529bfaff92efd04,
   "/components/admin/PriceCell#PriceCell": PriceCell_d96a76b8370ca7c1f6af323c4250ccc0,
   "/components/admin/DeployRetryButton#DeployRetryButton": DeployRetryButton_fea5d0fe56758c410d3c9ee0a03ec750,
+  "/components/admin/DashboardNavLink#DashboardNavLink": DashboardNavLink_fc56cb2194b7502b86cb11a3f2f00e19,
   "/components/admin/SiteSwitcher#SiteSwitcher": SiteSwitcher_92948cb3fbea2ea0f3fd03e90e7a7bb5,
   "/components/admin/CustomDashboard#CustomDashboard": CustomDashboard_bff5a882fa66ab8185114b0a616ede47,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
