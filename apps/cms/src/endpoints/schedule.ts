@@ -296,6 +296,9 @@ export const scheduleEndpoints: Endpoint[] = [
           return {
             ...doc,
             _publishedDisplay: isPublished,
+            // Dokumen terbit yang versi terbarunya masih draf: tampilkan penanda
+            // agar status "Terbit" tidak disalahartikan sebagai isi draf.
+            _hasDraftChanges: isPublished && doc._status !== 'published',
             _schedule: ev,
             _listStatus: category,
           }
@@ -455,6 +458,9 @@ export const scheduleEndpoints: Endpoint[] = [
           return {
             ...doc,
             _publishedDisplay: isPublished,
+            // Dokumen terbit yang versi terbarunya masih draf: tampilkan penanda
+            // agar status "Terbit" tidak disalahartikan sebagai isi draf.
+            _hasDraftChanges: isPublished && doc._status !== 'published',
             _schedule: ev,
             _listStatus: category,
           }

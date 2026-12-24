@@ -831,6 +831,14 @@ export const ArticleListView: React.FC = () => {
                         {doc.title || '(no title)'}
                       </a>{' '}
                       <span className={`kala-badge ${statusInfo.badgeClass}`}>{statusInfo.label}</span>
+                      {doc._hasDraftChanges ? (
+                        <span
+                          className="kala-badge draft"
+                          title="Ada perubahan draf yang belum diterbitkan"
+                        >
+                          Ada Perubahan Draf
+                        </span>
+                      ) : null}
                       {doc.isSticky ? <span className="kala-badge draft">Sticky</span> : null}
                       <div className="kala-row-actions">
                         {viewTrash ? (
