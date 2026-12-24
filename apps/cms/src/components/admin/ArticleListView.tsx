@@ -858,6 +858,19 @@ export const ArticleListView: React.FC = () => {
                             <a href={`/api/preview-redirect?collection=articles&id=${id}`} target="_blank" rel="noreferrer">
                               Preview
                             </a>
+                            {isPublishedDoc && doc.slug ? (
+                              <>
+                                <span className="kala-sep">|</span>
+                                <a
+                                  href={`/api/view-redirect?collection=articles&id=${id}`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  title="Lihat artikel versi terbit di website (live)"
+                                >
+                                  View
+                                </a>
+                              </>
+                            ) : null}
                             {statusInfo.isScheduled ? (
                               <>
                                 <span className="kala-sep">|</span>

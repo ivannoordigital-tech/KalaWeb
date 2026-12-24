@@ -34,6 +34,7 @@ import { SeoScoreCell as SeoScoreCell_2ea760479321e603308d6fc1ef48049f } from '.
 import { SiteContextBanner as SiteContextBanner_ecfa708235c21e2648a75011bd8e4b25 } from '../../../components/admin/SiteContextBanner'
 import { DirtyStateBridge as DirtyStateBridge_72b9e8d55faa5eb6c076adacebeeef1d } from '../../../components/admin/DirtyStateBridge'
 import { ArticleListView as ArticleListView_4482f90ab63269b44f998d52f31edad8 } from '../../../components/admin/ArticleListView'
+import { ArticleViewButton as ArticleViewButton_f951b503d355050f295e5feca71532be } from '../../../components/admin/ArticleViewButton'
 import { BuilderField as BuilderField_2c98b36521b906af460e963a683bb5a9 } from '../../../components/admin/builder/BuilderField'
 import { TemplatePickerField as TemplatePickerField_ca45391334fbbe32ed108b05093a6926 } from '../../../components/admin/TemplatePickerField'
 import { PagesListView as PagesListView_d027b32979a012c51529bfaff92efd04 } from '../../../components/admin/PagesListView'
@@ -82,6 +83,7 @@ export const importMap = {
   "/components/admin/SiteContextBanner#SiteContextBanner": SiteContextBanner_ecfa708235c21e2648a75011bd8e4b25,
   "/components/admin/DirtyStateBridge#DirtyStateBridge": DirtyStateBridge_72b9e8d55faa5eb6c076adacebeeef1d,
   "/components/admin/ArticleListView#ArticleListView": ArticleListView_4482f90ab63269b44f998d52f31edad8,
+  "/components/admin/ArticleViewButton#ArticleViewButton": ArticleViewButton_f951b503d355050f295e5feca71532be,
   "/components/admin/builder/BuilderField#BuilderField": BuilderField_2c98b36521b906af460e963a683bb5a9,
   "/components/admin/TemplatePickerField#TemplatePickerField": TemplatePickerField_ca45391334fbbe32ed108b05093a6926,
   "/components/admin/PagesListView#PagesListView": PagesListView_d027b32979a012c51529bfaff92efd04,

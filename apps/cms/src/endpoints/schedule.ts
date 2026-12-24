@@ -258,13 +258,19 @@ export const scheduleEndpoints: Endpoint[] = [
             collection: 'articles',
             draft: false,
             ...(trashOnly ? { trash: true } : {}),
-            where: { id: { in: ids } },
+            // overrideAccess: true melewati filter akses baca, jadi status published
+            // wajib difilter eksplisit. Tanpa ini dokumen draf ikut dianggap terbit.
+            where: {
+              and: [{ id: { in: ids } }, { _status: { equals: 'published' } }],
+            },
             depth: 0,
             overrideAccess: true,
             pagination: false,
           })
           const pubDocs: any[] = Array.isArray(pubRes?.docs) ? pubRes.docs : []
-          pubDocs.forEach((d: any) => publishedIds.add(String(d.id)))
+          pubDocs.forEach((d: any) => {
+            if (d?._status === 'published') publishedIds.add(String(d.id))
+          })
         }
 
         const events = ids.length
@@ -411,13 +417,19 @@ export const scheduleEndpoints: Endpoint[] = [
           const pubRes: any = await req.payload.find({
             collection: 'pages',
             draft: false,
-            where: { id: { in: ids } },
+            // overrideAccess: true melewati filter akses baca, jadi status published
+            // wajib difilter eksplisit. Tanpa ini dokumen draf ikut dianggap terbit.
+            where: {
+              and: [{ id: { in: ids } }, { _status: { equals: 'published' } }],
+            },
             depth: 0,
             overrideAccess: true,
             pagination: false,
           })
           const pubDocs: any[] = Array.isArray(pubRes?.docs) ? pubRes.docs : []
-          pubDocs.forEach((d: any) => publishedIds.add(String(d.id)))
+          pubDocs.forEach((d: any) => {
+            if (d?._status === 'published') publishedIds.add(String(d.id))
+          })
         }
 
         const events = ids.length

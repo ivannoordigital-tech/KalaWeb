@@ -123,12 +123,15 @@ export const LandingPages: CollectionConfig = {
         const wasPublished = previousDoc?._status === 'published';
         const deployTarget = await resolveSiteDeploy(req, (doc as any).site);
 
-        if (isNowPublished && !wasPublished) {
-          triggerCloudflareDeploy({ resource: 'LandingPages', action: 'publish', slug: doc.slug, ...deployTarget });
-        } else if (!isNowPublished && wasPublished) {
-          triggerCloudflareDeploy({ resource: 'LandingPages', action: 'unpublish', slug: doc.slug, ...deployTarget });
-        } else if (isNowPublished && wasPublished) {
-          triggerCloudflareDeploy({ resource: 'LandingPages', action: 'publish', slug: doc.slug, ...deployTarget });
+        const isDraftSave = Boolean((req as any)?.query?.draft) && !isNowPublished;
+        if (!isDraftSave) {
+          if (isNowPublished && !wasPublished) {
+            triggerCloudflareDeploy({ resource: 'LandingPages', action: 'publish', slug: doc.slug, ...deployTarget });
+          } else if (!isNowPublished && wasPublished) {
+            triggerCloudflareDeploy({ resource: 'LandingPages', action: 'unpublish', slug: doc.slug, ...deployTarget });
+          } else if (isNowPublished && wasPublished) {
+            triggerCloudflareDeploy({ resource: 'LandingPages', action: 'publish', slug: doc.slug, ...deployTarget });
+          }
         }
       },
     ],

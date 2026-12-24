@@ -30,6 +30,7 @@ import { migrations } from './migrations'
 import { getDeployStatus, fetchRealCloudflareDeployStatus } from './utilities/triggerDeployHook'
 import { validatePageBuilderDoc, validateArticleDoc, type ValidationResult } from './utilities/pageBuilderValidators'
 import { previewEndpoints } from './endpoints/preview'
+import { viewEndpoints } from './endpoints/view'
 import { operationsEndpoints } from './endpoints/operations'
 import { scheduleEndpoints } from './endpoints/schedule'
 import { s3Storage } from '@payloadcms/storage-s3'
@@ -155,6 +156,7 @@ export default buildConfig({
   },
   endpoints: [
     ...previewEndpoints,
+    ...viewEndpoints,
     ...operationsEndpoints,
     ...scheduleEndpoints,
     // ED-002: Endpoint validasi dry-run untuk UI & agent tanpa menyimpan ke database

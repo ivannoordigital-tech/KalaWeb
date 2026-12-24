@@ -205,16 +205,22 @@ export const Pages: CollectionConfig = {
         const enteredTrash = Boolean((doc as any)?.deletedAt) && !Boolean((previousDoc as any)?.deletedAt)
         const deployTarget = await resolveSiteDeploy(req, (doc as any).site)
 
+        // Simpan draf (?draft=true) pada halaman yang sudah terbit tidak boleh
+        // dianggap unpublish — versi terbit di website tetap aktif.
+        const isDraftSave = Boolean((req as any)?.query?.draft) && !isNowPublished
+
         // Guard: saat dokumen published masuk Sampah, picu deploy DELETE (sama seperti
         // afterDelete) dan lewati logika publish/unpublish biasa agar tidak dobel deploy.
-        if (enteredTrash && (isNowPublished || wasPublished)) {
-          triggerCloudflareDeploy({ resource: 'Pages', action: 'delete', slug: doc.slug, ...deployTarget })
-        } else if (isNowPublished && !wasPublished) {
-          triggerCloudflareDeploy({ resource: 'Pages', action: 'publish', slug: doc.slug, ...deployTarget })
-        } else if (!isNowPublished && wasPublished) {
-          triggerCloudflareDeploy({ resource: 'Pages', action: 'unpublish', slug: doc.slug, ...deployTarget })
-        } else if (isNowPublished && wasPublished) {
-          triggerCloudflareDeploy({ resource: 'Pages', action: 'publish', slug: doc.slug, ...deployTarget })
+        if (!isDraftSave) {
+          if (enteredTrash && (isNowPublished || wasPublished)) {
+            triggerCloudflareDeploy({ resource: 'Pages', action: 'delete', slug: doc.slug, ...deployTarget })
+          } else if (isNowPublished && !wasPublished) {
+            triggerCloudflareDeploy({ resource: 'Pages', action: 'publish', slug: doc.slug, ...deployTarget })
+          } else if (!isNowPublished && wasPublished) {
+            triggerCloudflareDeploy({ resource: 'Pages', action: 'unpublish', slug: doc.slug, ...deployTarget })
+          } else if (isNowPublished && wasPublished) {
+            triggerCloudflareDeploy({ resource: 'Pages', action: 'publish', slug: doc.slug, ...deployTarget })
+          }
         }
 
         const scheduleDecision = shouldCancelScheduleOnChange({ doc: doc as any, previousDoc: previousDoc as any, req: req as any })
