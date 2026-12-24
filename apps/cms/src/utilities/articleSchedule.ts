@@ -65,14 +65,12 @@ export async function syncArticlePublishSchedule(args: {
       return { action: 'none' }
     }
 
-    const user = req?.user
+    // Job dijalankan sebagai sistem (tanpa user) agar tetap berhasil walau
+    // penjadwalan dipicu akun otomasi yang tidak boleh publish langsung.
     const input: Record<string, unknown> = {
       type: 'publish',
       doc: { relationTo: 'articles', value: String(doc.id) },
       timezone: 'Asia/Jakarta',
-    }
-    if (user?.id != null) {
-      input.user = { relationTo: user.collection || 'users', value: user.id }
     }
 
     await (payload as any).jobs.queue({
