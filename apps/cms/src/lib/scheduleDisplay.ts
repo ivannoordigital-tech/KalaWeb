@@ -54,7 +54,7 @@ export function deriveScheduleDisplay(args: {
     return {
       label: STATUS_GLOSSARY.scheduledPublish,
       badgeClass: 'scheduled',
-      detail: `Terbit ${formatScheduleTimeWIB(event.waitUntil)}`,
+      detail: `Dijadwalkan terbit: ${formatScheduleTimeWIB(event.waitUntil)}`,
       isScheduled: true,
     }
   }
@@ -70,7 +70,7 @@ export function deriveScheduleDisplay(args: {
     return {
       label: STATUS_GLOSSARY.scheduledUnpublish,
       badgeClass: 'scheduled',
-      detail: `Turun ${formatScheduleTimeWIB(event.waitUntil)}`,
+      detail: `Dijadwalkan turun: ${formatScheduleTimeWIB(event.waitUntil)}`,
       isScheduled: true,
     }
   }

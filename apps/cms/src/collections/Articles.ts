@@ -12,6 +12,7 @@ import { siteField } from '../fields/siteField'
 import { activeSiteFilter, ensureSiteFromRequest, scopedMutationAccess, scopedReadAccess } from '../utilities/activeSite'
 import { resolveSiteDeploy } from '../utilities/siteDeploy'
 import { cancelPendingScheduledEvents } from '../utilities/scheduledPublish'
+import { syncArticlePublishSchedule } from '../utilities/articleSchedule'
 import { shouldCancelScheduleOnChange } from '../utilities/scheduleLifecycle'
 import { heroImageAltError } from '../lib/heroImageAlt'
 
@@ -29,6 +30,8 @@ export const Articles: CollectionConfig = {
       beforeList: ['/components/admin/SiteContextBanner#SiteContextBanner'],
       edit: {
         beforeDocumentControls: ['/components/admin/ArticleViewButton#ArticleViewButton'],
+        PublishButton: '/components/admin/ArticlePublishButton#ArticlePublishButton',
+        Status: '/components/admin/ArticleStatus#ArticleStatus',
       },
       views: {
         list: {
@@ -240,6 +243,28 @@ export const Articles: CollectionConfig = {
               500,
             )
           }
+        }
+
+        // Satu sumber kebenaran: Tanggal Terbit (pubDate) menentukan jadwal
+        // terbit artikel draft. Tidak perlu aksi "Jadwalkan Publikasi" terpisah.
+        try {
+          const syncResult = await syncArticlePublishSchedule({
+            payload: req.payload,
+            req,
+            doc: doc as any,
+          })
+          if (syncResult.action !== 'none' && syncResult.action !== 'keep') {
+            req.payload.logger.info(
+              { docId: doc.id, action: syncResult.action, waitUntil: syncResult.waitUntil },
+              '[Schedule] Sinkronisasi jadwal artikel dari Tanggal Terbit',
+            )
+          }
+        } catch (err) {
+          req.payload.logger.error({ err, docId: doc.id }, '[Schedule] Gagal menyinkronkan jadwal artikel')
+          throw new APIError(
+            'Artikel tersimpan, tetapi jadwal terbit gagal disinkronkan dengan Tanggal Terbit. Periksa kembali Tanggal Terbit lalu simpan ulang.',
+            500,
+          )
         }
 
         // DAT-007: Otomatis buat pengalihan URL 301 saat slug artikel berubah.
@@ -505,7 +530,11 @@ export const Articles: CollectionConfig = {
       label: 'Tanggal Terbit',
       admin: {
         position: 'sidebar',
-        description: 'Tanggal artikel mulai tayang di blog.',
+        description:
+          'Tanggal dan jam artikel terbit di website. Jika diisi waktu di masa depan lalu disimpan, artikel otomatis dijadwalkan terbit pada tanggal tersebut (tanpa perlu menu jadwal terpisah).',
+        components: {
+          afterInput: ['/components/admin/ArticleScheduleHint#ArticleScheduleHint'],
+        },
       },
     },
     {

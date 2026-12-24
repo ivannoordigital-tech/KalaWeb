@@ -555,12 +555,12 @@ console.log('\n=== Fase 8: glosarium status, nav Dasbor, label admin ===');
   assert('deriveScheduleDisplay pakai STATUS_GLOSSARY', scheduleDisplay.includes('STATUS_GLOSSARY.overduePublish') && scheduleDisplay.includes('STATUS_GLOSSARY.scheduledPublish') && scheduleDisplay.includes('STATUS_GLOSSARY.overdueUnpublish') && scheduleDisplay.includes('STATUS_GLOSSARY.scheduledUnpublish') && scheduleDisplay.includes('STATUS_GLOSSARY.published') && scheduleDisplay.includes('STATUS_GLOSSARY.draft'));
 
   const articleList = readFileSync(new URL('../components/admin/ArticleListView.tsx', import.meta.url), 'utf8');
-  assert('ArticleList header Judul/Penulis/Kategori/Tag/Tanggal', articleList.includes('<th>Judul</th>') && articleList.includes('>Penulis<') && articleList.includes('>Kategori<') && articleList.includes('>Tag<') && articleList.includes('>Tanggal<'));
+  assert('ArticleList header Judul/Penulis/Kategori/Tag/Tanggal Terbit', articleList.includes('<th>Judul</th>') && articleList.includes('>Penulis<') && articleList.includes('>Kategori<') && articleList.includes('>Tag<') && articleList.includes('>Tanggal Terbit<'));
   assert('ArticleList aksi Edit Cepat', articleList.includes('Edit Cepat'));
   assert('ArticleList aksi Duplikat', articleList.includes('Duplikat'));
   assert('ArticleList aksi Batal', articleList.includes('Batal'));
   assert('ArticleList aksi Simpan', articleList.includes(": 'Simpan'"));
-  assert('ArticleList label Terakhir Diubah', articleList.includes('Terakhir Diubah'));
+  assert('ArticleList label Diperbarui', articleList.includes('Diperbarui'));
   assert('ArticleList filter label Draf/Terbit nilai tetap', articleList.includes('<option value="draft">Draf</option>') && articleList.includes('<option value="published">Terbit</option>'));
   assert('ArticleList tidak ada label Inggris Draft/Published pada option', !articleList.includes('<option value="draft">Draft</option>') && !articleList.includes('<option value="published">Published</option>'));
 

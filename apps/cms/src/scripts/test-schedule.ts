@@ -10,6 +10,7 @@ import {
   formatScheduleTimeWIB,
   type ScheduledEvent,
 } from '../lib/scheduleDisplay';
+import { isFuturePublishDate, parsePublishDate } from '../lib/articleSchedule';
 import {
   cancelPendingScheduledEvents,
   getPendingScheduledEvents,
@@ -51,6 +52,23 @@ async function main() {
     `Hasil aktual: ${formatScheduleTimeWIB('bukan-tanggal')}`,
   );
 
+  // --- 1b. Aturan Tanggal Terbit = jadwal terbit (articleSchedule) ---
+  console.log('\n--- 1b. articleSchedule (Tanggal Terbit) ---');
+  const fixedNow = Date.parse('2026-12-24T00:00:00.000Z');
+  assert(
+    'isFuturePublishDate: tanggal masa depan -> true',
+    isFuturePublishDate('2026-12-25T00:00:00.000Z', fixedNow) === true,
+  );
+  assert(
+    'isFuturePublishDate: tanggal lampau -> false',
+    isFuturePublishDate('2026-12-23T00:00:00.000Z', fixedNow) === false,
+  );
+  assert('isFuturePublishDate: kosong/invalid -> false', isFuturePublishDate('', fixedNow) === false && isFuturePublishDate('x', fixedNow) === false);
+  assert(
+    'parsePublishDate: ISO valid -> Date valid',
+    parsePublishDate('2026-12-25T10:00:00.000Z')?.getTime() === Date.parse('2026-12-25T10:00:00.000Z'),
+  );
+
   // --- 2. deriveScheduleDisplay ---
   console.log('\n--- 2. deriveScheduleDisplay ---');
   const publishEvent: ScheduledEvent = {
@@ -68,8 +86,10 @@ async function main() {
   assert('Event publish -> label Terjadwal', publishDisplay.label === 'Terjadwal', JSON.stringify(publishDisplay));
   assert('Event publish -> isScheduled true', publishDisplay.isScheduled === true);
   assert(
-    'Event publish -> detail memuat "Terbit" dan WIB',
-    publishDisplay.detail.includes('Terbit') && publishDisplay.detail.includes('WIB'),
+    'Event publish -> detail memuat "terbit" (dijadwalkan) dan WIB',
+    publishDisplay.detail.toLowerCase().includes('terbit') &&
+      publishDisplay.detail.includes('Dijadwalkan') &&
+      publishDisplay.detail.includes('WIB'),
     publishDisplay.detail,
   );
 
@@ -77,8 +97,10 @@ async function main() {
   assert('Event unpublish -> label Terjadwal Turun', unpublishDisplay.label === 'Terjadwal Turun', JSON.stringify(unpublishDisplay));
   assert('Event unpublish -> isScheduled true', unpublishDisplay.isScheduled === true);
   assert(
-    'Event unpublish -> detail memuat "Turun" dan WIB',
-    unpublishDisplay.detail.includes('Turun') && unpublishDisplay.detail.includes('WIB'),
+    'Event unpublish -> detail memuat "turun" (dijadwalkan) dan WIB',
+    unpublishDisplay.detail.toLowerCase().includes('turun') &&
+      unpublishDisplay.detail.includes('Dijadwalkan') &&
+      unpublishDisplay.detail.includes('WIB'),
     unpublishDisplay.detail,
   );
 

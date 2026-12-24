@@ -1,7 +1,16 @@
 ﻿'use client'
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { deriveScheduleDisplay, type ScheduledEvent } from '../../lib/scheduleDisplay'
+import {
+  deriveScheduleDisplay,
+  formatScheduleTimeWIB,
+  type ScheduledEvent,
+} from '../../lib/scheduleDisplay'
+import {
+  isFuturePublishDate,
+  parsePublishDate,
+  toDateTimeLocalValue,
+} from '../../lib/articleSchedule'
 import { ConfirmDialog } from './ConfirmDialog'
 
 /**
@@ -53,14 +62,6 @@ function formatModified(value?: string): string {
     hour: '2-digit',
     minute: '2-digit',
   }).format(d)
-}
-
-function toLocalInputValue(value?: string): string {
-  if (!value) return ''
-  const d = new Date(value)
-  if (isNaN(d.getTime())) return ''
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
 function parseApiError(json: any, fallback: string): string {
@@ -263,10 +264,14 @@ export const ArticleListView: React.FC = () => {
 
   const openQuickEdit = (doc: ArticleRow) => {
     setEditingId(String(doc.id))
+    const isPublishedOrScheduled =
+      Boolean(doc._publishedDisplay ?? doc._status === 'published') ||
+      doc._listStatus === 'scheduled' ||
+      Boolean(doc._schedule)
     setForm({
       title: String(doc.title || ''),
       slug: String(doc.slug || ''),
-      pubDateLocal: toLocalInputValue(doc.pubDate),
+      pubDateLocal: toDateTimeLocalValue(doc.pubDate),
       category: String(doc.category || 'bayi'),
       tagsText:
         typeof doc.tags === 'string'
@@ -274,7 +279,7 @@ export const ArticleListView: React.FC = () => {
           : Array.isArray(doc.tags)
             ? doc.tags.map((t: any) => t?.tag).filter(Boolean).join(', ')
             : '',
-      status: (doc._publishedDisplay ?? doc._status === 'published') ? 'published' : 'draft',
+      status: isPublishedOrScheduled ? 'published' : 'draft',
       isSticky: Boolean(doc.isSticky),
     })
   }
@@ -286,23 +291,33 @@ export const ArticleListView: React.FC = () => {
     try {
       const { ok: getOk, json: current } = await fetchJson(`/api/articles/${doc.id}?depth=0&draft=true`)
       if (!getOk) throw new Error(parseApiError(current, 'Gagal memuat artikel untuk diedit.'))
+      const pubDate = parsePublishDate(form.pubDateLocal)
+      if (!pubDate) throw new Error('Tanggal terbit tidak valid. Periksa kembali format tanggal dan jam.')
+      const future = isFuturePublishDate(pubDate)
       const merged = stripImmutable(current || {})
       merged.title = form.title.trim()
       merged.slug = form.slug.trim()
-      merged.pubDate = new Date(form.pubDateLocal).toISOString()
+      merged.pubDate = pubDate.toISOString()
       merged.category = form.category.trim()
       merged.tags = form.tagsText.trim()
       merged.isSticky = form.isSticky
-      merged._status = form.status
+      // Tanggal di masa depan = jadwalkan terbit otomatis (simpan sebagai draf),
+      // walau artikel sudah pernah terbit; versi live tetap tayang sampai jadwal tiba.
+      merged._status = future ? 'draft' : form.status
       merged._expectedUpdatedAt = current?.updatedAt
-      const { ok, json } = await fetchJson(`/api/articles/${doc.id}`, {
+      const endpoint = future ? `/api/articles/${doc.id}?draft=true` : `/api/articles/${doc.id}`
+      const { ok, json } = await fetchJson(endpoint, {
         method: 'PATCH',
         body: JSON.stringify(merged),
       })
       if (!ok) throw new Error(parseApiError(json, 'Gagal menyimpan Edit Cepat.'))
       setEditingId(null)
       setForm(null)
-      setNotice(`Artikel "${merged.title}" berhasil diperbarui.`)
+      setNotice(
+        future
+          ? `Artikel "${merged.title}" dijadwalkan terbit pada ${formatScheduleTimeWIB(pubDate.toISOString())}.`
+          : `Artikel "${merged.title}" berhasil diperbarui.`,
+      )
       await reload()
     } catch (err: any) {
       setError(err?.message || 'Gagal menyimpan Edit Cepat.')
@@ -793,7 +808,7 @@ export const ArticleListView: React.FC = () => {
               <th style={{ width: 170 }}>Penulis</th>
               <th style={{ width: 170 }}>Kategori</th>
               <th style={{ width: 220 }}>Tag</th>
-              <th style={{ width: 200 }}>Tanggal</th>
+              <th style={{ width: 220 }}>Tanggal Terbit</th>
             </tr>
           </thead>
           <tbody>
@@ -911,10 +926,11 @@ export const ArticleListView: React.FC = () => {
                       </div>
                     </td>
                     <td>
-                      <div>{statusInfo.label}</div>
+                      <div style={{ fontWeight: 600 }}>
+                        {doc.pubDate ? formatScheduleTimeWIB(doc.pubDate) : '—'}
+                      </div>
                       {statusInfo.detail ? <div className="kala-muted">{statusInfo.detail}</div> : null}
-                      <div className="kala-muted">Terakhir Diubah</div>
-                      <div>{formatModified(doc.updatedAt)}</div>
+                      <div className="kala-muted">Diperbarui {formatModified(doc.updatedAt)}</div>
                     </td>
                   </tr>
                   {isEditing && form ? (
@@ -942,7 +958,7 @@ export const ArticleListView: React.FC = () => {
                               />
                             </div>
                             <div className="field">
-                              <label htmlFor={`qe-date-${id}`}>Tanggal</label>
+                              <label htmlFor={`qe-date-${id}`}>Tanggal Terbit</label>
                               <input
                                 id={`qe-date-${id}`}
                                 type="datetime-local"
@@ -950,6 +966,13 @@ export const ArticleListView: React.FC = () => {
                                 value={form.pubDateLocal}
                                 onChange={(e) => setForm({ ...form, pubDateLocal: e.target.value })}
                               />
+                              <div className="hint">
+                                {isFuturePublishDate(parsePublishDate(form.pubDateLocal))
+                                  ? `Dijadwalkan terbit otomatis pada ${formatScheduleTimeWIB(
+                                      parsePublishDate(form.pubDateLocal)!.toISOString(),
+                                    )}.`
+                                  : 'Tanggal sekarang/lampau: terbit mengikuti status yang dipilih.'}
+                              </div>
                             </div>
                           </div>
                           <div>
@@ -985,17 +1008,44 @@ export const ArticleListView: React.FC = () => {
                             </div>
                             <div className="field">
                               <label htmlFor={`qe-status-${id}`}>Status</label>
-                              <select
-                                id={`qe-status-${id}`}
-                                value={form.status}
-                                onChange={(e) => setForm({ ...form, status: e.target.value as 'draft' | 'published' })}
-                              >
-                                <option value="draft">Draf</option>
-                                <option value="published">Terbit</option>
-                              </select>
-                              {statusInfo.isScheduled ? (
-                                <div className="hint">Mengubah status manual akan membatalkan jadwal tertunda.</div>
-                              ) : null}
+                              {isFuturePublishDate(parsePublishDate(form.pubDateLocal)) ? (
+                                <>
+                                  <div
+                                    id={`qe-status-${id}`}
+                                    role="status"
+                                    style={{
+                                      padding: '7px 10px',
+                                      borderRadius: 4,
+                                      border: '1px solid var(--kala-warning-border)',
+                                      background: 'var(--kala-warning-surface)',
+                                      color: 'var(--kala-warning-text)',
+                                      fontSize: 13,
+                                      fontWeight: 600,
+                                    }}
+                                  >
+                                    Terjadwal otomatis
+                                  </div>
+                                  <div className="hint">
+                                    Tanggal di masa depan menentukan jadwal terbit. Tidak perlu pilih status manual.
+                                  </div>
+                                </>
+                              ) : (
+                                <>
+                                  <select
+                                    id={`qe-status-${id}`}
+                                    value={form.status}
+                                    onChange={(e) => setForm({ ...form, status: e.target.value as 'draft' | 'published' })}
+                                  >
+                                    <option value="draft">Draf</option>
+                                    <option value="published">Terbit</option>
+                                  </select>
+                                  {statusInfo.isScheduled ? (
+                                    <div className="hint">
+                                      Mengubah Tanggal Terbit ke waktu lampau akan membatalkan jadwal tertunda.
+                                    </div>
+                                  ) : null}
+                                </>
+                              )}
                             </div>
                             <label>
                               <input
