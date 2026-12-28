@@ -1,0 +1,315 @@
+---
+/**
+ * Shell editor pelanggan Undangan Digital Kala (Fase 3, SSR):
+ *   GET /undangan/edit#<token>
+ *
+ * - `prerender = false`; HTML awal TIDAK memuat token maupun data undangan.
+ * - Token dibaca JS dari `location.hash` lalu dikirim hanya lewat header
+ *   `Authorization: Bearer <token>` ke `/undangan/api/editor/*` (same-origin).
+ * - Header keamanan/CSP/no-store dipasang middleware (`editorHeaders`).
+ */
+export const prerender = false;
+
+import EditorLayout from '../../layouts/EditorLayout.astro';
+import { resolveMediaBase } from '../../lib/invitations/url';
+
+const runtimeEnv = ((Astro.locals as any)?.runtime?.env) || undefined;
+const mediaBase = resolveMediaBase(runtimeEnv);
+---
+
+<EditorLayout title="Edit Undangan — Kala" mediaBase={mediaBase}>
+  <main class="editor-shell">
+    <header class="editor-header">
+      <img
+        class="editor-logo"
+        src="/images/logo-kala.png"
+        alt="Kala Moms and Baby Spa"
+        width="150"
+        height="48"
+      />
+      <h1 class="editor-heading">Edit Undangan</h1>
+      <p class="editor-subheading">Undangan Digital Kala</p>
+    </header>
+
+    <p id="editor-loading" class="editor-notice" role="status">Memeriksa link edit…</p>
+
+    <section id="editor-invalid" class="editor-card editor-notice-card" hidden aria-live="polite">
+      <h2 class="editor-card__title">Link edit tidak berlaku</h2>
+      <p class="editor-text">
+        Link edit tidak berlaku. Periksa kembali tautan yang Anda terima atau hubungi admin Kala
+        untuk mendapatkan link baru.
+      </p>
+    </section>
+
+    <section id="editor-load-error" class="editor-card editor-notice-card" hidden aria-live="polite">
+      <h2 class="editor-card__title">Gagal memuat undangan</h2>
+      <p id="editor-load-error-text" class="editor-text">
+        Terjadi kesalahan saat memuat data undangan.
+      </p>
+      <button id="btn-retry-load" class="editor-button editor-button--secondary" type="button">
+        Coba lagi
+      </button>
+    </section>
+
+    <div id="editor-app" hidden>
+      <p id="editor-error-banner" class="editor-error-banner" role="alert" hidden></p>
+
+      <section class="editor-card editor-status-card" aria-label="Status undangan">
+        <p class="editor-status">Status: <strong id="editor-status-badge">Draft</strong></p>
+        <p id="editor-purge-info" class="editor-meta" hidden></p>
+        <p id="editor-draft-info" class="editor-meta" hidden></p>
+      </section>
+
+      <form id="editor-form" class="editor-card" novalidate>
+        <fieldset class="editor-fieldset">
+          <legend class="editor-legend">Informasi Acara</legend>
+
+          <div class="editor-field">
+            <label for="field-template">Template</label>
+            <select id="field-template" name="template_id">
+              <option value="kala-01">Kala 01 — Klasik Lembut</option>
+            </select>
+            <p class="editor-field__error" data-error-for="template_id" role="alert"></p>
+          </div>
+
+          <div class="editor-field">
+            <label for="field-event-title">Judul acara</label>
+            <input
+              id="field-event-title"
+              name="event_title"
+              type="text"
+              maxlength="120"
+              autocomplete="off"
+              placeholder="Selamat Ulang Tahun Aisyah ke-1"
+            />
+            <p class="editor-hint">Maksimal 120 karakter. Wajib diisi sebelum publish.</p>
+            <p class="editor-field__error" data-error-for="event_title" role="alert"></p>
+          </div>
+
+          <div class="editor-field">
+            <label for="field-celebrated-name">Nama yang dirayakan</label>
+            <input
+              id="field-celebrated-name"
+              name="celebrated_name"
+              type="text"
+              maxlength="80"
+              autocomplete="off"
+              placeholder="Aisyah Putri"
+            />
+            <p class="editor-hint">Maksimal 80 karakter. Wajib diisi sebelum publish.</p>
+            <p class="editor-field__error" data-error-for="celebrated_name" role="alert"></p>
+          </div>
+
+          <div class="editor-field">
+            <label for="field-event-date">Tanggal acara</label>
+            <input id="field-event-date" name="event_date" type="date" />
+            <p class="editor-hint">
+              Wajib diisi dan tidak boleh tanggal yang sudah lewat (WIB) saat publish.
+            </p>
+            <p class="editor-field__error" data-error-for="event_date" role="alert"></p>
+          </div>
+
+          <div class="editor-field">
+            <label for="field-event-time">Jam acara (opsional)</label>
+            <input id="field-event-time" name="event_time" type="time" />
+            <p class="editor-hint">Opsional. Format 24 jam, contoh 09.30.</p>
+            <p class="editor-field__error" data-error-for="event_time" role="alert"></p>
+          </div>
+
+          <div class="editor-field">
+            <label for="field-location-name">Nama lokasi</label>
+            <input
+              id="field-location-name"
+              name="location_name"
+              type="text"
+              maxlength="120"
+              autocomplete="off"
+              placeholder="Rumah Keluarga, Jl. Contoh No. 1, Surabaya"
+            />
+            <p class="editor-hint">Maksimal 120 karakter. Wajib diisi sebelum publish.</p>
+            <p class="editor-field__error" data-error-for="location_name" role="alert"></p>
+          </div>
+
+          <div class="editor-field">
+            <label for="field-maps-url">Link Google Maps</label>
+            <input
+              id="field-maps-url"
+              name="maps_url"
+              type="url"
+              maxlength="1000"
+              inputmode="url"
+              autocomplete="off"
+              placeholder="https://maps.app.goo.gl/contoh"
+            />
+            <p class="editor-hint">
+              Harus diawali https:// dari domain Google Maps (maps.app.goo.gl, goo.gl, maps.google.*,
+              atau google.*/maps).
+            </p>
+            <p class="editor-field__error" data-error-for="maps_url" role="alert"></p>
+          </div>
+
+          <div class="editor-field">
+            <label for="field-opening-text">Teks pembuka</label>
+            <textarea
+              id="field-opening-text"
+              name="opening_text"
+              maxlength="1000"
+              rows="4"
+              placeholder="Teks pembuka undangan"
+            ></textarea>
+            <p class="editor-hint">Maksimal 1000 karakter. Teks polos tanpa HTML.</p>
+            <p class="editor-field__error" data-error-for="opening_text" role="alert"></p>
+          </div>
+
+          <div class="editor-field">
+            <label for="field-greeting-text">Teks ucapan / doa</label>
+            <textarea
+              id="field-greeting-text"
+              name="greeting_text"
+              maxlength="1000"
+              rows="4"
+              placeholder="Ucapan atau doa untuk acara"
+            ></textarea>
+            <p class="editor-hint">Maksimal 1000 karakter. Teks polos tanpa HTML.</p>
+            <p class="editor-field__error" data-error-for="greeting_text" role="alert"></p>
+          </div>
+
+          <div class="editor-field">
+            <label for="field-closing-text">Teks penutup</label>
+            <textarea
+              id="field-closing-text"
+              name="closing_text"
+              maxlength="1000"
+              rows="4"
+              placeholder="Teks penutup undangan"
+            ></textarea>
+            <p class="editor-hint">Maksimal 1000 karakter. Teks polos tanpa HTML.</p>
+            <p class="editor-field__error" data-error-for="closing_text" role="alert"></p>
+          </div>
+        </fieldset>
+
+        <div class="editor-actions">
+          <button id="btn-save-draft" class="editor-button editor-button--secondary" type="button">
+            Simpan draft
+          </button>
+          <button id="btn-publish" class="editor-button" type="button">Publish</button>
+          <button
+            id="btn-preview"
+            class="editor-button editor-button--ghost"
+            type="button"
+            aria-expanded="false"
+            aria-controls="preview-panel"
+          >
+            Pratinjau
+          </button>
+        </div>
+
+        <div class="editor-public-link">
+          <p id="link-public-note" class="editor-hint">
+            Publish undangan untuk membuka halaman publik.
+          </p>
+          <a
+            id="link-public"
+            class="editor-button editor-button--ghost"
+            target="_blank"
+            rel="noopener noreferrer"
+            hidden
+          >
+            Buka halaman publik
+          </a>
+        </div>
+      </form>
+
+      <section class="editor-card" aria-labelledby="photos-title">
+        <h2 id="photos-title" class="editor-card__title">Foto Undangan</h2>
+        <p class="editor-hint">
+          Maksimal 3 foto. Format JPG, PNG, atau WebP. Foto dikompres otomatis (WebP, sisi
+          terpanjang 1600 px); ukuran maksimal 5 MB per foto setelah kompresi.
+        </p>
+        <div id="photos-list" class="editor-photos"></div>
+        <div class="editor-photo-upload">
+          <label class="editor-label" for="photo-input">Tambah foto</label>
+          <input
+            id="photo-input"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+          />
+          <p id="photo-progress" class="editor-hint" role="status"></p>
+          <p id="photo-error" class="editor-field__error" role="alert"></p>
+        </div>
+      </section>
+
+      <section class="editor-card" aria-labelledby="rsvp-recap-title">
+        <h2 id="rsvp-recap-title" class="editor-card__title">Rekap RSVP</h2>
+        <p class="editor-hint">
+          Daftar RSVP tamu untuk undangan ini. Menghapus entri bersifat permanen dan langsung
+          menghilangkannya dari halaman publik.
+        </p>
+        <div class="editor-rsvp-counts" aria-label="Jumlah RSVP">
+          <p class="editor-rsvp-count">
+            Hadir: <strong id="rsvp-count-hadir">0</strong>
+          </p>
+          <p class="editor-rsvp-count">
+            Tidak Hadir: <strong id="rsvp-count-tidak-hadir">0</strong>
+          </p>
+          <p class="editor-rsvp-count">
+            Total: <strong id="rsvp-count-total">0</strong>
+          </p>
+        </div>
+        <p id="rsvp-recap-status" class="editor-hint" role="status" aria-live="polite"></p>
+        <div id="rsvp-recap-list" class="editor-rsvp-list"></div>
+      </section>
+
+      <section id="preview-panel" class="editor-card" hidden aria-labelledby="preview-title">
+        <h2 id="preview-title" class="editor-card__title">Pratinjau Undangan</h2>
+        <p class="editor-hint">
+          Pratinjau ringkas dari data formulir. Halaman tamu sebenarnya tampil setelah undangan
+          dipublikasikan.
+        </p>
+        <div id="preview-content" class="editor-preview"></div>
+      </section>
+
+      <section class="editor-card" aria-labelledby="guest-title">
+        <h2 id="guest-title" class="editor-card__title">Link untuk Tamu</h2>
+        <p class="editor-hint">
+          Ketik nama tamu untuk membuat link personal. Nama tamu tidak disimpan.
+        </p>
+        <label class="editor-label" for="guest-name">Nama tamu</label>
+        <input
+          id="guest-name"
+          type="text"
+          maxlength="60"
+          autocomplete="off"
+          placeholder="Contoh: Budi Santoso"
+        />
+        <div id="guest-link-row" hidden>
+          <label class="editor-label" for="guest-link-input">Link tamu</label>
+          <div class="editor-copy-row">
+            <input id="guest-link-input" type="text" readonly />
+            <button id="guest-copy-btn" class="editor-button editor-button--secondary" type="button">
+              Salin
+            </button>
+          </div>
+        </div>
+        <label class="editor-label" for="base-link-input">Link undangan</label>
+        <div class="editor-copy-row">
+          <input id="base-link-input" type="text" readonly />
+          <button id="base-copy-btn" class="editor-button editor-button--secondary" type="button">
+            Salin
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <div id="editor-toast" class="editor-toast" role="status" aria-live="polite" hidden></div>
+  </main>
+
+  <noscript>
+    <p class="editor-notice">Aktifkan JavaScript untuk menggunakan editor undangan ini.</p>
+  </noscript>
+
+  <script>
+    import '../../scripts/undangan-editor';
+  </script>
+</EditorLayout>

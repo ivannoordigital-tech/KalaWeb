@@ -1,0 +1,17 @@
+# Font self-host — Undangan Digital Kala
+
+Font di folder ini dipakai oleh halaman `/undangan/*` melalui `src/styles/invitation.css`.
+Tidak ada permintaan ke Google Fonts saat runtime.
+
+| File | Font | Lisensi | Sumber unduhan |
+|---|---|---|---|
+| `fredoka-latin.woff2`, `fredoka-latin-ext.woff2` | Fredoka (variable, 300–700) | SIL Open Font License 1.1 (`OFL-Fredoka.txt`) | Google Fonts CSS API v2 (`fonts.googleapis.com/css2?family=Fredoka:wght@600;700`), file WOFF2 dari `fonts.gstatic.com` (subset latin & latin-ext) |
+| `nunito-latin.woff2`, `nunito-latin-ext.woff2` | Nunito (variable, 200–1000) | SIL Open Font License 1.1 (`OFL-Nunito.txt`) | Google Fonts CSS API v2 (`fonts.googleapis.com/css2?family=Nunito:wght@400;600;700`), file WOFF2 dari `fonts.gstatic.com` (subset latin & latin-ext) |
+
+Tanggal unduh: 2026-12-27.
+
+Catatan:
+- Lisensi OFL disertakan apa adanya di `OFL-Fredoka.txt` dan `OFL-Nunito.txt`.
+- Halaman undangan hanya memuat file dari origin sendiri (`/fonts/...`), sesuai CSP `font-src 'self'`.
+- File latin di-`preload` pada `InvitationLayout.astro`; latin-ext dimuat otomatis oleh browser bila teks memakai diakritik.
+- Untuk memperbarui font: unduh ulang WOFF2 dari Google Fonts (atau rilis upstream), ganti nama file di sini, perbarui `@font-face` di `src/styles/invitation.css` dan daftar `preload` di layout, lalu jalankan ulang test/build.

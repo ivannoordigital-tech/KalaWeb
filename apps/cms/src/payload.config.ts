@@ -24,6 +24,10 @@ import { HelpCenter } from './collections/HelpCenter'
 import { Deployments } from './collections/Deployments'
 import { Sites } from './collections/Sites'
 import { SiteHomeSettings } from './collections/SiteHomeSettings'
+import { Invitations } from './collections/Invitations'
+import { InvitationRsvps } from './collections/InvitationRsvps'
+import { InvitationTombstones } from './collections/InvitationTombstones'
+import { InvitationAuditLogs } from './collections/InvitationAuditLogs'
 import { SiteSettings } from './globals/SiteSettings'
 import { migrations } from './migrations'
 import { getDeployStatus, fetchRealCloudflareDeployStatus } from './utilities/triggerDeployHook'
@@ -31,6 +35,12 @@ import { getUserRole } from './access/roles'
 import { validatePageBuilderDoc, validateArticleDoc, type ValidationResult } from './utilities/pageBuilderValidators'
 import { previewEndpoints } from './endpoints/preview'
 import { operationsEndpoints } from './endpoints/operations'
+import { invitationsAdminEndpoints } from './endpoints/invitationsAdmin'
+import { invitationsInternalEndpoints } from './endpoints/invitationsInternal'
+import { invitationsEditorMediaEndpoints } from './endpoints/invitationsEditorMedia'
+import { invitationsRsvpEndpoints } from './endpoints/invitationsRsvp'
+import { invitationsCronEndpoints } from './endpoints/invitationsCron'
+import { invitationsCounterEndpoints } from './endpoints/invitationsCounter'
 import { s3Storage } from '@payloadcms/storage-s3'
 
 // MED-002: Cloudflare R2 Storage Adapter configuration
@@ -147,6 +157,12 @@ export default buildConfig({
   endpoints: [
     ...previewEndpoints,
     ...operationsEndpoints,
+    ...invitationsAdminEndpoints,
+    ...invitationsInternalEndpoints,
+    ...invitationsEditorMediaEndpoints,
+    ...invitationsRsvpEndpoints,
+    ...invitationsCounterEndpoints,
+    ...invitationsCronEndpoints,
     // ED-002: Endpoint validasi dry-run untuk UI & agent tanpa menyimpan ke database
     {
       path: '/validate',
@@ -373,6 +389,12 @@ export default buildConfig({
     Redirects,
     HelpCenter,
     Users,
+
+    // 5. Undangan Digital Kala
+    Invitations,
+    InvitationRsvps,
+    InvitationTombstones,
+    InvitationAuditLogs,
   ],
   globals: [SiteSettings],
   i18n: {

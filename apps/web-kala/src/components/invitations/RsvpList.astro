@@ -1,0 +1,46 @@
+---
+/**
+ * Daftar RSVP publik Undangan Digital Kala (Fase 4).
+ * Semua output memakai ekspresi Astro (auto-escape), tanpa injeksi HTML mentah.
+ * Tidak menampilkan id internal/consent_at/IP; nama tamu URL tidak pernah ikut.
+ */
+import type { InvitationViewRsvp } from '../../lib/invitations/view';
+
+interface Props {
+  rsvps: InvitationViewRsvp[];
+}
+
+const { rsvps } = Astro.props;
+const items = Array.isArray(rsvps) ? rsvps : [];
+---
+
+<div id="rsvp-list" class="rsvp-list" aria-live="polite">
+  <h3 class="rsvp-list__title">
+    Daftar RSVP{items.length > 0 ? ` (${items.length})` : ''}
+  </h3>
+  {items.length === 0 ? (
+    <p class="rsvp-empty">Belum ada RSVP.</p>
+  ) : (
+    <ul class="rsvp-list__items">
+      {items.map((rsvp) => (
+        <li class="rsvp-item">
+          <div class="rsvp-item__head">
+            <p class="rsvp-item__name">{rsvp.name}</p>
+            <span
+              class:list={[
+                'rsvp-item__badge',
+                rsvp.attendance === 'hadir'
+                  ? 'rsvp-item__badge--hadir'
+                  : 'rsvp-item__badge--tidak',
+              ]}
+            >
+              {rsvp.attendanceLabel}
+            </span>
+          </div>
+          {rsvp.message && <p class="rsvp-item__message">{rsvp.message}</p>}
+          {rsvp.dateText && <p class="rsvp-item__date">{rsvp.dateText}</p>}
+        </li>
+      ))}
+    </ul>
+  )}
+</div>

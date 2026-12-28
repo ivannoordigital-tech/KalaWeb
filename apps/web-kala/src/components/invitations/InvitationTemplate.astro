@@ -1,0 +1,130 @@
+---
+/**
+ * Template undangan `kala-01` (halaman publik SSR).
+ * Semua teks dari CMS/tamu dirender lewat ekspresi Astro (auto-escape);
+ * tanpa injeksi HTML mentah, tanpa script/inline style.
+ */
+import type { InvitationViewModel } from '../../lib/invitations/view';
+import RsvpForm from './RsvpForm.astro';
+import RsvpList from './RsvpList.astro';
+
+interface Props {
+  view: InvitationViewModel;
+  turnstileSiteKey?: string;
+}
+
+const { view, turnstileSiteKey = '' } = Astro.props;
+const galleryPhotos = view.photos.slice(1, 3);
+---
+
+<article class="inv">
+  <header class="inv-hero">
+    {view.heroPhoto ? (
+      <img
+        class="inv-hero__img"
+        src={view.heroPhoto.src}
+        alt={view.heroPhoto.alt}
+        loading="eager"
+        fetchpriority="high"
+        decoding="async"
+      />
+    ) : (
+      <img
+        class="inv-hero__img inv-hero__img--fallback"
+        src={view.fallbackPhoto.src}
+        alt={view.fallbackPhoto.alt}
+        loading="eager"
+        fetchpriority="high"
+        decoding="async"
+      />
+    )}
+    <div class="inv-hero__overlay">
+      <p class="inv-hero__eyebrow">Undangan Digital</p>
+      <h1 class="inv-hero__title">{view.title}</h1>
+      {view.celebratedName && <p class="inv-hero__names">{view.celebratedName}</p>}
+      <p class="inv-hero__greeting">{view.greetingLine}</p>
+    </div>
+  </header>
+
+  <div class="inv-content">
+    {view.openingText && (
+      <section class="inv-card inv-section inv-opening">
+        <p class="inv-text inv-text--preline">{view.openingText}</p>
+      </section>
+    )}
+
+    <section class="inv-card inv-section inv-event" aria-labelledby="inv-event-title">
+      <h2 id="inv-event-title" class="inv-section__title">Detail Acara</h2>
+      <dl class="inv-details">
+        {view.dateText && (
+          <div class="inv-details__row">
+            <dt>Tanggal</dt>
+            <dd>{view.dateText}</dd>
+          </div>
+        )}
+        {view.timeText && (
+          <div class="inv-details__row">
+            <dt>Waktu</dt>
+            <dd>{view.timeText}</dd>
+          </div>
+        )}
+        {view.locationName && (
+          <div class="inv-details__row">
+            <dt>Lokasi</dt>
+            <dd>{view.locationName}</dd>
+          </div>
+        )}
+      </dl>
+      {view.mapsUrl && (
+        <a class="inv-button" href={view.mapsUrl} target="_blank" rel="noopener noreferrer">
+          Buka Lokasi
+        </a>
+      )}
+    </section>
+
+    {view.greetingText && (
+      <section class="inv-card inv-section inv-greeting">
+        <h2 class="inv-section__title">Ucapan &amp; Doa</h2>
+        <p class="inv-text inv-text--quote inv-text--preline">{view.greetingText}</p>
+      </section>
+    )}
+
+    {galleryPhotos.length > 0 && (
+      <section class="inv-card inv-section inv-gallery" aria-labelledby="inv-gallery-title">
+        <h2 id="inv-gallery-title" class="inv-section__title">Galeri</h2>
+        <div class="inv-gallery__grid">
+          {galleryPhotos.map((photo) => (
+            <figure class="inv-gallery__item">
+              <img src={photo.src} alt={photo.alt} loading="lazy" decoding="async" />
+            </figure>
+          ))}
+        </div>
+      </section>
+    )}
+
+    {view.closingText && (
+      <section class="inv-card inv-section inv-closing">
+        <p class="inv-text inv-text--preline">{view.closingText}</p>
+      </section>
+    )}
+
+    <section class="inv-card inv-section inv-rsvp" aria-labelledby="inv-rsvp-title">
+      <h2 id="inv-rsvp-title" class="inv-section__title">RSVP &amp; Ucapan</h2>
+      {view.customerSlug && (
+        <RsvpForm
+          slug={view.customerSlug}
+          purgeDateText={view.purgeDateText}
+          turnstileSiteKey={turnstileSiteKey}
+        />
+      )}
+      <RsvpList rsvps={view.rsvps} />
+    </section>
+  </div>
+
+  <footer class="inv-footer">
+    <p class="inv-footer__credit">Undangan digital oleh Kala</p>
+    <a class="inv-footer__cta" href={view.ctaClickPath} target="_blank" rel="noopener noreferrer">
+      Kunjungi Kala Moms and Baby Spa
+    </a>
+  </footer>
+</article>

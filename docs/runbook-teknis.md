@@ -16,14 +16,14 @@ Dokumen panduan operasional teknis, pemulihan bencana (disaster recovery), rotas
                              │
                   ┌──────────┴──────────┐
                   ▼                     ▼
-          [PostgreSQL DB]       [Cloudflare R2]
-          (kala_cms_db)         (Media & Aset Gambar)
+          [PostgreSQL DB]       [Disk VPS: media]  (R2 opsional global)
+          (kala_cms_db)         (volume cms_media / R2 bila env lengkap)
 ```
 
 - **Frontend:** Astro 5 SSG di Cloudflare Pages / Workers.
 - **CMS:** Payload CMS 3.x (Next.js 15) di VPS Linux via Docker (`kala-cms-app`).
 - **Database:** PostgreSQL di VPS (`kala_cms_db` dengan user `kala_cms_user`).
-- **Media Storage:** Cloudflare R2 via S3 Storage Adapter.
+- **Media Storage:** Cloudflare R2 via S3 Storage Adapter **hanya bila keempat env `R2_*` lengkap** (global untuk media situs). **Foto Undangan Digital Kala memakai disk VPS** (`apps/cms/public/media` / volume Docker `cms_media`); `payload.config.ts` tidak diubah agar R2 situs lama tetap berfungsi bila dikonfigurasi. Verifikasi topologi aktual lewat `GET /api/invitations/internal/health` → `mediaStorage` harus `local` di produksi (bila `r2`, jangan aktifkan undangan sebelum env diubah / objek R2 dipastikan terhapus).
 - **Deploy Trigger:** Debounced Deploy Hook (60s cooldown, 2.5s DB safety delay).
 
 ---
@@ -42,6 +42,38 @@ Karakteristik:
   ```bash
   # crontab -e
   0 2 * * * /var/www/kalaweb/apps/cms/scripts/backup-postgres.sh >> /var/log/kala-backup.log 2>&1
+  ```
+
+### 2.1b Backup Media (Volume Docker `cms_media` / `apps/cms/public/media`) - Fase 5
+
+Foto Undangan Digital Kala disimpan di disk VPS melalui volume Docker `cms_media`
+(mount ke `/app/public/media` di container CMS), **bukan R2** sesuai keputusan produk.
+Helper hapus membaca `INVITATION_MEDIA_DIR` (mis. `/app/public/media`) sebelum fallback
+relatif `apps/cms/public/media`; bila env R2 global ternyata lengkap, penghapusan objek R2
+dilakukan best-effort (original + `thumbnail` + `hero` + versi) dan health melaporkan
+`mediaStorage: 'r2'`. Cek `GET /api/invitations/internal/health` setelah deploy: harus
+`mediaStorage: 'local'`; bila `'r2'`, ubah env R2 untuk undangan / pastikan objek R2
+dihapus operator sebelum undangan diaktifkan. Backup memakai:
+
+`apps/cms/scripts/backup-media.sh`
+
+- Sumber: volume Docker `cms_media` (`docker run --rm -v cms_media:/data:ro ... alpine tar`),
+  fallback folder `apps/cms/public/media` bila Docker/volume tidak tersedia.
+- Tujuan default: `/var/backups/kala-media/kala_media_YYYYMMDD_HHMMSS.tar.gz`.
+- Retensi: **≤30 hari** (`RETENTION_DAYS=30`, `find ... -mtime +30 -delete`).
+- Opsional unggah R2/S3 hanya bila `aws` CLI + `R2_BUCKET_NAME`/`R2_ENDPOINT_URL` diset;
+  pasang lifecycle bucket maksimal 30 hari agar salinan lama ikut terhapus.
+- Jadwal yang disarankan (setelah backup Postgres):
+  ```bash
+  # crontab -e
+  15 2 * * * /opt/kalaweb/apps/cms/scripts/backup-media.sh >> /var/log/kala-backup.log 2>&1
+  ```
+- Restore media (disaster recovery):
+  ```bash
+  docker run --rm -v cms_media:/data -v /var/backups/kala-media:/backup alpine \
+    sh -c "tar xzf /backup/kala_media_YYYYMMDD_HHMMSS.tar.gz -C /data"
+  # lalu jalankan purge ulang (lihat docs/runbook-undangan.md) karena backup dapat
+  # memuat data undangan yang sudah dihapus.
   ```
 
 ### 2.2 Prosedur Restore Database (Uji Terverifikasi)
@@ -74,10 +106,15 @@ Sebelum melakukan rilis kode, migrasi skema database, atau perubahan konfigurasi
    TIMESTAMP=$(date +%Y%m%d_%H%M%S)
    docker exec -t kala-postgres pg_dump -U kala_cms_user -d kala_cms_db | gzip > /var/backups/kala-postgres/pre_release_${TIMESTAMP}.sql.gz
    ```
-2. **Backup Media & Uploads Lokal:**
+2. **Backup Media & Uploads Lokal (volume Docker `cms_media`):**
    ```bash
-   tar -czf /var/backups/kala-media/media_pre_release_${TIMESTAMP}.tar.gz -C /var/www/kalaweb/apps/cms/public/media .
+   # Volume Docker cms_media adalah sumber kebenaran (bukan path host lama).
+   docker run --rm -v cms_media:/data:ro -v /var/backups/kala-media:/backup alpine \
+     tar czf /backup/media_pre_release_${TIMESTAMP}.tar.gz -C /data .
+   # Bila container tidak memakai volume (dev), fallback path host:
+   # tar -czf /var/backups/kala-media/media_pre_release_${TIMESTAMP}.tar.gz -C /opt/kalaweb/apps/cms/public/media .
    ```
+   Retensi backup media ≤30 hari (`apps/cms/scripts/backup-media.sh`).
 3. **Uji Simulasi Restore di Staging:**
    - Jalankan restore dump snapshot ke container DB staging (`kala_cms_staging_db`).
    - Pastikan count tabel `articles`, `services`, `pages`, `users`, `testimonials` cocok 100%.
@@ -300,3 +337,47 @@ npm run screenshot:sales           # screenshot manual desktop + mobile
 - [ ] `audit:media:pages` lulus pada 50 halaman teratas.
 - [ ] `test:visual:sales` lulus desktop + mobile.
 - [ ] Dashboard CMS tidak menampilkan menu Landing Page legacy.
+
+---
+
+## 10. Undangan Digital Kala (Fase 1-5)
+
+Fitur undangan digital Kala terintegrasi di CMS (`apps/cms`) dan situs (`apps/web-kala`),
+mengikuti `docs/plans/PRD_UNDANGAN_DIGITAL_KALA_2026-12-27.md` & rencana implementasi.
+Runbook operasional lengkap ada di **`docs/runbook-undangan.md`** (arsitektur, env,
+systemd purge, backup media `cms_media`, rotasi secret/pepper, troubleshooting, checklist rilis).
+
+Ringkasan operasional:
+
+- **Data**: koleksi `invitations`, `invitation-rsvps`, `invitation-tombstones`,
+  `invitation-audit-logs` (migrasi `apps/cms/src/migrations/20261227_120000_add_invitations.ts`).
+- **Media**: foto di disk VPS (`apps/cms/public/media` = volume Docker `cms_media`;
+  override `INVITATION_MEDIA_DIR` mis. `/app/public/media`); hapus foto menghapus original +
+  `thumbnail` + `hero` + cache CDN, termasuk media pustaka yang ditautkan admin lewat
+  `invitation.photos` (kepemilikan `media.invitation` diambil saat attach; purge menghapus
+  gabungan `photos` + query `media.invitation`, diduplikasi). Health internal melaporkan
+  `mediaStorage: 'local' | 'r2'` (harus `local` di produksi; bila `r2`, objek R2 dihapus
+  best-effort oleh helper dan operator memverifikasi). R2 global situs lama tidak diubah.
+- **Purge otomatis**: systemd timer VPS 02:00 WIB memanggil endpoint internal
+  `POST /api/invitations/internal/purge` (Bearer `INVITATION_CRON_SECRET`) — draft 30 hari,
+  published `purge_at` (event_date + 60 hari WIB), orphan media, audit >90 hari; tombstone
+  untuk undangan yang pernah publish; slug terkunci & URL publik 410.
+- **Backup**: Postgres (`backup-postgres.sh`) dan media (`backup-media.sh`, volume Docker
+  `cms_media`) retensi ≤30 hari; restore hanya disaster recovery lalu jalankan purge ulang.
+  Access log/Caddy/Docker dirotasi ≤30 hari (langkah operasional di runbook undangan).
+- **Counter/analytics**: counter batch same-origin (view + klik footer via `/undangan/klik/<slug>`),
+  flush berkala ke `POST /api/invitations/public/counter`, tanpa tracker pihak ketiga, tanpa
+  IP/cookie, dan tanpa `UPDATE` DB per view. Counter terhapus bersama undangan saat purge.
+- **Cache & purge**: URL tamu `/undangan/<slug>/<tamu>` `Cache-Control: no-store`; halaman
+  dasar `/undangan/<slug>` cache publik pendek + purge URL. Endpoint purge mengembalikan HTTP
+  500 bila `failures > 0` (dry-run tetap 200) sehingga systemd/alert menandai job gagal.
+- **Aturan pelanggan**: tanggal acara lampau ditolak untuk pelanggan termasuk saat draft
+  (draft tetap boleh tanpa tanggal); admin tetap bebas mengedit. Ucapan RSVP berisi tautan
+  ditolak 400 di server & klien.
+- **Pengujian**: `npm run test:invitations:phase1..phase5 --workspace=cms-kala`,
+  `npm run test:invitations:web`, `npm run test:role --workspace=cms-kala`,
+  `npm run test:htmlblock-layout`, `npm run build --workspace=web-kala`,
+  `npx tsc --noEmit -p apps/cms/tsconfig.json`, E2E `tests/e2e/undangan.spec.ts` (opt-in env).
+- **Privasi**: halaman undangan/editor tanpa tracker global/`BaseLayout`; draf teks
+  kebijakan privasi ada di `docs/undangan-kebijakan-privasi-draft.md` (admin yang publish
+  ke halaman CMS `/kebijakan-privasi`).

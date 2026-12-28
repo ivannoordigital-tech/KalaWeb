@@ -1,0 +1,112 @@
+---
+/**
+ * Form RSVP publik Undangan Digital Kala (Fase 4).
+ * Semua teks dari CMS/props dirender lewat ekspresi Astro (auto-escape);
+ * tanpa injeksi HTML mentah, tanpa inline style/script handler.
+ * Script submit dibundel Astro (`src/scripts/undangan-rsvp.ts`) dan lolos CSP `script-src 'self'`.
+ * Turnstile hanya dimuat bila `PUBLIC_TURNSTILE_SITE_KEY` runtime tersedia.
+ */
+interface Props {
+  slug: string;
+  purgeDateText: string;
+  turnstileSiteKey?: string;
+}
+
+const { slug, purgeDateText, turnstileSiteKey = '' } = Astro.props;
+const safeSiteKey = /^[A-Za-z0-9_-]{1,128}$/.test(String(turnstileSiteKey || ''))
+  ? String(turnstileSiteKey)
+  : '';
+const deadline = String(purgeDateText || '').trim() || 'tanggal yang ditentukan';
+---
+
+<form
+  id="rsvp-form"
+  class="rsvp-form"
+  method="post"
+  action="/undangan/api/rsvp"
+  novalidate
+  data-slug={slug}
+>
+  <input type="hidden" name="slug" value={slug} />
+
+  <div class="rsvp-field">
+    <label for="rsvp-name">Nama</label>
+    <input
+      id="rsvp-name"
+      name="guest_name"
+      type="text"
+      maxlength="80"
+      required
+      autocomplete="off"
+      placeholder="Nama Anda"
+    />
+    <p class="rsvp-field__error" data-rsvp-error="guest_name" role="alert"></p>
+  </div>
+
+  <fieldset class="rsvp-field rsvp-fieldset">
+    <legend>Kehadiran</legend>
+    <div class="rsvp-radio-group">
+      <label class="rsvp-radio">
+        <input type="radio" name="attendance" value="hadir" required />
+        <span>Hadir</span>
+      </label>
+      <label class="rsvp-radio">
+        <input type="radio" name="attendance" value="tidak_hadir" />
+        <span>Tidak Hadir</span>
+      </label>
+    </div>
+    <p class="rsvp-field__error" data-rsvp-error="attendance" role="alert"></p>
+  </fieldset>
+
+  <div class="rsvp-field">
+    <label for="rsvp-message">Ucapan (opsional)</label>
+    <textarea
+      id="rsvp-message"
+      name="message"
+      rows="3"
+      maxlength="500"
+      autocomplete="off"
+      placeholder="Tulis ucapan atau doa Anda"
+    ></textarea>
+    <p class="rsvp-field__error" data-rsvp-error="message" role="alert"></p>
+  </div>
+
+  <!-- Honeypot tersembunyi: manusia tidak mengisinya; bot yang mengisi mendapat sukses palsu. -->
+  <div class="rsvp-hp" aria-hidden="true">
+    <label for="rsvp-website">Website</label>
+    <input
+      id="rsvp-website"
+      name="website"
+      type="text"
+      tabindex="-1"
+      autocomplete="off"
+    />
+  </div>
+
+  <label class="rsvp-consent" for="rsvp-consent">
+    <input id="rsvp-consent" name="consent" type="checkbox" value="yes" required />
+    <span>
+      Saya setuju nama, status kehadiran, dan ucapan saya ditampilkan publik di halaman ini dan dihapus otomatis paling lambat {deadline}. Baca <a href="/kebijakan-privasi">Kebijakan Privasi</a>.
+    </span>
+  </label>
+  <p class="rsvp-field__error" data-rsvp-error="consent" role="alert"></p>
+
+  {safeSiteKey && (
+    <>
+      <div id="rsvp-turnstile" class="rsvp-turnstile cf-turnstile" data-sitekey={safeSiteKey}></div>
+      <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+    </>
+  )}
+
+  <div class="rsvp-actions">
+    <button id="rsvp-submit" class="inv-button rsvp-submit" type="submit">
+      Kirim RSVP
+    </button>
+  </div>
+
+  <p id="rsvp-status" class="rsvp-status" role="status" aria-live="polite"></p>
+</form>
+
+<script>
+  import '../../scripts/undangan-rsvp';
+</script>

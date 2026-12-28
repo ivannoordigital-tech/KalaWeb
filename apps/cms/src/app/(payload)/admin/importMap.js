@@ -32,6 +32,7 @@ import { BuilderField as BuilderField_2c98b36521b906af460e963a683bb5a9 } from '.
 import { TemplatePickerField as TemplatePickerField_ca45391334fbbe32ed108b05093a6926 } from '../../../components/admin/TemplatePickerField'
 import { PriceCell as PriceCell_d96a76b8370ca7c1f6af323c4250ccc0 } from '../../../components/admin/PriceCell'
 import { DeployRetryButton as DeployRetryButton_fea5d0fe56758c410d3c9ee0a03ec750 } from '../../../components/admin/DeployRetryButton'
+import { InvitationsAdminPanel as InvitationsAdminPanel_e4c22dfca0a089ef333e4e4ff9107fb5 } from '../../../components/admin/InvitationsAdminPanel'
 import { SiteSwitcher as SiteSwitcher_92948cb3fbea2ea0f3fd03e90e7a7bb5 } from '../../../components/admin/SiteSwitcher'
 import { CustomDashboard as CustomDashboard_bff5a882fa66ab8185114b0a616ede47 } from '../../../components/admin/CustomDashboard'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
@@ -72,6 +73,7 @@ export const importMap = {
   "/components/admin/TemplatePickerField#TemplatePickerField": TemplatePickerField_ca45391334fbbe32ed108b05093a6926,
   "/components/admin/PriceCell#PriceCell": PriceCell_d96a76b8370ca7c1f6af323c4250ccc0,
   "/components/admin/DeployRetryButton#DeployRetryButton": DeployRetryButton_fea5d0fe56758c410d3c9ee0a03ec750,
+  "/components/admin/InvitationsAdminPanel#InvitationsAdminPanel": InvitationsAdminPanel_e4c22dfca0a089ef333e4e4ff9107fb5,
   "/components/admin/SiteSwitcher#SiteSwitcher": SiteSwitcher_92948cb3fbea2ea0f3fd03e90e7a7bb5,
   "/components/admin/CustomDashboard#CustomDashboard": CustomDashboard_bff5a882fa66ab8185114b0a616ede47,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1

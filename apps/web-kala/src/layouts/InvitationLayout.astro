@@ -1,0 +1,83 @@
+---
+/**
+ * Layout khusus halaman Undangan Digital Kala.
+ * Sengaja TIDAK memakai BaseLayout/global.css (yang memuat font eksternal,
+ * tracker, Navbar, Footer, dan elemen situs lain).
+ * Tidak ada script analytics/tracker dan tidak ada script inline.
+ */
+import '../styles/invitation.css';
+
+interface Props {
+  title: string;
+  description: string;
+  canonical?: string;
+  ogImage: string;
+  ogType?: string;
+  ogTitle?: string;
+  ogDescription?: string;
+  bodyClass?: string;
+}
+
+const {
+  title,
+  description,
+  canonical,
+  ogImage,
+  ogType = 'website',
+  ogTitle = title,
+  ogDescription = description,
+  bodyClass = '',
+} = Astro.props;
+---
+
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+
+    {canonical && <link rel="canonical" href={canonical} />}
+
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:site_name" content="Kala Moms and Baby Spa" />
+    <meta property="og:title" content={ogTitle} />
+    <meta property="og:description" content={ogDescription} />
+    {canonical && <meta property="og:url" content={canonical} />}
+    <meta property="og:image" content={ogImage} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={ogTitle} />
+    <meta name="twitter:description" content={ogDescription} />
+    <meta name="twitter:image" content={ogImage} />
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+
+    <!-- Font self-host (Fredoka & Nunito, OFL) — tanpa Google Fonts -->
+    <link
+      rel="preload"
+      href="/fonts/fredoka-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin="anonymous"
+    />
+    <link
+      rel="preload"
+      href="/fonts/nunito-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin="anonymous"
+    />
+
+    <slot name="head" />
+  </head>
+  <body class={`invitation-body ${bodyClass}`.trim()}>
+    <slot />
+  </body>
+</html>

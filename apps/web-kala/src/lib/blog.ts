@@ -65,6 +65,34 @@ function resolveRefId(ref: string | { id?: string } | null | undefined): string 
 }
 
 /**
+ * Normalisasi keywords dari CMS yang bisa berupa array objek { keyword },
+ * array string, atau string dipisah koma (data lama/produksi).
+ */
+function normalizeKeywords(value: unknown): string[] {
+  if (value == null) return [];
+  if (typeof value === 'string') {
+    return value
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean);
+  }
+  if (Array.isArray(value)) {
+    const result: string[] = [];
+    for (const item of value) {
+      if (typeof item === 'string') {
+        const trimmed = item.trim();
+        if (trimmed) result.push(trimmed);
+      } else if (item && typeof item === 'object' && 'keyword' in item) {
+        const keyword = (item as { keyword?: unknown }).keyword;
+        if (typeof keyword === 'string' && keyword.length > 0) result.push(keyword);
+      }
+    }
+    return result;
+  }
+  return [];
+}
+
+/**
  * AG-002: Bangun peta hierarki nested post (fullSlug, ancestors, children, relatedArticles, relatedServices)
  * dari daftar artikel CMS.
  */
@@ -193,7 +221,7 @@ export function toBlogEntry(article: PayloadArticle, treeMeta?: ArticleTreeMeta)
       category: article.category,
       heroImage: mediaUrl(article.heroImage, article.heroImageUrlFallback || '/images/hero-baby.jpg'),
       heroImageAlt: article.heroImageAlt,
-      keywords: article.keywords?.map((item) => item.keyword),
+      keywords: normalizeKeywords(article.keywords),
       medicalReviewer: article.medicalReviewer,
       fullSlug: resolvedFullSlug,
       isPillarArticle: Boolean(article.internalLinking?.isPillarArticle),

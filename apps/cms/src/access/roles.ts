@@ -80,3 +80,17 @@ export const canManageSiteSettings = ({ req: { user } }: { req: { user?: any } }
   const role = getUserRole(user);
   return role === 'superadmin' || role === 'operator' || role === 'marketing';
 };
+
+/**
+ * Undangan Digital Kala: hanya role `superadmin` dan `operator` yang boleh
+ * mengelola undangan & data terkaitnya.
+ */
+export function isInvitationManager(userOrRole?: any): boolean {
+  const role =
+    typeof userOrRole === 'string' ? (userOrRole as UserRole) : getUserRole(userOrRole);
+  return role === 'superadmin' || role === 'operator';
+}
+
+export const canManageInvitations: Access = ({ req: { user } }: AccessArgs) => {
+  return isInvitationManager(user);
+};

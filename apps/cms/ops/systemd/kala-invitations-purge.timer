@@ -1,0 +1,23 @@
+# KalaWeb - systemd timer purge otomatis Undangan Digital Kala (Fase 5)
+# Pasang ke /etc/systemd/system/kala-invitations-purge.timer (mode 644).
+#
+# Catatan timezone:
+# - `OnCalendar=*-*-* 02:00:00 Asia/Jakarta` membutuhkan systemd >= 252.
+# - Bila systemd lebih lama (timezone pada OnCalendar tidak didukung), ganti baris
+#   OnCalendar dengan salah satu fallback:
+#     a) `OnCalendar=*-*-* 19:00:00 UTC` (02:00 WIB = 19:00 UTC hari sebelumnya), atau
+#     b) `Timezone=Asia/Jakarta` + `OnCalendar=*-*-* 02:00:00` (bila opsi Timezone ada),
+#     c) crontab VPS: `CRON_TZ=Asia/Jakarta` lalu `0 2 * * * /opt/kalaweb/apps/cms/scripts/invitations-purge.sh >> /var/log/kala-invitations-purge.log 2>&1`.
+# - `Persistent=true`: bila VPS mati saat jadwal, job dijalankan saat boot berikutnya.
+
+[Unit]
+Description=KalaWeb Undangan Digital - Timer purge harian 02:00 WIB
+Requires=kala-invitations-purge.service
+
+[Timer]
+OnCalendar=*-*-* 02:00:00 Asia/Jakarta
+Persistent=true
+Unit=kala-invitations-purge.service
+
+[Install]
+WantedBy=timers.target

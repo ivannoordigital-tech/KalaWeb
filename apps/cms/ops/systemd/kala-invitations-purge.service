@@ -1,0 +1,20 @@
+# KalaWeb - systemd service purge otomatis Undangan Digital Kala (Fase 5)
+# Pasang ke /etc/systemd/system/kala-invitations-purge.service (mode 644).
+# File env /etc/kala/invitations-purge.env (mode 600, root:root) berisi:
+#   INVITATION_CRON_SECRET=<secret minimal 32 karakter acak>
+#   PURGE_URL=https://admin.kalababyspa.com/api/invitations/internal/purge
+
+[Unit]
+Description=KalaWeb Undangan Digital - Purge harian (draft 30 hari, published 60 hari, orphan media, audit 90 hari)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/kala/invitations-purge.env
+ExecStart=/usr/bin/bash /opt/kalaweb/apps/cms/scripts/invitations-purge.sh
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=kala-invitations-purge
+NoNewPrivileges=true
+PrivateTmp=true

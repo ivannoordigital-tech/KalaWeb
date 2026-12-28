@@ -1,0 +1,14 @@
+# KalaWeb - logrotate untuk log job purge undangan (Fase 5), retensi 30 hari.
+# Hanya diperlukan bila memakai crontab yang menulis ke file log (bukan journald).
+# Pasang ke /etc/logrotate.d/kala-invitations (mode 644).
+/var/log/kala-invitations-purge.log {
+  daily
+  rotate 30
+  maxage 30
+  missingok
+  notifempty
+  compress
+  delaycompress
+  copytruncate
+  create 0640 root adm
+}

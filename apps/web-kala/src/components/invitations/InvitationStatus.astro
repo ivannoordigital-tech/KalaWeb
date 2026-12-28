@@ -1,0 +1,61 @@
+---
+/**
+ * Halaman status minimal (404/410/503) di dalam InvitationLayout.
+ * Tidak memakai BaseLayout/Navbar/Footer situs dan tidak membocorkan data internal.
+ */
+import InvitationLayout from '../../layouts/InvitationLayout.astro';
+import { DEFAULT_OG_IMAGE_PATH, normalizeOrigin } from '../../lib/invitations/url';
+
+interface Props {
+  kind: 'not_found' | 'gone' | 'unavailable';
+  origin?: string;
+}
+
+const { kind, origin = '' } = Astro.props;
+
+const copy =
+  kind === 'gone'
+    ? {
+        code: '410',
+        title: 'Undangan Sudah Berakhir',
+        heading: 'Undangan Sudah Berakhir',
+        message: 'Undangan ini sudah berakhir dan tidak lagi tersedia untuk dibuka.',
+      }
+    : kind === 'unavailable'
+      ? {
+          code: '503',
+          title: 'Halaman Sedang Tidak Tersedia',
+          heading: 'Halaman Sedang Tidak Tersedia',
+          message:
+            'Maaf, halaman undangan belum dapat ditampilkan saat ini. Silakan coba beberapa saat lagi.',
+        }
+      : {
+          code: '404',
+          title: 'Undangan Tidak Ditemukan',
+          heading: 'Undangan Tidak Ditemukan',
+          message: 'Undangan yang Anda cari tidak ditemukan. Periksa kembali tautan yang Anda terima.',
+        };
+
+const baseOrigin = normalizeOrigin(origin) || 'https://kalababyspa.com';
+const ogImage = `${baseOrigin}${DEFAULT_OG_IMAGE_PATH}`;
+---
+
+<InvitationLayout
+  title={copy.title}
+  description={copy.message}
+  ogImage={ogImage}
+  bodyClass="invitation-body--status"
+>
+  <main class="inv-status">
+    <img
+      class="inv-status__logo"
+      src="/images/logo-kala.png"
+      alt="Kala Moms and Baby Spa"
+      width="180"
+      height="56"
+    />
+    <p class="inv-status__code">{copy.code}</p>
+    <h1 class="inv-status__title">{copy.heading}</h1>
+    <p class="inv-status__text">{copy.message}</p>
+  </main>
+</InvitationLayout>

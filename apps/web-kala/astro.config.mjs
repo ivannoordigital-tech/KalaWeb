@@ -75,6 +75,7 @@ function pruneNonMainRoutesIntegration() {
           'blog',
           'layanan',
           'preview',
+          'undangan',
           'tentang-kami',
           'tim-bidan',
           'segera-hadir',
@@ -199,6 +200,7 @@ export default defineConfig({
           !page.includes('/sales/') &&
           !page.includes('/lp/') &&
           !page.includes('/preview/') &&
+          !page.includes('/undangan') &&
           !page.includes('/_blocks') &&
           // Halaman builder dengan slug "home" tampil di "/", bukan "/home".
           pathname !== '/home'

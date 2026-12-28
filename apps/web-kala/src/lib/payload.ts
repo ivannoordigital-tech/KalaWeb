@@ -87,7 +87,7 @@ export interface PayloadArticle {
   };
   heroImageUrlFallback?: string;
   heroImageAlt?: string;
-  keywords?: Array<{ keyword: string }>;
+  keywords?: Array<{ keyword: string }> | string[] | string | null;
   medicalReviewer: string;
   content: any;
   status: 'draft' | 'published';

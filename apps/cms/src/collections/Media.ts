@@ -1,7 +1,7 @@
 import type { CollectionConfig } from 'payload'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import { getUserRole } from '../access/roles'
+import { isInvitationManager, getUserRole } from '../access/roles'
 import { activeSiteFilter, scopedMutationAccess, scopedReadAccess } from '../utilities/activeSite'
 
 const filename = fileURLToPath(import.meta.url)
@@ -75,6 +75,26 @@ export const Media: CollectionConfig = {
     ],
   },
   fields: [
+    {
+      name: 'invitation',
+      type: 'relationship',
+      relationTo: 'invitations',
+      required: false,
+      index: true,
+      label: 'Undangan Terkait',
+      access: {
+        // Penanda kepemilikan media untuk endpoint undangan (Fase 3).
+        // Disembunyikan dari pembacaan publik; hanya user CMS login yang dapat membacanya.
+        read: ({ req: { user } }) => Boolean(user),
+        create: ({ req: { user } }) => isInvitationManager(user),
+        update: ({ req: { user } }) => isInvitationManager(user),
+      },
+      admin: {
+        position: 'sidebar',
+        description:
+          'Opsional. Menandai media milik satu undangan (dipakai endpoint upload ber-token di Fase 3).',
+      },
+    },
     {
       name: 'site',
       type: 'relationship',

@@ -1,0 +1,57 @@
+---
+/**
+ * Layout minimal khusus editor pelanggan Undangan Digital Kala (Fase 3).
+ * Sengaja TIDAK memakai layout/global.css situs:
+ * - tanpa analytics/pixel/vendor pihak ketiga
+ * - tanpa Navbar/Footer situs, tombol WA floating, atau ConsentBanner
+ * - font self-host (public/fonts), CSS editor terpisah ringan
+ * - tidak ada script inline / style inline (CSP ketat `'self'`)
+ */
+import '../styles/editor.css';
+
+interface Props {
+  title?: string;
+  mediaBase?: string;
+}
+
+const { title = 'Edit Undangan — Kala', mediaBase = '' } = Astro.props;
+const safeMediaBase = /^https?:\/\/[^\s"'<>]+$/i.test(mediaBase) ? mediaBase : '';
+---
+
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title}</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    {safeMediaBase && <meta name="kala-media-base" content={safeMediaBase} />}
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+
+    <!-- Font self-host (Fredoka & Nunito, OFL) — tanpa Google Fonts -->
+    <link
+      rel="preload"
+      href="/fonts/fredoka-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin="anonymous"
+    />
+    <link
+      rel="preload"
+      href="/fonts/nunito-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin="anonymous"
+    />
+
+    <slot name="head" />
+  </head>
+  <body class="editor-body">
+    <slot />
+  </body>
+</html>

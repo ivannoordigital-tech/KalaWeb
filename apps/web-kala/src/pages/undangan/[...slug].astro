@@ -1,0 +1,99 @@
+---
+/**
+ * Route publik Undangan Digital Kala (SSR):
+ *   /undangan/<slug>             → sapaan umum
+ *   /undangan/<slug>/<nama-tamu> → sapaan personal (hanya tampilan, tidak disimpan)
+ *
+ * Status:
+ * - 200: published & belum lewat purge_at
+ * - 404: draft / slug tidak dikenal / segmen tidak valid
+ * - 410: tombstone / sudah lewat purge_at
+ * - 503: konfigurasi/env internal belum siap atau CMS tidak dapat dihubungi
+ *
+ * Header keamanan, CSP, dan Cache-Control dipasang oleh `src/middleware.ts`:
+ * - `/undangan/<slug>` (1 segmen): cache publik pendek + purge URL.
+ * - `/undangan/<slug>/<nama-tamu>` (2 segmen): `Cache-Control: no-store` (SSR segar).
+ */
+export const prerender = false;
+
+import InvitationLayout from '../../layouts/InvitationLayout.astro';
+import InvitationTemplate from '../../components/invitations/InvitationTemplate.astro';
+import InvitationStatus from '../../components/invitations/InvitationStatus.astro';
+import { fetchPublicInvitation } from '../../lib/invitations/cms';
+import { buildInvitationMeta } from '../../lib/invitations/meta';
+import { parseInvitationPath, parseInvitationSegments } from '../../lib/invitations/routing';
+import { buildInvitationViewModel } from '../../lib/invitations/view';
+import { readInvitationEnv } from '../../lib/invitations/env';
+import { recordView } from '../../lib/invitations/counter';
+
+const runtimeEnv = ((Astro.locals as any)?.runtime?.env) || undefined;
+const runtimeCtx = (Astro.locals as any)?.runtime?.ctx;
+const waitUntil =
+  runtimeCtx && typeof runtimeCtx.waitUntil === 'function'
+    ? runtimeCtx.waitUntil.bind(runtimeCtx)
+    : undefined;
+const origin = Astro.url.origin;
+const turnstileSiteKey = readInvitationEnv(runtimeEnv, 'PUBLIC_TURNSTILE_SITE_KEY');
+
+let status = 404;
+let page:
+  | {
+      kind: 'ok';
+      meta: ReturnType<typeof buildInvitationMeta>;
+      view: ReturnType<typeof buildInvitationViewModel>;
+    }
+  | { kind: 'not_found' | 'gone' | 'unavailable' } = { kind: 'not_found' };
+
+let parsed = parseInvitationPath(Astro.url.pathname);
+if (!parsed.ok && parsed.reason === 'not_invitation') {
+  parsed = parseInvitationSegments((Astro.params as any)?.slug);
+}
+
+if (!parsed.ok) {
+  page = { kind: 'not_found' };
+  status = 404;
+} else {
+  const result = await fetchPublicInvitation(parsed.customerSlug, runtimeEnv);
+  if (result.status === 'ok') {
+    page = {
+      kind: 'ok',
+      meta: buildInvitationMeta({ origin, dto: result.invitation, runtimeEnv }),
+      view: buildInvitationViewModel({
+        dto: result.invitation,
+        origin,
+        runtimeEnv,
+        guestDisplay: parsed.guestDisplay,
+      }),
+    };
+    status = 200;
+    // Counter agregat: buffer batch non-blocking, hanya untuk halaman yang tampil (200).
+    recordView(parsed.customerSlug, runtimeEnv, waitUntil);
+  } else if (result.status === 'gone') {
+    page = { kind: 'gone' };
+    status = 410;
+  } else if (result.status === 'not_found') {
+    page = { kind: 'not_found' };
+    status = 404;
+  } else {
+    page = { kind: 'unavailable' };
+    status = 503;
+    console.error('[undangan] Gagal memuat undangan publik:', result.reason);
+  }
+}
+
+Astro.response.status = status;
+---
+
+{page.kind === 'ok' ? (
+  <InvitationLayout
+    title={page.meta.title}
+    description={page.meta.description}
+    canonical={page.meta.canonical}
+    ogImage={page.meta.ogImage}
+    ogType={page.meta.ogType}
+  >
+    <InvitationTemplate view={page.view} turnstileSiteKey={turnstileSiteKey} />
+  </InvitationLayout>
+) : (
+  <InvitationStatus kind={page.kind} origin={origin} />
+)}
