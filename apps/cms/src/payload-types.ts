@@ -12,54 +12,7 @@
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "supportedTimezones".
  */
-export type SupportedTimezones =
-  | 'Pacific/Midway'
-  | 'Pacific/Niue'
-  | 'Pacific/Honolulu'
-  | 'Pacific/Rarotonga'
-  | 'America/Anchorage'
-  | 'Pacific/Gambier'
-  | 'America/Los_Angeles'
-  | 'America/Tijuana'
-  | 'America/Denver'
-  | 'America/Phoenix'
-  | 'America/Chicago'
-  | 'America/Guatemala'
-  | 'America/New_York'
-  | 'America/Bogota'
-  | 'America/Caracas'
-  | 'America/Santiago'
-  | 'America/Buenos_Aires'
-  | 'America/Sao_Paulo'
-  | 'Atlantic/South_Georgia'
-  | 'Atlantic/Azores'
-  | 'Atlantic/Cape_Verde'
-  | 'Europe/London'
-  | 'Europe/Berlin'
-  | 'Africa/Lagos'
-  | 'Europe/Athens'
-  | 'Africa/Cairo'
-  | 'Europe/Moscow'
-  | 'Asia/Riyadh'
-  | 'Asia/Dubai'
-  | 'Asia/Baku'
-  | 'Asia/Karachi'
-  | 'Asia/Tashkent'
-  | 'Asia/Calcutta'
-  | 'Asia/Dhaka'
-  | 'Asia/Almaty'
-  | 'Asia/Jakarta'
-  | 'Asia/Bangkok'
-  | 'Asia/Shanghai'
-  | 'Asia/Singapore'
-  | 'Asia/Tokyo'
-  | 'Asia/Seoul'
-  | 'Australia/Brisbane'
-  | 'Australia/Sydney'
-  | 'Pacific/Guam'
-  | 'Pacific/Noumea'
-  | 'Pacific/Auckland'
-  | 'Pacific/Fiji';
+export type SupportedTimezones = 'Asia/Jakarta';
 
 export interface Config {
   auth: {
@@ -84,6 +37,10 @@ export interface Config {
     'help-center': HelpCenter;
     'newsletter-subscribers': NewsletterSubscriber;
     users: User;
+    invitations: Invitation;
+    'invitation-rsvps': InvitationRsvp;
+    'invitation-tombstones': InvitationTombstone;
+    'invitation-audit-logs': InvitationAuditLog;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
     'payload-locked-documents': PayloadLockedDocument;
@@ -109,6 +66,10 @@ export interface Config {
     'help-center': HelpCenterSelect<false> | HelpCenterSelect<true>;
     'newsletter-subscribers': NewsletterSubscribersSelect<false> | NewsletterSubscribersSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
+    invitations: InvitationsSelect<false> | InvitationsSelect<true>;
+    'invitation-rsvps': InvitationRsvpsSelect<false> | InvitationRsvpsSelect<true>;
+    'invitation-tombstones': InvitationTombstonesSelect<false> | InvitationTombstonesSelect<true>;
+    'invitation-audit-logs': InvitationAuditLogsSelect<false> | InvitationAuditLogsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -204,9 +165,9 @@ export interface Article {
    */
   heroImage?: (number | null) | Media;
   /**
-   * Deskripsikan isi visual gambar secara jelas. Contoh: Bidan sedang mengedukasi teknik pijat ILU pada bayi.
+   * Wajib diisi bila Foto Sampul Utama atau URL Fallback diisi.
    */
-  heroImageAlt: string;
+  heroImageAlt?: string | null;
   /**
    * URL gambar cadangan jika tidak mengunggah file media (misal: /images/blog/bayi-kolik.svg).
    */
@@ -262,15 +223,15 @@ export interface Article {
    */
   site: number | Site;
   /**
-   * Alamat URL artikel (otomatis terisi dari judul jika kosong).
-   */
-  slug: string;
-  /**
    * Pilih kategori yang ada atau ketik kategori baru (tambah kategori): huruf kecil dengan tanda hubung, mis. "balita-sehat".
    */
   category: string;
   /**
-   * Tanggal artikel mulai tayang di blog.
+   * Alamat URL artikel (otomatis terisi dari judul jika kosong).
+   */
+  slug: string;
+  /**
+   * Tanggal dan jam artikel terbit di website. Jika diisi waktu di masa depan lalu disimpan, artikel otomatis dijadwalkan terbit pada tanggal tersebut (tanpa perlu menu jadwal terpisah).
    */
   pubDate: string;
   /**
@@ -333,6 +294,10 @@ export interface Article {
 export interface Media {
   id: number;
   /**
+   * Opsional. Menandai media milik satu undangan (dipakai endpoint upload ber-token di Fase 3).
+   */
+  invitation?: (number | null) | Invitation;
+  /**
    * Opsional. Kosongkan agar media bisa dipakai lintas situs.
    */
   site?: (number | null) | Site;
@@ -387,7 +352,137 @@ export interface Media {
   };
 }
 /**
- * Kelola domain, pixel, WhatsApp, SEO, dan deploy hook untuk setiap situs. Perubahan domain berlaku setelah build ulang.
+ * Undangan Digital Kala. Buat undangan melalui panel "Buat undangan" di atas daftar agar link edit dibuat otomatis dan hanya tampil sekali.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "invitations".
+ */
+export interface Invitation {
+  id: number;
+  /**
+   * Nama pelanggan pemilik undangan (mis. Bunda Ani). Tampil di admin, tidak otomatis tampil di halaman publik.
+   */
+  customerName: string;
+  /**
+   * Segmen URL publik: /undangan/<slug>. Huruf kecil, angka, tanda hubung; 3–40 karakter; tidak boleh kata/route terlarang. Tidak dapat diubah setelah undangan dipublikasikan.
+   */
+  customerSlug: string;
+  /**
+   * Hash HMAC-SHA256 token edit. Tidak pernah ditampilkan lewat API.
+   */
+  editTokenHash?: string | null;
+  /**
+   * Status hanya diubah melalui alur publish/purge. Draft tidak tampil di halaman publik.
+   */
+  status: 'draft' | 'published';
+  /**
+   * Rilis pertama hanya satu template: kala-01.
+   */
+  templateId: string;
+  /**
+   * Wajib diisi sebelum publish. Maksimal 120 karakter.
+   */
+  eventTitle?: string | null;
+  /**
+   * Wajib diisi sebelum publish. Maksimal 80 karakter.
+   */
+  celebratedName?: string | null;
+  /**
+   * Wajib diisi sebelum publish, format YYYY-MM-DD (contoh 2027-01-15), memakai WIB. Boleh dikosongkan saat draft. Peringatan admin: tanggal lampau diizinkan untuk admin tetapi tercatat di audit log; pelanggan tidak dapat mengubah ke tanggal lampau.
+   */
+  eventDate?: string | null;
+  /**
+   * Opsional. Format 24 jam HH.mm, contoh 09.30 atau 16.00.
+   */
+  eventTime?: string | null;
+  /**
+   * Wajib diisi sebelum publish. Maksimal 120 karakter.
+   */
+  locationName?: string | null;
+  /**
+   * Wajib diisi sebelum publish. Harus https:// dari domain Google Maps yang diizinkan: maps.app.goo.gl, goo.gl, maps.google.*, atau google.* /maps.
+   */
+  mapsUrl?: string | null;
+  /**
+   * Maksimal 1000 karakter. Teks polos (tanpa HTML).
+   */
+  openingText?: string | null;
+  /**
+   * Maksimal 1000 karakter. Teks polos (tanpa HTML).
+   */
+  greetingText?: string | null;
+  /**
+   * Maksimal 1000 karakter. Teks polos (tanpa HTML).
+   */
+  closingText?: string | null;
+  /**
+   * Maksimal 3 foto (dari Pustaka Media). Upload khusus editor undangan tersedia di fase berikutnya.
+   */
+  photos?: (number | Media)[] | null;
+  /**
+   * Diisi otomatis sekali saat undangan pertama kali dipublikasikan.
+   */
+  publishedAt?: string | null;
+  /**
+   * Otomatis: tanggal acara + 60 hari pukul 23:59:59 WIB. Setelah lewat, undangan dihapus permanen (cron Fase 5).
+   */
+  purgeAt?: string | null;
+  /**
+   * Otomatis: 30 hari sejak perubahan terakhir selama masih draft. Dikosongkan saat published.
+   */
+  draftExpiresAt?: string | null;
+  /**
+   * Counter agregat (diisi batch di Fase 5; belum dipakai di Fase 1).
+   */
+  viewCount?: number | null;
+  /**
+   * Counter agregat (diisi batch di Fase 5; belum dipakai di Fase 1).
+   */
+  ctaClickCount?: number | null;
+  /**
+   * Admin KalaWeb (superadmin/operator) yang membuat undangan.
+   */
+  createdBy?: (number | null) | User;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "users".
+ */
+export interface User {
+  id: number;
+  name: string;
+  /**
+   * Menentukan menu apa saja yang dapat dilihat dan diedit oleh pengguna ini di dashboard.
+   */
+  role: 'superadmin' | 'operator' | 'author' | 'seo' | 'midwife_coordinator' | 'marketing' | 'automation';
+  updatedAt: string;
+  createdAt: string;
+  enableAPIKey?: boolean | null;
+  apiKey?: string | null;
+  apiKeyIndex?: string | null;
+  hasAPIKey?: boolean | null;
+  email: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?:
+    | {
+        id: string;
+        createdAt?: string | null;
+        expiresAt: string;
+      }[]
+    | null;
+  password?: string | null;
+  collection: 'users';
+}
+/**
+ * Tempat utama mengelola domain, pixel, WhatsApp, SEO, dan deploy hook setiap situs. Perubahan domain berlaku setelah build ulang.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "sites".
@@ -5442,7 +5537,7 @@ export interface Service {
    */
   badge?: string | null;
   /**
-   * Jika dicentang, paket ini akan diberi bingkai warna aksen dan diprioritaskan di beranda.
+   * Tandai sebagai rekomendasi utama. Jika dicentang, paket ini diberi bingkai aksen dan diprioritaskan di beranda.
    */
   recommended?: boolean | null;
   /**
@@ -5626,7 +5721,7 @@ export interface Testimonial {
    */
   photo?: (number | null) | Media;
   /**
-   * Wajib dicentang sebelum testimoni boleh tampil di website. Biarkan kosong selama izin pasien belum terverifikasi.
+   * Wajib dicentang sebelum testimoni boleh tampil di website. Pastikan izin publikasi dari pasien/Bunda sudah tercatat dengan jelas (etika medis). Biarkan kosong bila izin belum terverifikasi.
    */
   permissionGranted?: boolean | null;
   /**
@@ -5797,39 +5892,83 @@ export interface NewsletterSubscriber {
   createdAt: string;
 }
 /**
+ * Data RSVP tamu. Hanya dapat dibuat melalui endpoint internal undangan (Fase 4). Penghapusan bersifat permanen (hard delete).
+ *
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "users".
+ * via the `definition` "invitation-rsvps".
  */
-export interface User {
+export interface InvitationRsvp {
   id: number;
-  name: string;
+  invitation: number | Invitation;
   /**
-   * Menentukan menu apa saja yang dapat dilihat dan diedit oleh pengguna ini di dashboard.
+   * Nama pengisi RSVP (bukan nama dari segmen URL). Maksimal 80 karakter.
    */
-  role: 'superadmin' | 'operator' | 'author' | 'seo' | 'midwife_coordinator' | 'marketing' | 'automation';
+  guestName: string;
+  attendance: 'hadir' | 'tidak_hadir';
+  /**
+   * Opsional. Maksimal 500 karakter, teks polos (tanpa HTML).
+   */
+  message?: string | null;
+  /**
+   * Diisi server saat tamu mencentang persetujuan privasi.
+   */
+  consentAt: string;
   updatedAt: string;
   createdAt: string;
-  enableAPIKey?: boolean | null;
-  apiKey?: string | null;
-  apiKeyIndex?: string | null;
-  hasAPIKey?: boolean | null;
-  email: string;
-  resetPasswordToken?: string | null;
-  resetPasswordExpiration?: string | null;
-  salt?: string | null;
-  hash?: string | null;
-  resetPasswordRequestedAt?: string | null;
-  loginAttempts?: number | null;
-  lockUntil?: string | null;
-  sessions?:
+}
+/**
+ * Slug undangan yang pernah publish dan sudah dihapus. Mengunci slug permanen dan membuat URL lama mengembalikan 410. Tidak berisi data pribadi.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "invitation-tombstones".
+ */
+export interface InvitationTombstone {
+  id: number;
+  /**
+   * Slug yang dikunci permanen. Tidak boleh dipakai untuk undangan baru.
+   */
+  customerSlug: string;
+  purgedAt: string;
+  reason: 'expired' | 'deleted_admin';
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Catatan operasional undangan (create, regenerate token, ubah tanggal, publish, hapus/purge). Tanpa token asli dan tanpa data pribadi tamu.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "invitation-audit-logs".
+ */
+export interface InvitationAuditLog {
+  id: number;
+  /**
+   * Disimpan sebagai teks tanpa FK agar audit tetap ada setelah undangan dihapus.
+   */
+  invitationId: string;
+  invitationSlug?: string | null;
+  actorType: 'admin' | 'customer' | 'system';
+  /**
+   * ID user admin bila aktor adalah admin; kosong untuk pelanggan/sistem.
+   */
+  actorId?: string | null;
+  /**
+   * Contoh: create, regenerate_token, date_changed, publish, delete, purge.
+   */
+  action: string;
+  /**
+   * Hanya tanggal lama/baru, status, jumlah hapus. Tanpa token/isi ucapan tamu.
+   */
+  meta?:
     | {
-        id: string;
-        createdAt?: string | null;
-        expiresAt: string;
-      }[]
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
     | null;
-  password?: string | null;
-  collection: 'users';
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -6014,6 +6153,22 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'users';
         value: number | User;
+      } | null)
+    | ({
+        relationTo: 'invitations';
+        value: number | Invitation;
+      } | null)
+    | ({
+        relationTo: 'invitation-rsvps';
+        value: number | InvitationRsvp;
+      } | null)
+    | ({
+        relationTo: 'invitation-tombstones';
+        value: number | InvitationTombstone;
+      } | null)
+    | ({
+        relationTo: 'invitation-audit-logs';
+        value: number | InvitationAuditLog;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -6086,8 +6241,8 @@ export interface ArticlesSelect<T extends boolean = true> {
   authorMidwife?: T;
   authorTitle?: T;
   site?: T;
-  slug?: T;
   category?: T;
+  slug?: T;
   pubDate?: T;
   updatedDate?: T;
   isSticky?: T;
@@ -6136,6 +6291,7 @@ export interface ArticlesSelect<T extends boolean = true> {
  * via the `definition` "media_select".
  */
 export interface MediaSelect<T extends boolean = true> {
+  invitation?: T;
   site?: T;
   alt?: T;
   folder?: T;
@@ -9846,6 +10002,73 @@ export interface UsersSelect<T extends boolean = true> {
         createdAt?: T;
         expiresAt?: T;
       };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "invitations_select".
+ */
+export interface InvitationsSelect<T extends boolean = true> {
+  customerName?: T;
+  customerSlug?: T;
+  editTokenHash?: T;
+  status?: T;
+  templateId?: T;
+  eventTitle?: T;
+  celebratedName?: T;
+  eventDate?: T;
+  eventTime?: T;
+  locationName?: T;
+  mapsUrl?: T;
+  openingText?: T;
+  greetingText?: T;
+  closingText?: T;
+  photos?: T;
+  publishedAt?: T;
+  purgeAt?: T;
+  draftExpiresAt?: T;
+  viewCount?: T;
+  ctaClickCount?: T;
+  createdBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "invitation-rsvps_select".
+ */
+export interface InvitationRsvpsSelect<T extends boolean = true> {
+  invitation?: T;
+  guestName?: T;
+  attendance?: T;
+  message?: T;
+  consentAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "invitation-tombstones_select".
+ */
+export interface InvitationTombstonesSelect<T extends boolean = true> {
+  customerSlug?: T;
+  purgedAt?: T;
+  reason?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "invitation-audit-logs_select".
+ */
+export interface InvitationAuditLogsSelect<T extends boolean = true> {
+  invitationId?: T;
+  invitationSlug?: T;
+  actorType?: T;
+  actorId?: T;
+  action?: T;
+  meta?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
