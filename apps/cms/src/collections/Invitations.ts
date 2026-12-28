@@ -49,6 +49,32 @@ import {
   extractPhotoIds,
   findInvitationMediaDocs,
 } from '../lib/invitations/media'
+import { invitationsAdminEndpoints } from '../endpoints/invitationsAdmin'
+import { invitationsInternalEndpoints } from '../endpoints/invitationsInternal'
+import { invitationsEditorMediaEndpoints } from '../endpoints/invitationsEditorMedia'
+import { invitationsRsvpEndpoints } from '../endpoints/invitationsRsvp'
+import { invitationsCronEndpoints } from '../endpoints/invitationsCron'
+import { invitationsCounterEndpoints } from '../endpoints/invitationsCounter'
+
+/**
+ * Endpoint undangan dipasang di level koleksi `invitations` (URL tetap
+ * `/api/invitations/...`). Payload mencocokkan segmen pertama URL dengan slug
+ * koleksi lebih dulu; endpoint root yang diawali `/invitations/...` akan
+ * tertutup oleh koleksi `invitations` (404). Path asli di definisi endpoint
+ * diawali `/invitations`, jadi prefix itu dilepas di sini agar cocok dengan
+ * routing endpoint koleksi (`/api/<slug>/<path>`).
+ */
+const invitationEndpoints = [
+  ...invitationsAdminEndpoints,
+  ...invitationsInternalEndpoints,
+  ...invitationsEditorMediaEndpoints,
+  ...invitationsRsvpEndpoints,
+  ...invitationsCounterEndpoints,
+  ...invitationsCronEndpoints,
+].map((endpoint) => ({
+  ...endpoint,
+  path: endpoint.path.replace(/^\/invitations/, '') || '/',
+}))
 
 const SYSTEM_FIELD_ACCESS = {
   create: () => false,
@@ -74,6 +100,7 @@ export const Invitations: CollectionConfig = {
     singular: 'Undangan',
     plural: 'Undangan Digital',
   },
+  endpoints: invitationEndpoints,
   defaultSort: '-updatedAt',
   admin: {
     group: 'Undangan',

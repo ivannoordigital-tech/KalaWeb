@@ -1072,8 +1072,8 @@ async function run() {
       const logrotate = readRepo('apps/cms/ops/logrotate/kala-invitations')
       assert('logrotate: rotasi & maxage 30 hari', logrotate.includes('rotate 30') && logrotate.includes('maxage 30'))
 
-      const configSrc = readRepo('apps/cms/src/payload.config.ts')
-      assert('payload.config mendaftarkan endpoint cron & counter', configSrc.includes('invitationsCronEndpoints') && configSrc.includes('invitationsCounterEndpoints'))
+      const configSrc = readRepo('apps/cms/src/collections/Invitations.ts')
+      assert('koleksi Invitations mendaftarkan endpoint cron & counter', configSrc.includes('invitationsCronEndpoints') && configSrc.includes('invitationsCounterEndpoints'))
 
       const envExample = readRepo('apps/cms/.env.example')
       assert('env example memuat INVITATION_CRON_SECRET tanpa nilai asli', envExample.includes('INVITATION_CRON_SECRET=') && !envExample.includes(TEST_CRON_SECRET))

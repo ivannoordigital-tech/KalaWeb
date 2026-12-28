@@ -36,12 +36,6 @@ import { validatePageBuilderDoc, validateArticleDoc, type ValidationResult } fro
 import { previewEndpoints } from './endpoints/preview'
 import { viewEndpoints } from './endpoints/view'
 import { operationsEndpoints } from './endpoints/operations'
-import { invitationsAdminEndpoints } from './endpoints/invitationsAdmin'
-import { invitationsInternalEndpoints } from './endpoints/invitationsInternal'
-import { invitationsEditorMediaEndpoints } from './endpoints/invitationsEditorMedia'
-import { invitationsRsvpEndpoints } from './endpoints/invitationsRsvp'
-import { invitationsCronEndpoints } from './endpoints/invitationsCron'
-import { invitationsCounterEndpoints } from './endpoints/invitationsCounter'
 import { scheduleEndpoints } from './endpoints/schedule'
 import { s3Storage } from '@payloadcms/storage-s3'
 
@@ -169,12 +163,6 @@ export default buildConfig({
     ...previewEndpoints,
     ...viewEndpoints,
     ...operationsEndpoints,
-    ...invitationsAdminEndpoints,
-    ...invitationsInternalEndpoints,
-    ...invitationsEditorMediaEndpoints,
-    ...invitationsRsvpEndpoints,
-    ...invitationsCounterEndpoints,
-    ...invitationsCronEndpoints,
     ...scheduleEndpoints,
     // ED-002: Endpoint validasi dry-run untuk UI & agent tanpa menyimpan ke database
     {
