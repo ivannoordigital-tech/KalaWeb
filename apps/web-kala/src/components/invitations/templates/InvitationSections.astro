@@ -21,9 +21,11 @@ interface Props {
   view: InvitationViewModel;
   turnstileSiteKey?: string;
   templateId: InvitationTemplateId;
+  /** Mode pratinjau editor: cover tidak mengunci scroll, RSVP nonaktif. */
+  preview?: boolean;
 }
 
-const { view, turnstileSiteKey = '', templateId } = Astro.props;
+const { view, turnstileSiteKey = '', templateId, preview = false } = Astro.props;
 const coverPhoto = view.heroPhoto || view.fallbackPhoto;
 const coverAlt = view.heroPhoto ? view.heroPhoto.alt || 'Foto undangan' : 'Foto undangan';
 const profilePhoto = view.heroPhoto || view.fallbackPhoto;
@@ -41,16 +43,25 @@ const isRomantic = templateId === 'kala-07';
 const isAtelier = templateId === 'kala-06';
 const isMalam = templateId === 'kala-02';
 const eyebrow = view.tagline || 'Undangan Digital';
+const hasQuote = Boolean(view.quoteText && view.quoteText.trim());
+const hasDressCode = Boolean(view.dressCode && view.dressCode.trim());
 ---
 
 <article
-  class:list={['inv', `inv--${templateId}`]}
+  class:list={['inv', `inv--${templateId}`, preview && 'inv--preview']}
   data-inv
   data-template={templateId}
+  data-preview={preview ? 'true' : undefined}
 >
-  <section class="inv-cover" id="sampul" data-cover aria-labelledby="inv-title">
+  <section
+    class:list={['inv-cover', preview && 'inv-cover--preview']}
+    id="sampul"
+    data-cover
+    aria-labelledby="inv-title"
+  >
     <img
       class="inv-cover__bg"
+      data-inv-cover-img
       src={coverPhoto.src}
       alt={coverAlt}
       loading="eager"
@@ -59,33 +70,49 @@ const eyebrow = view.tagline || 'Undangan Digital';
     />
     <div class="inv-cover__scrim" aria-hidden="true"></div>
     <div class="inv-cover__inner">
-      {isClassic && <div class="inv-ornament inv-ornament--classic" aria-hidden="true"></div>}
-      {isBotanical && <div class="inv-ornament inv-ornament--leaf" aria-hidden="true"></div>}
-      {isRomantic && <div class="inv-ornament inv-ornament--romantic" aria-hidden="true"></div>}
-      {isEditorial && initials && <p class="inv-monogram" aria-hidden="true">{initials}</p>}
-      {isCinematic && <p class="inv-chapter-mark" aria-hidden="true">Bab Pembuka</p>}
-      <p class="inv-cover__eyebrow">{eyebrow}</p>
-      <h1 id="inv-title" class="inv-cover__title">{view.title}</h1>
-      {view.celebratedName && <p class="inv-cover__names">{view.celebratedName}</p>}
-      {view.dateText && <p class="inv-cover__date">{view.dateText}</p>}
+      {(isClassic || preview) && <div class="inv-ornament inv-ornament--classic" aria-hidden="true"></div>}
+      {(isBotanical || preview) && <div class="inv-ornament inv-ornament--leaf" aria-hidden="true"></div>}
+      {(isRomantic || preview) && <div class="inv-ornament inv-ornament--romantic" aria-hidden="true"></div>}
+      {(isEditorial || preview) && initials && (
+        <p class="inv-monogram" data-inv-monogram aria-hidden="true">{initials}</p>
+      )}
+      {(isCinematic || preview) && (
+        <p class="inv-chapter-mark" aria-hidden="true">Bab Pembuka</p>
+      )}
+      <p class="inv-cover__eyebrow" data-inv-eyebrow>{eyebrow}</p>
+      <h1 id="inv-title" class="inv-cover__title" data-inv-title>{view.title}</h1>
+      {(view.celebratedName || preview) && (
+        <p class="inv-cover__names" data-inv-names hidden={!view.celebratedName}>
+          {view.celebratedName}
+        </p>
+      )}
+      {(view.dateText || preview) && (
+        <p class="inv-cover__date" data-inv-cover-date hidden={!view.dateText}>{view.dateText}</p>
+      )}
 
       <div class="inv-cover__card">
         <p class="inv-cover__to">Kepada Yth.</p>
-        <p class="inv-cover__guest">{guestName}</p>
-        {view.guestDisplay && (
-          <p class="inv-cover__note">Mohon maaf bila ada kesalahan penulisan nama</p>
+        <p class="inv-cover__guest" data-inv-guest>{guestName}</p>
+        {(view.guestDisplay || preview) && (
+          <p class="inv-cover__note" data-inv-guest-note hidden={!view.guestDisplay}>
+            Mohon maaf bila ada kesalahan penulisan nama
+          </p>
         )}
       </div>
 
-      <a
-        id="buka-undangan"
-        class="inv-button inv-cover__open"
-        href="#konten-undangan"
-        aria-label="Buka undangan"
-        data-cover-open
-      >
-        Buka Undangan
-      </a>
+      {preview ? (
+        <span class="inv-cover__badge" aria-hidden="true">Pratinjau Langsung</span>
+      ) : (
+        <a
+          id="buka-undangan"
+          class="inv-button inv-cover__open"
+          href="#konten-undangan"
+          aria-label="Buka undangan"
+          data-cover-open
+        >
+          Buka Undangan
+        </a>
+      )}
     </div>
   </section>
 
@@ -93,52 +120,78 @@ const eyebrow = view.tagline || 'Undangan Digital';
     <nav class="inv-nav" aria-label="Navigasi undangan">
       <span class="inv-nav__brand">Undangan</span>
       <div class="inv-nav__links">
-        {view.openingText && <a href="#pembuka">Pembuka</a>}
-        {view.quoteText && <a href="#kutipan">Kutipan</a>}
+        {(view.openingText || preview) && <a href="#pembuka" hidden={preview && !view.openingText}>Pembuka</a>}
+        {(hasQuote || preview) && <a href="#kutipan" hidden={preview && !hasQuote}>Kutipan</a>}
         <a href="#acara">Acara</a>
-        {view.dressCode && <a href="#dresscode">Dress Code</a>}
-        {view.greetingText && <a href="#ucapan">Ucapan</a>}
-        {galleryPhotos.length > 0 && <a href="#galeri">Galeri</a>}
+        {(hasDressCode || preview) && (
+          <a href="#dresscode" hidden={preview && !hasDressCode}>Dress Code</a>
+        )}
+        {(view.greetingText || preview) && (
+          <a href="#ucapan" hidden={preview && !view.greetingText}>Ucapan</a>
+        )}
+        {(galleryPhotos.length > 0 || preview) && (
+          <a href="#galeri" hidden={preview && galleryPhotos.length === 0}>Galeri</a>
+        )}
         <a href="#rsvp">RSVP</a>
       </div>
     </nav>
 
-    {view.openingText && (
-      <section id="pembuka" class="inv-card inv-section inv-opening" aria-labelledby="inv-opening-title">
+    {(view.openingText || preview) && (
+      <section
+        id="pembuka"
+        class="inv-card inv-section inv-opening"
+        aria-labelledby="inv-opening-title"
+        hidden={preview && !view.openingText}
+      >
         <p class="inv-label"><span class="inv-chapter-num" aria-hidden="true">01</span>Undangan</p>
         <h2 id="inv-opening-title" class="inv-section__title">Pembuka</h2>
-        {isClassic && <div class="inv-ornament inv-ornament--classic" aria-hidden="true"></div>}
+        {(isClassic || preview) && <div class="inv-ornament inv-ornament--classic" aria-hidden="true"></div>}
         <div class="inv-ornament" aria-hidden="true"></div>
-        <p class="inv-text inv-text--quote inv-text--preline">{view.openingText}</p>
+        <p class="inv-text inv-text--quote inv-text--preline" data-inv-opening-text>{view.openingText}</p>
       </section>
     )}
 
-    {view.quoteText && (
-      <section id="kutipan" class="inv-card inv-section inv-quote" aria-labelledby="inv-quote-title">
+    {(hasQuote || preview) && (
+      <section
+        id="kutipan"
+        class="inv-card inv-section inv-quote"
+        aria-labelledby="inv-quote-title"
+        hidden={preview && !hasQuote}
+      >
         <p class="inv-label"><span class="inv-chapter-num" aria-hidden="true">02</span>Kutipan</p>
         <h2 id="inv-quote-title" class="visually-hidden">Kutipan</h2>
-        {isRomantic && <div class="inv-ornament inv-ornament--romantic" aria-hidden="true"></div>}
+        {(isRomantic || preview) && <div class="inv-ornament inv-ornament--romantic" aria-hidden="true"></div>}
         <figure class="inv-quote__figure">
-          <blockquote class="inv-text inv-text--preline inv-quote__block">{view.quoteText}</blockquote>
-          {view.quoteSource && <figcaption class="inv-quote__source">— {view.quoteSource}</figcaption>}
+          <blockquote class="inv-text inv-text--preline inv-quote__block" data-inv-quote-text>{view.quoteText}</blockquote>
+          {(view.quoteSource || preview) && (
+            <figcaption class="inv-quote__source" data-inv-quote-source hidden={!view.quoteSource}>
+              — {view.quoteSource}
+            </figcaption>
+          )}
         </figure>
       </section>
     )}
 
-    {view.celebratedName && (
-      <section id="profil" class="inv-card inv-section inv-profile" aria-labelledby="inv-profile-title">
+    {(view.celebratedName || preview) && (
+      <section
+        id="profil"
+        class="inv-card inv-section inv-profile"
+        aria-labelledby="inv-profile-title"
+        hidden={preview && !view.celebratedName}
+      >
         <p class="inv-label"><span class="inv-chapter-num" aria-hidden="true">03</span>Yang Dirayakan</p>
-        <h2 id="inv-profile-title" class="inv-section__title">{view.celebratedName}</h2>
+        <h2 id="inv-profile-title" class="inv-section__title" data-inv-profile-title>{view.celebratedName}</h2>
         <div class="inv-profile__frame">
           <img
             class="inv-profile__photo"
+            data-inv-profile-photo
             src={profilePhoto.src}
             alt={profileAlt}
             loading="lazy"
             decoding="async"
           />
         </div>
-        {view.dateText && <p class="inv-profile__date">{view.dateText}</p>}
+        {view.dateText && <p class="inv-profile__date" data-inv-profile-date>{view.dateText}</p>}
       </section>
     )}
 
@@ -147,26 +200,26 @@ const eyebrow = view.tagline || 'Undangan Digital';
       <h2 id="inv-event-title" class="inv-section__title">Waktu &amp; Tempat</h2>
       <dl class="inv-details">
         {view.dateText && (
-          <div class="inv-details__row">
+          <div class="inv-details__row" data-inv-row="date">
             <dt>Tanggal</dt>
             <dd>{view.dateText}</dd>
           </div>
         )}
         {view.timeText && (
-          <div class="inv-details__row">
+          <div class="inv-details__row" data-inv-row="time">
             <dt>Waktu</dt>
             <dd>{view.timeText}</dd>
           </div>
         )}
         {view.locationName && (
-          <div class="inv-details__row">
+          <div class="inv-details__row" data-inv-row="location">
             <dt>Lokasi</dt>
             <dd>{view.locationName}</dd>
           </div>
         )}
       </dl>
 
-      {view.eventStartIso && (
+      {(view.eventStartIso || preview) && (
         <div class="inv-countdown" data-countdown data-event-start={view.eventStartIso} hidden>
           <p class="inv-countdown__label">Menuju Acara</p>
           <div class="inv-countdown__grid" data-countdown-grid>
@@ -191,18 +244,30 @@ const eyebrow = view.tagline || 'Undangan Digital';
         </div>
       )}
 
-      {view.mapsUrl && (
-        <a class="inv-button" href={view.mapsUrl} target="_blank" rel="noopener noreferrer">
+      {(view.mapsUrl || preview) && (
+        <a
+          class="inv-button"
+          data-inv-maps
+          href={view.mapsUrl || undefined}
+          hidden={!view.mapsUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
           Buka Lokasi
         </a>
       )}
     </section>
 
-    {view.dressCode && (
-      <section id="dresscode" class="inv-card inv-section inv-dresscode" aria-labelledby="inv-dresscode-title">
+    {(hasDressCode || preview) && (
+      <section
+        id="dresscode"
+        class="inv-card inv-section inv-dresscode"
+        aria-labelledby="inv-dresscode-title"
+        hidden={preview && !hasDressCode}
+      >
         <p class="inv-label"><span class="inv-chapter-num" aria-hidden="true">05</span>Dress Code</p>
         <h2 id="inv-dresscode-title" class="inv-section__title">Busana</h2>
-        <p class="inv-text inv-dresscode__text">{view.dressCode}</p>
+        <p class="inv-text inv-dresscode__text" data-inv-dresscode-text>{view.dressCode}</p>
         <div class="inv-swatches" aria-hidden="true">
           <span class="inv-swatch inv-swatch--1"></span>
           <span class="inv-swatch inv-swatch--2"></span>
@@ -211,20 +276,30 @@ const eyebrow = view.tagline || 'Undangan Digital';
       </section>
     )}
 
-    {view.greetingText && (
-      <section id="ucapan" class="inv-card inv-section inv-greeting" aria-labelledby="inv-greeting-title">
+    {(view.greetingText || preview) && (
+      <section
+        id="ucapan"
+        class="inv-card inv-section inv-greeting"
+        aria-labelledby="inv-greeting-title"
+        hidden={preview && !view.greetingText}
+      >
         <p class="inv-label"><span class="inv-chapter-num" aria-hidden="true">06</span>Doa &amp; Harapan</p>
         <h2 id="inv-greeting-title" class="inv-section__title">Ucapan &amp; Doa</h2>
         <div class="inv-ornament" aria-hidden="true"></div>
-        <p class="inv-text inv-text--quote inv-text--preline">{view.greetingText}</p>
+        <p class="inv-text inv-text--quote inv-text--preline" data-inv-greeting-text>{view.greetingText}</p>
       </section>
     )}
 
-    {galleryPhotos.length > 0 && (
-      <section id="galeri" class="inv-card inv-section inv-gallery" aria-labelledby="inv-gallery-title">
+    {(galleryPhotos.length > 0 || preview) && (
+      <section
+        id="galeri"
+        class="inv-card inv-section inv-gallery"
+        aria-labelledby="inv-gallery-title"
+        hidden={preview && galleryPhotos.length === 0}
+      >
         <p class="inv-label"><span class="inv-chapter-num" aria-hidden="true">07</span>Momen</p>
         <h2 id="inv-gallery-title" class="inv-section__title">Galeri</h2>
-        <div class="inv-gallery__grid">
+        <div class="inv-gallery__grid" data-inv-gallery-grid>
           {galleryPhotos.map((photo) => (
             <a
               class="inv-gallery__item"
@@ -246,21 +321,34 @@ const eyebrow = view.tagline || 'Undangan Digital';
     <section id="rsvp" class="inv-card inv-section inv-rsvp" aria-labelledby="inv-rsvp-title">
       <p class="inv-label"><span class="inv-chapter-num" aria-hidden="true">08</span>Konfirmasi Kehadiran</p>
       <h2 id="inv-rsvp-title" class="inv-section__title">RSVP &amp; Ucapan</h2>
-      {view.customerSlug && (
-        <RsvpForm
-          slug={view.customerSlug}
-          purgeDateText={view.purgeDateText}
-          turnstileSiteKey={turnstileSiteKey}
-        />
+      {preview ? (
+        <p class="inv-text inv-rsvp__preview-note">
+          Formulir RSVP dan daftar ucapan akan aktif setelah undangan dipublikasikan.
+        </p>
+      ) : (
+        <>
+          {view.customerSlug && (
+            <RsvpForm
+              slug={view.customerSlug}
+              purgeDateText={view.purgeDateText}
+              turnstileSiteKey={turnstileSiteKey}
+            />
+          )}
+          <RsvpList rsvps={view.rsvps} />
+        </>
       )}
-      <RsvpList rsvps={view.rsvps} />
     </section>
 
-    {view.closingText && (
-      <section id="penutup" class="inv-card inv-section inv-closing" aria-labelledby="inv-closing-title">
+    {(view.closingText || preview) && (
+      <section
+        id="penutup"
+        class="inv-card inv-section inv-closing"
+        aria-labelledby="inv-closing-title"
+        hidden={preview && !view.closingText}
+      >
         <p class="inv-label"><span class="inv-chapter-num" aria-hidden="true">09</span>Penutup</p>
         <h2 id="inv-closing-title" class="inv-section__title">Terima Kasih</h2>
-        <p class="inv-text inv-text--preline">{view.closingText}</p>
+        <p class="inv-text inv-text--preline" data-inv-closing-text>{view.closingText}</p>
         <div class="inv-ornament" aria-hidden="true"></div>
       </section>
     )}
@@ -273,7 +361,7 @@ const eyebrow = view.tagline || 'Undangan Digital';
     </a>
   </footer>
 
-  {galleryPhotos.length > 0 && (
+  {(galleryPhotos.length > 0 || preview) && (
     <dialog
       id="inv-lightbox"
       class="inv-lightbox"
@@ -287,7 +375,7 @@ const eyebrow = view.tagline || 'Undangan Digital';
         <img
           class="inv-lightbox__img"
           data-lightbox-img
-          src={galleryPhotos[0].src}
+          src={galleryPhotos[0]?.src || coverPhoto.src}
           alt=""
           loading="lazy"
           decoding="async"

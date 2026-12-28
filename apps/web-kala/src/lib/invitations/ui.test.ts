@@ -291,6 +291,31 @@ function fileExists(rel: string): boolean {
   const csp = buildInvitationCsp({ runtimeEnv: {} });
   assert('CSP tetap ketat (self, tanpa unsafe-inline, tanpa fonts eksternal)', csp.includes("script-src 'self'") && csp.includes("style-src 'self'") && csp.includes("font-src 'self'") && !csp.includes('unsafe-inline') && !csp.includes('fonts.googleapis') && !csp.includes('fonts.gstatic'));
   assert('normalizeTemplateId fallback', normalizeTemplateId(undefined) === 'kala-01' && normalizeTemplateId('kala-05') === 'kala-05');
+
+  // Pratinjau live editor (mode preview template & CSS cover relatif)
+  const previewRoute = 'apps/web-kala/src/pages/undangan/edit/pratinjau.astro';
+  assert('route pratinjau live ada & SSR', fileExists(previewRoute) && readRepo(previewRoute).includes('export const prerender = false'));
+  assert(
+    'template mendukung mode preview tanpa mengubah perilaku publik',
+    sectionsSrc.includes('preview?: boolean') &&
+      sectionsSrc.includes('inv-cover--preview') &&
+      sectionsSrc.includes('inv-rsvp__preview-note') &&
+      !sectionsSrc.includes('set:html') &&
+      !sectionsSrc.includes('innerHTML')
+  );
+  assert(
+    'CSS: cover pratinjau relatif & tidak mengunci scroll',
+    cssSrc.includes('.inv-cover.inv-cover--preview') &&
+      /\.inv-cover\.inv-cover--preview\s*\{[^}]*position:\s*relative/s.test(cssSrc) &&
+      cssSrc.includes('not(.inv-cover--preview)') &&
+      !/\.invitation-body\s*\{[^}]*overflow:\s*hidden/s.test(cssSrc)
+  );
+  assert(
+    'semua 8 template meneruskan prop preview ke InvitationSections',
+    templateFiles.every(([, name]) =>
+      readRepo(`apps/web-kala/src/components/invitations/templates/${name}.astro`).includes('preview={preview}')
+    )
+  );
 }
 
 console.log(`\nHasil UI undangan: ${passed} lulus, ${failed} gagal`);

@@ -18,9 +18,10 @@ import KalaSinematik from './templates/KalaSinematik.astro';
 interface Props {
   view: InvitationViewModel;
   turnstileSiteKey?: string;
+  preview?: boolean;
 }
 
-const { view, turnstileSiteKey = '' } = Astro.props;
+const { view, turnstileSiteKey = '', preview = false } = Astro.props;
 const templateId = normalizeTemplateId(view.templateId);
 const registry = {
   'kala-01': KalaLembut,
@@ -35,4 +36,4 @@ const registry = {
 const SelectedTemplate = registry[templateId] || KalaLembut;
 ---
 
-<SelectedTemplate view={view} turnstileSiteKey={turnstileSiteKey} />
+<SelectedTemplate view={view} turnstileSiteKey={turnstileSiteKey} preview={preview} />

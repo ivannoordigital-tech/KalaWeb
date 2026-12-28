@@ -352,9 +352,11 @@ Jangan menulis nilai secret asli ke repo/`.env.example`; set lewat dashboard/sec
    nama lokasi (120), URL Google Maps (allowlist `https://`), teks pembuka/ucapan/penutup
    (1000), field opsional tagline (100), kutipan (300), sumber kutipan (80), dress code (120). Batas ditegakkan di UI **dan** server. `min` input tanggal dari `session.today` (WIB).
 6. Tombol: **Simpan draft** (saat published berubah label "Simpan perubahan"),
-   **Publish** (draft → validasi wajib → simpan field → publish), **Pratinjau**
-   (ringkasan client-side via `textContent`, tanpa route publik draft), dan
-   **Buka halaman publik** (hanya aktif/ber-link bila status `published`).
+   **Publish** (draft → validasi wajib → simpan field → publish), **Pratinjau Live**
+   (iframe same-origin `/undangan/edit/pratinjau/` yang merender komponen template asli
+   `InvitationSections` dalam mode `preview`, diperbarui real-time lewat `postMessage`
+   `kala-preview:update` tanpa memanggil API/CMS; di mobile membuka overlay layar penuh),
+   dan **Buka halaman publik** (hanya aktif/ber-link bila status `published`).
 7. Info status, `purge_at` (published) dan `draft_expires_at` (draft) ditampilkan.
 8. Bagian **"Link untuk tamu"**: input nama → `slugifyGuest` → tampilkan
    `https://<domain>/undangan/<slug>/<tamu>` + tombol salin; nama tamu **tidak** dikirim
@@ -556,10 +558,49 @@ File: `apps/web-kala/src/pages/undangan/api/editor/[...path].ts` + `src/lib/invi
   menunjukkan `mediaStorage: 'local'` sebelum mengaktifkan undangan di produksi.
 - Advisory lock memakai koneksi pool Postgres; bila `payload.db.pool` tidak tersedia,
   pengecekan ulang batas 3 tetap berjalan tanpa lock (risiko didokumentasikan di §11.2).
-- Pratinjau di editor adalah ringkasan client-side dari data form, bukan render template
-  penuh; halaman publik sebenarnya baru bisa dibuka setelah publish.
+- **Pratinjau live visual** sudah tersedia: panel iframe same-origin di editor
+  (`/undangan/edit/pratinjau/`) merender template asli dengan mode preview (cover tidak
+  mengunci scroll, tombol "Buka Undangan" diganti lencana pratinjau, RSVP nonaktif/tanpa
+  form). Lihat A§11.9; route publik sebenarnya tetap baru bisa dibuka setelah publish.
 - Verifikasi DB nyata (upload + varian + hapus) dan migrasi tetap perlu dijalankan di
   lingkungan dengan PostgreSQL lokal/staging saat tersedia.
+
+### 11.9 Pratinjau live visual (live preview)
+
+- **Route iframe** `GET /undangan/edit/pratinjau/` (`src/pages/undangan/edit/pratinjau.astro`,
+  `prerender = false`): SSR template asli (`InvitationTemplate` + `InvitationSections` mode
+  `preview`) dengan view model placeholder **tanpa** panggilan CMS/token/data undangan.
+  Header middleware: `Cache-Control: no-store`, `Referrer-Policy: no-referrer`,
+  `X-Robots-Tag: noindex, nofollow`, CSP ketat tanpa `unsafe-inline`/Turnstile, tetapi
+  `frame-ancestors 'self'` + `X-Frame-Options: SAMEORIGIN` khusus route ini agar boleh
+  di-iframe same-origin oleh halaman editor (`previewHeaders` di `headers.ts`,
+  `isInvitationPreviewPath` di `routing.ts`). Route editor tetap `frame-ancestors 'none'`
+  dan `X-Frame-Options: DENY`.
+- **Editor** (`edit.astro` + `undangan-editor.ts` + `editor.css`): iframe
+  `#live-preview-frame` (`sandbox="allow-scripts allow-same-origin"`, tanpa izin form/top
+  navigation) di panel **Pratinjau Langsung**. Desktop (≥1024px): 2 kolom, panel kanan
+  sticky dengan bingkai ponsel. Mobile: overlay layar penuh dibuka tombol **Pratinjau Live**,
+  tombol **Tutup**, kunci scroll body, Escape menutup, fokus ke tombol tutup; label
+  `#live-preview-template` menampilkan nama template aktif.
+- **Pengiriman data**: `buildPreviewPayload` (`src/lib/invitations/preview.ts`) hanya
+  memuat field tampilan (template, judul, nama, tanggal/jam, lokasi, maps, teks, tagline,
+  kutipan, dress code, `photos`, `guest_display`; tanpa token/customer_name/hash).
+  Dikirim dengan `iframe.contentWindow.postMessage({ type: 'kala-preview:update', payload },
+  window.location.origin)` saat iframe load + sesi pertama, saat input/change form
+  (debounce ~150 ms), ganti template (langsung), setelah upload/hapus/urut foto, dan saat
+  nama tamu diisi. Tidak memengaruhi dirty/save/publish dan tidak mengubah nilai form.
+- **Penerima** (`src/scripts/undangan-preview.ts`, bundled eksternal): hanya menerima
+  `event.origin === window.location.origin` dan tipe `kala-preview:update` yang lolos
+  `parsePreviewPayload` (whitelist template, batas teks, URL foto hanya `http(s)`/path
+  internal). DOM diperbarui via `textContent`/atribut (tanpa `innerHTML`/`set:html`):
+  tema `data-template` + kelas `inv--kala-0X`, teks/cover/profil/galeri/lightbox,
+  tombol Maps show/hide, section opsional show/hide, countdown dihitung ulang (timer lama
+  dihentikan lewat `initCountdown` bersama di `undangan-invitation.ts`). Tidak ada
+  storage/network/server.
+- **Test**: `editor.test.ts` (payload/parse/display/view model, header preview vs editor,
+  pemeriksaan statis iframe/script/CSS/route) dan `ui.test.ts` (mode preview template +
+  CSS cover relatif). Catatan: verifikasi browser nyata (interaksi postMessage/overlay
+  mobile) tetap dilakukan manual saat QA rilis.
 
 
 ---

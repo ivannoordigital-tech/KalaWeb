@@ -17,7 +17,6 @@ import {
   formatDateTimeWib,
   formValuesFromSession,
   isValidDateOnly,
-  sanitizeMapsUrlForEditor,
   validateEditorForm,
   type EditorFormValues,
   type EditorSession,
@@ -34,8 +33,16 @@ import {
   type EditorApiError,
   type EditorSessionResult,
 } from '../lib/invitations/editor-client';
-import { formatEventTime, formatTanggalIndonesia } from '../lib/invitations/format';
-import { isTemplateId, normalizeTemplateId } from '../lib/invitations/templates';
+import {
+  getTemplateDefinition,
+  isTemplateId,
+  normalizeTemplateId,
+} from '../lib/invitations/templates';
+import {
+  PREVIEW_MESSAGE_TYPE,
+  buildPreviewPayload,
+  type PreviewPayload,
+} from '../lib/invitations/preview';
 import {
   attendanceLabel,
   formatRsvpDateWib,
@@ -57,6 +64,19 @@ const state: EditorState = {
   mediaBase: '',
   busy: false,
 };
+
+interface PreviewMessage {
+  type: typeof PREVIEW_MESSAGE_TYPE;
+  payload: PreviewPayload;
+}
+
+const previewState = {
+  frameLoaded: false,
+  pendingMessage: null as PreviewMessage | null,
+  debounceTimer: undefined as number | undefined,
+};
+
+const PREVIEW_MOBILE_QUERY = '(max-width: 1023px)';
 
 const FIELD_INPUT_IDS: Record<string, string> = {
   template_id: 'field-template',
@@ -370,11 +390,7 @@ function applySession(session: EditorSession, options: { syncForm?: boolean } = 
 
   renderPhotos(session);
   updateGuestLink();
-
-  const previewPanel = byId<HTMLElement>('preview-panel');
-  if (previewPanel && !previewPanel.hidden) {
-    renderPreview();
-  }
+  sendPreviewNow();
 }
 
 function makeSmallButton(
@@ -478,52 +494,140 @@ function resolvePhotoSrc(raw: string | null): string {
   return '';
 }
 
-function renderPreview(): void {
-  const container = byId<HTMLDivElement>('preview-content');
-  const session = state.session;
-  if (!container || !session) return;
-  container.replaceChildren();
+function getPreviewFrame(): HTMLIFrameElement | null {
+  return byId<HTMLIFrameElement>('live-preview-frame');
+}
 
-  const values = readForm();
-  const addLine = (text: string, className = 'editor-preview__line') => {
-    const value = text.trim();
-    if (!value) return;
-    const p = document.createElement('p');
-    p.className = className;
-    p.textContent = value;
-    container.appendChild(p);
-  };
+function updatePreviewTemplateLabel(templateId: string): void {
+  const def = getTemplateDefinition(templateId);
+  setText(byId('live-preview-template'), `Template: ${def.name}`);
+}
 
-  addLine(values.event_title || 'Undangan Digital Kala', 'editor-preview__title');
-  addLine(values.celebrated_name);
-  addLine(values.tagline);
-  const dateText = formatTanggalIndonesia(values.event_date);
-  const timeText = formatEventTime(values.event_time);
-  const details = [dateText, timeText, values.location_name].filter(Boolean).join(' · ');
-  addLine(details);
-  addLine('Kepada Yth. Bapak/Ibu/Saudara/i');
-  addLine(values.quote_text);
-  addLine(values.quote_source ? `— ${values.quote_source}` : '');
-  addLine(values.opening_text);
-  addLine(values.greeting_text);
-  addLine(values.closing_text);
-  addLine(values.dress_code ? `Dress code: ${values.dress_code}` : '');
-  addLine(`Foto: ${session.photos.length} dari ${EDITOR_LIMITS.maxPhotos}`);
-  const mapsOk = Boolean(values.maps_url && sanitizeMapsUrlForEditor(values.maps_url));
-  addLine(mapsOk ? 'Tombol "Buka Lokasi" akan aktif.' : 'Link Google Maps belum valid.');
-  addLine('Undangan digital oleh Kala');
+function buildCurrentPreviewMessage(): PreviewMessage {
+  const payload = buildPreviewPayload({
+    values: readForm(),
+    photos: state.session?.photos || [],
+    guestName: getInputValue('guest-name'),
+    mediaBase: state.mediaBase,
+  });
+  updatePreviewTemplateLabel(payload.template_id);
+  return { type: PREVIEW_MESSAGE_TYPE, payload };
+}
+
+function postPreviewToFrame(frame: HTMLIFrameElement, message: PreviewMessage): boolean {
+  const win = frame.contentWindow;
+  if (!win) return false;
+  try {
+    win.postMessage(message, window.location.origin);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function sendPreviewNow(): void {
+  if (!state.session) return;
+  const frame = getPreviewFrame();
+  if (!frame) return;
+  const message = buildCurrentPreviewMessage();
+  previewState.pendingMessage = message;
+  if (!previewState.frameLoaded) return;
+  if (postPreviewToFrame(frame, message)) {
+    previewState.pendingMessage = null;
+  }
+}
+
+function schedulePreviewUpdate(delay = 150): void {
+  if (!state.session) return;
+  if (previewState.debounceTimer !== undefined) {
+    window.clearTimeout(previewState.debounceTimer);
+  }
+  previewState.debounceTimer = window.setTimeout(() => {
+    previewState.debounceTimer = undefined;
+    sendPreviewNow();
+  }, delay);
+}
+
+function markPreviewFrameLoaded(frame: HTMLIFrameElement): void {
+  previewState.frameLoaded = true;
+  if (!state.session) return;
+  const message = previewState.pendingMessage || buildCurrentPreviewMessage();
+  previewState.pendingMessage = null;
+  if (!postPreviewToFrame(frame, message)) {
+    previewState.pendingMessage = message;
+  }
+}
+
+function initPreviewFrame(): void {
+  const frame = getPreviewFrame();
+  if (!frame) return;
+
+  // Bila iframe sudah selesai dimuat sebelum listener terpasang.
+  try {
+    const doc = frame.contentDocument;
+    if (doc && doc.readyState === 'complete' && doc.URL && doc.URL !== 'about:blank') {
+      previewState.frameLoaded = true;
+      if (state.session) {
+        previewState.pendingMessage = buildCurrentPreviewMessage();
+      }
+    }
+  } catch {
+    // akses dokumen ditolak (sandbox) — andalkan event load.
+  }
+
+  frame.addEventListener('load', () => {
+    markPreviewFrameLoaded(frame);
+  });
+}
+
+function isMobilePreviewLayout(): boolean {
+  return (
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia(PREVIEW_MOBILE_QUERY).matches
+  );
+}
+
+function setMobilePreviewOpen(open: boolean): void {
+  const panel = byId<HTMLElement>('live-preview-panel');
+  const button = byId<HTMLButtonElement>('btn-preview');
+  if (!panel) return;
+  if (open) {
+    panel.classList.add('is-open');
+    document.body.classList.add('editor-preview-open');
+    button?.setAttribute('aria-expanded', 'true');
+    sendPreviewNow();
+    const closeButton = byId<HTMLButtonElement>('btn-preview-close');
+    if (closeButton) closeButton.focus();
+    return;
+  }
+  panel.classList.remove('is-open');
+  document.body.classList.remove('editor-preview-open');
+  button?.setAttribute('aria-expanded', 'false');
 }
 
 function togglePreview(): void {
   if (!state.session) return;
-  const panel = byId<HTMLElement>('preview-panel');
-  const button = byId<HTMLButtonElement>('btn-preview');
-  if (!panel || !button) return;
-  const opening = panel.hidden;
-  if (opening) renderPreview();
-  panel.hidden = !opening;
-  button.setAttribute('aria-expanded', opening ? 'true' : 'false');
-  if (opening) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const panel = byId<HTMLElement>('live-preview-panel');
+  if (!panel) return;
+  if (!isMobilePreviewLayout()) {
+    // Desktop: panel selalu tampil di kolom kanan; tombol hanya memicu kirim ulang.
+    sendPreviewNow();
+    return;
+  }
+  if (panel.classList.contains('is-open')) {
+    setMobilePreviewOpen(false);
+    byId<HTMLButtonElement>('btn-preview')?.focus();
+  } else {
+    setMobilePreviewOpen(true);
+  }
+}
+
+function closeMobilePreview(): void {
+  if (!isMobilePreviewLayout()) return;
+  const panel = byId<HTMLElement>('live-preview-panel');
+  if (!panel || !panel.classList.contains('is-open')) return;
+  setMobilePreviewOpen(false);
+  byId<HTMLButtonElement>('btn-preview')?.focus();
 }
 
 function renderRsvpCounts(counts: RsvpCounts): void {
@@ -883,6 +987,7 @@ async function handleTemplateChange(requested: string): Promise<void> {
   if (errorEl) errorEl.textContent = '';
   if (!isTemplateId(next)) {
     setTemplateRadio(previous);
+    sendPreviewNow();
     if (errorEl) errorEl.textContent = 'Template undangan tidak dikenal.';
     return;
   }
@@ -898,6 +1003,7 @@ async function handleTemplateChange(requested: string): Promise<void> {
   setBusy(false);
   if (!res.ok) {
     setTemplateRadio(previous);
+    sendPreviewNow();
     if (res.status === 401 || res.status === 404) {
       showInvalid();
       return;
@@ -945,12 +1051,38 @@ function bindEvents(): void {
   byId<HTMLButtonElement>('btn-preview')?.addEventListener('click', () => {
     togglePreview();
   });
+  byId<HTMLButtonElement>('btn-preview-close')?.addEventListener('click', () => {
+    closeMobilePreview();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closeMobilePreview();
+  });
+  if (typeof window.matchMedia === 'function') {
+    const mobileQuery = window.matchMedia(PREVIEW_MOBILE_QUERY);
+    const onLayoutChange = () => {
+      if (!mobileQuery.matches) {
+        const panel = byId<HTMLElement>('live-preview-panel');
+        panel?.classList.remove('is-open');
+        document.body.classList.remove('editor-preview-open');
+        byId<HTMLButtonElement>('btn-preview')?.setAttribute('aria-expanded', 'false');
+      }
+    };
+    if (typeof mobileQuery.addEventListener === 'function') {
+      mobileQuery.addEventListener('change', onLayoutChange);
+    }
+  }
   byId<HTMLFormElement>('editor-form')?.addEventListener('submit', (event) => {
     event.preventDefault();
     void saveDraft();
   });
+  byId<HTMLFormElement>('editor-form')?.addEventListener('input', (event) => {
+    const target = event.target as HTMLInputElement | HTMLTextAreaElement | null;
+    if (target && target.name === 'template_id') return;
+    schedulePreviewUpdate();
+  });
   byId<HTMLInputElement>('guest-name')?.addEventListener('input', () => {
     updateGuestLink();
+    schedulePreviewUpdate();
   });
   byId<HTMLButtonElement>('guest-copy-btn')?.addEventListener('click', () => {
     void copyFromInput(byId<HTMLInputElement>('guest-link-input'));
@@ -966,8 +1098,14 @@ function bindEvents(): void {
   const form = byId<HTMLFormElement>('editor-form');
   form?.addEventListener('change', (event) => {
     const target = event.target as HTMLInputElement | null;
-    if (!target || target.name !== 'template_id' || !target.checked) return;
-    void handleTemplateChange(target.value);
+    if (target && target.name === 'template_id') {
+      if (!target.checked) return;
+      // Tema pratinjau berubah langsung tanpa menunggu PATCH selesai.
+      sendPreviewNow();
+      void handleTemplateChange(target.value);
+      return;
+    }
+    schedulePreviewUpdate();
   });
 }
 
@@ -984,6 +1122,7 @@ function init(): void {
   state.mediaBase = meta ? meta.getAttribute('content') || '' : '';
 
   bindEvents();
+  initPreviewFrame();
   void loadSession();
 }
 

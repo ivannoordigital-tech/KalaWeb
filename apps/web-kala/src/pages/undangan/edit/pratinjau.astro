@@ -1,0 +1,39 @@
+---
+/**
+ * Route pratinjau live editor undangan (iframe same-origin):
+ *   GET /undangan/edit/pratinjau/
+ *
+ * - `prerender = false`; TIDAK memanggil CMS/API dan tidak memuat token/data
+ *   undangan apa pun. Hanya merender komponen template asli dengan view model
+ *   placeholder; data tampilan dikirim editor lewat `postMessage` same-origin.
+ * - Header no-store/no-referrer/noindex + CSP ketat dipasang middleware;
+ *   `frame-ancestors 'self'` agar boleh di-iframe oleh halaman editor.
+ * - Semua script/CSS eksternal terbundel Astro (CSP `script-src 'self'`).
+ */
+export const prerender = false;
+
+import InvitationLayout from '../../../layouts/InvitationLayout.astro';
+import InvitationTemplate from '../../../components/invitations/InvitationTemplate.astro';
+import {
+  DEFAULT_PREVIEW_PAYLOAD,
+  buildPreviewViewModel,
+} from '../../../lib/invitations/preview';
+
+const origin = Astro.url.origin;
+const fallbackPhotoSrc = `${origin}/images/og-kala-homecare.png`;
+const view = buildPreviewViewModel(DEFAULT_PREVIEW_PAYLOAD, {
+  origin,
+  fallbackPhotoSrc,
+});
+---
+
+<InvitationLayout
+  title="Pratinjau Undangan — Kala"
+  description="Pratinjau langsung undangan digital Kala."
+  ogImage={fallbackPhotoSrc}
+>
+  <InvitationTemplate view={view} preview={true} />
+  <script>
+    import '../../../scripts/undangan-preview';
+  </script>
+</InvitationLayout>

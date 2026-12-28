@@ -56,6 +56,8 @@ const templates = TEMPLATE_DEFINITIONS;
     <div id="editor-app" hidden>
       <p id="editor-error-banner" class="editor-error-banner" role="alert" hidden></p>
 
+      <div class="editor-workspace">
+        <div class="editor-main">
       <section class="editor-card editor-status-card" aria-label="Status undangan">
         <p class="editor-status">Status: <strong id="editor-status-badge">Draft</strong></p>
         <p id="editor-purge-info" class="editor-meta" hidden></p>
@@ -277,9 +279,9 @@ const templates = TEMPLATE_DEFINITIONS;
             class="editor-button editor-button--ghost"
             type="button"
             aria-expanded="false"
-            aria-controls="preview-panel"
+            aria-controls="live-preview-panel"
           >
-            Pratinjau
+            Pratinjau Live
           </button>
         </div>
 
@@ -340,15 +342,6 @@ const templates = TEMPLATE_DEFINITIONS;
         <div id="rsvp-recap-list" class="editor-rsvp-list"></div>
       </section>
 
-      <section id="preview-panel" class="editor-card" hidden aria-labelledby="preview-title">
-        <h2 id="preview-title" class="editor-card__title">Pratinjau Undangan</h2>
-        <p class="editor-hint">
-          Pratinjau ringkas dari data formulir. Halaman tamu sebenarnya tampil setelah undangan
-          dipublikasikan.
-        </p>
-        <div id="preview-content" class="editor-preview"></div>
-      </section>
-
       <section class="editor-card" aria-labelledby="guest-title">
         <h2 id="guest-title" class="editor-card__title">Link untuk Tamu</h2>
         <p class="editor-hint">
@@ -379,6 +372,46 @@ const templates = TEMPLATE_DEFINITIONS;
           </button>
         </div>
       </section>
+        </div>
+
+        <aside
+          id="live-preview-panel"
+          class="editor-preview-panel"
+          aria-labelledby="live-preview-title"
+        >
+          <div class="editor-preview-panel__head">
+            <div class="editor-preview-panel__heading">
+              <h2 id="live-preview-title" class="editor-preview-panel__title">Pratinjau Langsung</h2>
+              <p id="live-preview-template" class="editor-preview-panel__template">
+                Template: {templates[0].name}
+              </p>
+            </div>
+            <button
+              id="btn-preview-close"
+              class="editor-button editor-button--secondary editor-button--small editor-preview-panel__close"
+              type="button"
+              aria-label="Tutup pratinjau"
+            >
+              Tutup
+            </button>
+          </div>
+          <div class="editor-preview-device">
+            <div class="editor-preview-device__notch" aria-hidden="true"></div>
+            <iframe
+              id="live-preview-frame"
+              class="editor-preview-frame"
+              src="/undangan/edit/pratinjau/"
+              title="Pratinjau undangan"
+              loading="lazy"
+              sandbox="allow-scripts allow-same-origin"
+            ></iframe>
+          </div>
+          <p class="editor-hint editor-preview-panel__hint">
+            Pratinjau mengikuti isian formulir secara langsung dan belum disimpan ke halaman
+            publik.
+          </p>
+        </aside>
+      </div>
     </div>
 
     <div id="editor-toast" class="editor-toast" role="status" aria-live="polite" hidden></div>

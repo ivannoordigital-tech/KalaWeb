@@ -118,8 +118,8 @@
 /* Kunci scroll halaman selama cover ada dan belum dibuka. Selector :has()
    dibatasi pada keberadaan .inv-cover sehingga halaman status (404/410/503)
    tanpa cover tidak ikut terkunci. */
-html:has(.inv-cover:not(.is-opened):not([hidden])),
-body:has(.inv-cover:not(.is-opened):not([hidden])) {
+html:has(.inv-cover:not(.is-opened):not([hidden]):not(.inv-cover--preview)),
+body:has(.inv-cover:not(.is-opened):not([hidden]):not(.inv-cover--preview)) {
   overflow: hidden;
   height: 100%;
   overscroll-behavior: none;
@@ -2025,3 +2025,47 @@ body:has(#konten-undangan:target) .inv-cover {
 .inv--kala-08 .inv-swatch--1 { background: #6b2324; }
 .inv--kala-08 .inv-swatch--2 { background: #f4ead9; }
 .inv--kala-08 .inv-swatch--3 { background: #7a4a2b; }
+
+/* ==========================================================================
+   Mode pratinjau live editor (/undangan/edit/pratinjau)
+   - Cover tidak mengunci scroll: tampil relatif di atas, konten di bawah.
+   - Tombol "Buka Undangan" diganti lencana pratinjau.
+   ========================================================================== */
+
+html:has(.inv-cover--preview),
+body:has(.inv-cover--preview) {
+  overflow: auto;
+  height: auto;
+  overscroll-behavior: auto;
+}
+
+.inv-cover.inv-cover--preview {
+  position: relative;
+  inset: auto;
+  height: auto;
+  min-height: 100vh;
+  min-height: 100svh;
+  transition: none;
+}
+
+.inv-cover__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 6px;
+  padding: 8px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 999px;
+  background: rgba(255, 249, 244, 0.16);
+  color: var(--kala-white);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.inv-rsvp__preview-note {
+  text-align: center;
+  color: var(--kala-muted);
+  font-style: italic;
+}

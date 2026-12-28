@@ -700,3 +700,174 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ==========================================================================
+   Pratinjau Langsung (live visual preview) editor
+   - Mobile: panel overlay layar penuh, dibuka tombol "Pratinjau Live".
+   - Desktop (>=1024px): kolom kanan sticky dengan bingkai ponsel.
+   ========================================================================== */
+
+.editor-workspace {
+  display: block;
+}
+
+.editor-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.editor-error-banner {
+  margin-bottom: 16px;
+}
+
+.editor-preview-panel {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: var(--kala-white);
+  border: 1px solid var(--kala-line);
+  border-radius: 20px;
+  box-shadow: 0 8px 22px rgba(75, 46, 34, 0.06);
+}
+
+.editor-preview-panel.is-open {
+  display: flex;
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  border-radius: 0;
+  border: 0;
+  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  background: var(--kala-cream);
+}
+
+.editor-preview-panel__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+
+.editor-preview-panel__heading {
+  min-width: 0;
+}
+
+.editor-preview-panel__title {
+  margin: 0;
+  font-family: 'Fredoka', 'Nunito', system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 18px;
+  color: var(--kala-accent);
+}
+
+.editor-preview-panel__template {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--kala-muted);
+}
+
+.editor-preview-panel__close {
+  flex: 0 0 auto;
+}
+
+.editor-preview-device {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 10px 8px 12px;
+  border: 8px solid #3a2a22;
+  border-radius: 28px;
+  background: #3a2a22;
+  box-shadow: 0 16px 36px rgba(75, 46, 34, 0.24);
+}
+
+.editor-preview-device__notch {
+  width: 74px;
+  height: 6px;
+  margin: 0 auto 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+  flex: 0 0 auto;
+}
+
+.editor-preview-frame {
+  display: block;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 420px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--kala-cream);
+}
+
+.editor-preview-panel__hint {
+  flex: 0 0 auto;
+}
+
+.editor-body.editor-preview-open {
+  overflow: hidden;
+}
+
+@media (min-width: 1024px) {
+  .editor-shell {
+    max-width: 1180px;
+  }
+
+  .editor-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 400px);
+    gap: 24px;
+    align-items: start;
+  }
+
+  .editor-preview-panel {
+    display: flex;
+    position: sticky;
+    top: 16px;
+    max-height: calc(100vh - 32px);
+  }
+
+  .editor-preview-panel.is-open {
+    position: sticky;
+    inset: auto;
+    top: 16px;
+    z-index: auto;
+    border-radius: 20px;
+    border: 1px solid var(--kala-line);
+    padding: 14px;
+    overflow: visible;
+    background: var(--kala-white);
+  }
+
+  .editor-preview-panel__close {
+    display: none;
+  }
+
+  .editor-preview-device {
+    min-height: 0;
+  }
+
+  .editor-preview-frame {
+    height: clamp(420px, calc(100vh - 210px), 760px);
+    min-height: 0;
+  }
+
+  .editor-actions #btn-preview {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor-preview-panel,
+  .editor-preview-device {
+    transition: none;
+  }
+}

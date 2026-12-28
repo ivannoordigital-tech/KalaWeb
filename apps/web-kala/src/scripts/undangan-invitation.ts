@@ -1,10 +1,13 @@
 /**
- * Interaksi ringan template undangan `kala-01`:
+ * Interaksi ringan template undangan Kala:
  * - Cover gate: sampul fixed mengunci scroll (CSS :has) sampai "Buka Undangan"
  *   diklik; klik menandai is-opened (membuka kunci), menyembunyikan sampul,
  *   lalu fokus ke konten.
  * - Countdown acara (WIB absolut) dengan fallback tanpa JS = tanggal/jam statis.
  * - Lightbox galeri memakai <dialog> native; tanpa JS tautan membuka foto di tab baru.
+ *
+ * Fungsi `initCountdown` & `initLightbox` diekspor agar dapat dipanggil ulang oleh
+ * skrip pratinjau live (`undangan-preview.ts`) tanpa membuat timer/listener ganda.
  *
  * Tanpa penyimpanan data di browser, tanpa request jaringan, tanpa injeksi HTML
  * mentah (semua teks via textContent), dan aman bila elemen tidak ada.
@@ -60,7 +63,22 @@ function initCover(): void {
   });
 }
 
-function initCountdown(): void {
+let countdownTimerId: number | null = null;
+let countdownGeneration = 0;
+
+function stopCountdownTimer(): void {
+  if (countdownTimerId !== null) {
+    window.clearInterval(countdownTimerId);
+    countdownTimerId = null;
+  }
+}
+
+export function initCountdown(): void {
+  // Hentikan timer lama agar tidak ada timer ganda saat data acara berubah.
+  stopCountdownTimer();
+  countdownGeneration += 1;
+  const generation = countdownGeneration;
+
   const root = document.querySelector<HTMLElement>('[data-countdown]');
   if (!root) return;
 
@@ -77,19 +95,11 @@ function initCountdown(): void {
   const minutes = root.querySelector<HTMLElement>('[data-countdown-minutes]');
   const seconds = root.querySelector<HTMLElement>('[data-countdown-seconds]');
 
-  let timerId: number | null = null;
-  const stopTimer = () => {
-    if (timerId !== null) {
-      window.clearInterval(timerId);
-      timerId = null;
-    }
-  };
-
   const render = (): boolean => {
+    if (generation !== countdownGeneration) return false;
     const result = computeCountdown(targetMs, Date.now());
     if (result.status === 'invalid') {
       root.hidden = true;
-      stopTimer();
       return false;
     }
 
@@ -97,7 +107,6 @@ function initCountdown(): void {
     if (result.status === 'past') {
       if (grid) grid.hidden = true;
       if (past) past.hidden = false;
-      stopTimer();
       return false;
     }
 
@@ -111,11 +120,24 @@ function initCountdown(): void {
   };
 
   if (render()) {
-    timerId = window.setInterval(render, 1000);
+    if (generation !== countdownGeneration) return;
+    countdownTimerId = window.setInterval(() => {
+      if (!render() && generation === countdownGeneration) stopCountdownTimer();
+    }, 1000);
   }
 }
 
-function initLightbox(): void {
+interface LightboxState {
+  dialog: HTMLDialogElement;
+  image: HTMLImageElement | null;
+  caption: HTMLElement | null;
+  closeButton: HTMLButtonElement | null;
+  lastTrigger: HTMLAnchorElement | null;
+}
+
+let lightboxState: LightboxState | null = null;
+
+export function initLightbox(): void {
   const dialog = document.querySelector<HTMLDialogElement>('[data-lightbox-dialog]');
   if (!dialog || typeof dialog.showModal !== 'function') return;
 
@@ -125,43 +147,59 @@ function initLightbox(): void {
   const triggers = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-lightbox]'));
   if (triggers.length === 0) return;
 
-  let lastTrigger: HTMLAnchorElement | null = null;
+  if (!lightboxState || lightboxState.dialog !== dialog) {
+    const state: LightboxState = {
+      dialog,
+      image,
+      caption,
+      closeButton,
+      lastTrigger: null,
+    };
+    lightboxState = state;
 
-  const close = () => {
-    if (dialog.open) dialog.close();
-  };
+    const close = () => {
+      if (dialog.open) dialog.close();
+    };
 
+    if (closeButton) closeButton.addEventListener('click', close);
+
+    // Klik di area backdrop (target = dialog itu sendiri) menutup lightbox.
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) close();
+    });
+
+    dialog.addEventListener('close', () => {
+      if (state.lastTrigger) {
+        state.lastTrigger.focus();
+        state.lastTrigger = null;
+      }
+    });
+  } else {
+    lightboxState.image = image;
+    lightboxState.caption = caption;
+    lightboxState.closeButton = closeButton;
+  }
+
+  const state = lightboxState;
   for (const trigger of triggers) {
+    if (trigger.dataset.lightboxBound === '1') continue;
+    trigger.dataset.lightboxBound = '1';
     trigger.addEventListener('click', (event) => {
       const src = trigger.dataset.lightboxSrc || trigger.getAttribute('href') || '';
       if (!src) return;
       event.preventDefault();
-      lastTrigger = trigger;
+      state.lastTrigger = trigger;
       const altText = collapseWhitespace(trigger.dataset.lightboxAlt);
       const alt = altText || 'Foto undangan';
-      if (image) {
-        image.src = src;
-        image.alt = alt;
+      if (state.image) {
+        state.image.src = src;
+        state.image.alt = alt;
       }
-      setText(caption, altText);
-      dialog.showModal();
-      if (closeButton) closeButton.focus();
+      setText(state.caption, altText);
+      state.dialog.showModal();
+      if (state.closeButton) state.closeButton.focus();
     });
   }
-
-  if (closeButton) closeButton.addEventListener('click', close);
-
-  // Klik di area backdrop (target = dialog itu sendiri) menutup lightbox.
-  dialog.addEventListener('click', (event) => {
-    if (event.target === dialog) close();
-  });
-
-  dialog.addEventListener('close', () => {
-    if (lastTrigger) {
-      lastTrigger.focus();
-      lastTrigger = null;
-    }
-  });
 }
 
 function initInvitation(): void {

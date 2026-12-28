@@ -59,6 +59,14 @@ export function isInvitationEditorOrApiPath(pathname: unknown): boolean {
   );
 }
 
+/** Route iframe pratinjau live editor: `/undangan/edit/pratinjau` (+ trailing slash). */
+export const INVITATION_PREVIEW_PATH = '/undangan/edit/pratinjau';
+
+export function isInvitationPreviewPath(pathname: unknown): boolean {
+  const path = String(pathname ?? '').split('?')[0].split('#')[0].replace(/\/+$/g, '');
+  return path === INVITATION_PREVIEW_PATH;
+}
+
 /**
  * Route klik footer `/undangan/klik/<slug>` (Fase 5): redirect same-origin,
  * tidak di-cache (respons 302 -> header no-store oleh `resolveInvitationHeaders`).

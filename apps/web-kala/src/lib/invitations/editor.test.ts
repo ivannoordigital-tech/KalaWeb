@@ -56,9 +56,21 @@ import {
 } from '../../scripts/undangan-image';
 import {
   editorHeaders,
+  previewHeaders,
   resolveInvitationHeaders,
 } from './headers';
-import { isInvitationEditorOrApiPath } from './routing';
+import { isInvitationEditorOrApiPath, isInvitationPreviewPath } from './routing';
+import {
+  DEFAULT_PREVIEW_PAYLOAD,
+  PREVIEW_FRAME_PATH,
+  PREVIEW_MESSAGE_TYPE,
+  buildPreviewPayload,
+  buildPreviewViewModel,
+  derivePreviewDisplay,
+  parsePreviewPayload,
+  sanitizePreviewUrl,
+  type PreviewPayload,
+} from './preview';
 
 let passed = 0;
 let failed = 0;
@@ -1012,6 +1024,350 @@ async function testImageHelpers() {
   assert('editor headers no-store + no-referrer + noindex', headers['Cache-Control'] === 'no-store' && headers['Referrer-Policy'] === 'no-referrer' && headers['X-Robots-Tag'] === 'noindex, nofollow');
   assert('CSP editor ketat tanpa unsafe-inline & tanpa Turnstile', !headers['Content-Security-Policy'].includes('unsafe-inline') && !headers['Content-Security-Policy'].includes('challenges.cloudflare.com') && headers['Content-Security-Policy'].includes("script-src 'self'") && headers['Content-Security-Policy'].includes("style-src 'self'"));
   assert('editorHeaders memuat HSTS', String(editorHeaders()['Strict-Transport-Security'] || '').includes('max-age=31536000'));
+}
+
+// ---------------------------------------------------------------------------
+// 10. Pratinjau live visual (live preview) — payload, validasi, header, statis
+// ---------------------------------------------------------------------------
+{
+  const previewValues: EditorFormValues = {
+    ...baseValues,
+    template_id: 'kala-02',
+    event_title: '  Ulang Tahun Aisyah  ',
+    event_date: '2027-01-05',
+    event_time: '10:15',
+    maps_url: 'https://maps.app.goo.gl/abc123',
+  };
+  const photos = [
+    {
+      id: 11,
+      alt: '  Foto   utama ',
+      url: '/media/a.webp',
+      thumbnail_url: '/media/a-t.webp',
+      hero_url: '/media/a-h.webp',
+      width: 10,
+      height: 20,
+    },
+    {
+      id: 12,
+      alt: '',
+      url: 'https://media.kalababyspa.com/media/b.webp',
+      thumbnail_url: null,
+      hero_url: null,
+      width: null,
+      height: null,
+    },
+  ];
+  const payload = buildPreviewPayload({
+    values: previewValues,
+    photos,
+    guestName: 'budi santoso',
+    mediaBase: 'https://media.kalababyspa.com',
+  });
+  assert(
+    'preview payload: hanya field tampilan yang diizinkan (tanpa token/customer/hash)',
+    Object.keys(payload).sort().join(',') ===
+      [
+        'celebrated_name',
+        'closing_text',
+        'dress_code',
+        'event_date',
+        'event_time',
+        'event_title',
+        'greeting_text',
+        'guest_display',
+        'location_name',
+        'maps_url',
+        'opening_text',
+        'photos',
+        'quote_source',
+        'quote_text',
+        'tagline',
+        'template_id',
+      ]
+        .sort()
+        .join(',') &&
+      !JSON.stringify(payload).includes('token') &&
+      !JSON.stringify(payload).includes('Bunda Ani') &&
+      !JSON.stringify(payload).includes('hash')
+  );
+  assert(
+    'preview payload: template valid, teks trim, guest Title Case',
+    payload.template_id === 'kala-02' &&
+      payload.event_title === 'Ulang Tahun Aisyah' &&
+      payload.guest_display === 'Budi Santoso' &&
+      payload.event_time === '10:15'
+  );
+  assert(
+    'preview payload: foto diresolusi ke mediaBase + alt dirapikan + maks 6',
+    payload.photos.length === 2 &&
+      payload.photos[0].hero_url === 'https://media.kalababyspa.com/media/a-h.webp' &&
+      payload.photos[0].url === 'https://media.kalababyspa.com/media/a.webp' &&
+      payload.photos[0].alt === 'Foto utama' &&
+      payload.photos[1].url === 'https://media.kalababyspa.com/media/b.webp'
+  );
+  const manyPhotos = Array.from({ length: 8 }, (_, i) => ({
+    id: i + 1,
+    alt: `F${i}`,
+    url: `/media/${i}.webp`,
+    thumbnail_url: null,
+    hero_url: null,
+    width: null,
+    height: null,
+  }));
+  assert(
+    'preview payload: template asing fallback kala-01, foto dipotong maks 6, guest kosong',
+    buildPreviewPayload({
+      values: { ...baseValues, template_id: 'kala-99' },
+      photos: manyPhotos,
+      guestName: '   ',
+      mediaBase: '',
+    }).template_id === 'kala-01' &&
+      buildPreviewPayload({ values: baseValues, photos: manyPhotos }).photos.length === 6 &&
+      buildPreviewPayload({ values: baseValues, guestName: '' }).guest_display === ''
+  );
+
+  assert(
+    'preview payload: parse menolak bentuk tidak dikenal',
+    parsePreviewPayload(null) === null &&
+      parsePreviewPayload('teks') === null &&
+      parsePreviewPayload([]) === null &&
+      parsePreviewPayload({}) === null &&
+      parsePreviewPayload({ template_id: 123 }) === null &&
+      parsePreviewPayload({ template_id: 'kala-01', payload: 'x' }) !== null
+  );
+  const malicious = {
+    template_id: 'kala-99',
+    event_title: 'x'.repeat(500),
+    event_date: '2027-01-05',
+    event_time: '10:15',
+    maps_url: 'javascript:alert(1)',
+    guest_display: '"><img src=x onerror=alert(1)>',
+    token: 'RAHASIA_TOKEN',
+    customer_name: 'Bunda Ani',
+    edit_token_hash: 'hash',
+    photos: [
+      { id: 1, alt: 'A', url: 'javascript:alert(1)', hero_url: 'https://media.kalababyspa.com/a.webp' },
+      { id: 2, alt: 'B', url: '//evil.example/x.png' },
+      { id: 3, alt: 'C', url: '/media/c.webp' },
+      ...Array.from({ length: 6 }, (_, i) => ({ id: 10 + i, url: `/media/x${i}.webp` })),
+    ],
+  };
+  const parsed = parsePreviewPayload(malicious);
+  assert(
+    'preview parse: whitelist template, batas panjang teks, buang field internal',
+    parsed !== null &&
+      parsed.template_id === 'kala-01' &&
+      parsed.event_title.length === 120 &&
+      !JSON.stringify(parsed).includes('RAHASIA_TOKEN') &&
+      !JSON.stringify(parsed).includes('Bunda Ani') &&
+      !JSON.stringify(parsed).includes('hash') &&
+      !('token' in parsed)
+  );
+  assert(
+    'preview parse: URL foto tidak aman dibuang, path internal diterima, maks 6',
+    parsed !== null &&
+      parsed.photos.length === 5 &&
+      parsed.photos[0].url === '' &&
+      parsed.photos[0].hero_url === 'https://media.kalababyspa.com/a.webp' &&
+      parsed.photos.every((p) => !p.url.startsWith('//') && !p.url.startsWith('javascript:')) &&
+      parsed.photos.some((p) => p.url === '/media/c.webp') &&
+      sanitizePreviewUrl('https://media.kalababyspa.com/a.webp') === 'https://media.kalababyspa.com/a.webp' &&
+      sanitizePreviewUrl('data:image/png;base64,AAAA') === '' &&
+      sanitizePreviewUrl('/../secret') === ''
+  );
+
+  const display = derivePreviewDisplay({ ...DEFAULT_PREVIEW_PAYLOAD, photos: payload.photos });
+  assert(
+    'preview display: format tanggal/jam WIB, eventStartIso, initials, foto',
+    display.dateText.includes('2027') &&
+      display.timeText === '10.00 WIB' &&
+      display.eventStartIso === '2027-12-31T03:00:00.000Z' &&
+      display.initials === 'ND' &&
+      display.photos.length === 2 &&
+      display.photos[0].src === 'https://media.kalababyspa.com/media/a-h.webp' &&
+      display.tagline === 'Undangan Digital'
+  );
+  const vm = buildPreviewViewModel(
+    { ...DEFAULT_PREVIEW_PAYLOAD, template_id: 'kala-06', maps_url: 'javascript:x' },
+    { origin: 'https://kalababyspa.test' }
+  );
+  assert(
+    'preview view model: template, maps invalid kosong, tanpa RSVP/CTA publik',
+    vm.templateId === 'kala-06' &&
+      vm.mapsUrl === '' &&
+      vm.customerSlug === '' &&
+      vm.rsvps.length === 0 &&
+      vm.fallbackPhoto.src === 'https://kalababyspa.test/images/og-kala-homecare.png'
+  );
+  assert(
+    'preview: konstanta pesan & path iframe same-origin',
+    PREVIEW_MESSAGE_TYPE === 'kala-preview:update' &&
+      PREVIEW_FRAME_PATH === '/undangan/edit/pratinjau/' &&
+      PREVIEW_MESSAGE_TYPE === 'kala-preview:update'
+  );
+}
+
+{
+  assert(
+    'routing: preview path dikenali (dengan/tanpa trailing slash)',
+    isInvitationPreviewPath('/undangan/edit/pratinjau') &&
+      isInvitationPreviewPath('/undangan/edit/pratinjau/') &&
+      isInvitationEditorOrApiPath('/undangan/edit/pratinjau/') &&
+      !isInvitationPreviewPath('/undangan/edit') &&
+      !isInvitationPreviewPath('/undangan/edit/pratinjau-xyz')
+  );
+  const previewH = resolveInvitationHeaders({
+    pathname: '/undangan/edit/pratinjau/',
+    status: 200,
+    runtimeEnv: { MEDIA_CDN_URL: 'https://media.kalababyspa.com' },
+    isEditorOrApi: true,
+  });
+  const previewCsp = previewH['Content-Security-Policy'] || '';
+  assert(
+    'header preview: no-store, no-referrer, noindex, boleh di-iframe same-origin',
+    previewH['Cache-Control'] === 'no-store' &&
+      previewH['Referrer-Policy'] === 'no-referrer' &&
+      previewH['X-Robots-Tag'] === 'noindex, nofollow' &&
+      previewH['X-Frame-Options'] === 'SAMEORIGIN' &&
+      previewCsp.includes("frame-ancestors 'self'") &&
+      previewCsp.includes("script-src 'self'") &&
+      previewCsp.includes("style-src 'self'") &&
+      !previewCsp.includes('unsafe-inline') &&
+      !previewCsp.includes('challenges.cloudflare.com')
+  );
+  const editorH = editorHeaders({ MEDIA_CDN_URL: 'https://media.kalababyspa.com' });
+  assert(
+    'header editor tetap DENY + frame-ancestors none (tidak dilonggarkan)',
+    editorH['X-Frame-Options'] === 'DENY' &&
+      String(editorH['Content-Security-Policy']).includes("frame-ancestors 'none'") &&
+      previewHeaders({})['X-Frame-Options'] === 'SAMEORIGIN'
+  );
+}
+
+{
+  const editSrc = readRepo('apps/web-kala/src/pages/undangan/edit.astro');
+  const previewRouteSrc = readRepo('apps/web-kala/src/pages/undangan/edit/pratinjau.astro');
+  const editorSrc = readRepo('apps/web-kala/src/scripts/undangan-editor.ts');
+  const previewScriptSrc = readRepo('apps/web-kala/src/scripts/undangan-preview.ts');
+  const previewLibSrc = readRepo('apps/web-kala/src/lib/invitations/preview.ts');
+  const sectionsSrc = readRepo('apps/web-kala/src/components/invitations/templates/InvitationSections.astro');
+  const editorCss = readRepo('apps/web-kala/src/styles/editor.css');
+  const inviteCss = readRepo('apps/web-kala/src/styles/invitation.css');
+
+  assert(
+    'edit.astro: iframe pratinjau live + tombol mobile + tombol tutup',
+    editSrc.includes('id="live-preview-frame"') &&
+      editSrc.includes(`src="${PREVIEW_FRAME_PATH}"`) &&
+      editSrc.includes('title="Pratinjau undangan"') &&
+      editSrc.includes('sandbox="allow-scripts allow-same-origin"') &&
+      editSrc.includes('id="live-preview-panel"') &&
+      editSrc.includes('id="btn-preview-close"') &&
+      editSrc.includes('aria-controls="live-preview-panel"') &&
+      editSrc.includes('Pratinjau Langsung') &&
+      editSrc.includes('id="live-preview-template"') &&
+      !editSrc.includes('id="preview-content"') &&
+      !editSrc.includes('id="preview-panel"')
+  );
+  assert(
+    'edit.astro: tanpa inline style/script & tanpa iframe asing',
+    !editSrc.includes('<style') &&
+      !/style=/.test(editSrc) &&
+      !editSrc.includes('is:inline') &&
+      !/onclick=/.test(editSrc) &&
+      editSrc.includes("import '../../scripts/undangan-editor'")
+  );
+  assert(
+    'undangan-editor: kirim postMessage ke origin sendiri lewat helper payload',
+    editorSrc.includes('PREVIEW_MESSAGE_TYPE') &&
+      editorSrc.includes('buildPreviewPayload') &&
+      editorSrc.includes('postMessage(message, window.location.origin)') &&
+      editorSrc.includes('schedulePreviewUpdate') &&
+      editorSrc.includes('initPreviewFrame') &&
+      editorSrc.includes('sendPreviewNow') &&
+      editorSrc.includes('classList.add(\'is-open\')') &&
+      editorSrc.includes('editor-preview-open') &&
+      editorSrc.includes("event.key === 'Escape'") &&
+      !editorSrc.includes('innerHTML') &&
+      !editorSrc.includes('set:html') &&
+      !editorSrc.includes('preview-content')
+  );
+  assert(
+    'preview lib: payload builder tanpa token/customer/hash & tanpa storage/fetch',
+    !previewLibSrc.includes('Authorization') &&
+      !previewLibSrc.includes('Bearer') &&
+      !previewLibSrc.includes('localStorage') &&
+      !previewLibSrc.includes('sessionStorage') &&
+      !previewLibSrc.includes('document.cookie') &&
+      !previewLibSrc.includes('fetch(') &&
+      !previewLibSrc.includes('innerHTML') &&
+      !previewLibSrc.includes('set:html')
+  );
+  assert(
+    'undangan-preview: validasi origin+type, teks via textContent, tanpa innerHTML/storage/network',
+    previewScriptSrc.includes('event.origin !== window.location.origin') &&
+      previewScriptSrc.includes('parsePreviewPayload') &&
+      previewScriptSrc.includes('PREVIEW_MESSAGE_TYPE') &&
+      previewScriptSrc.includes('textContent') &&
+      previewScriptSrc.includes('setAttribute') &&
+      previewScriptSrc.includes('replaceChildren') &&
+      previewScriptSrc.includes('initCountdown') &&
+      previewScriptSrc.includes('initLightbox') &&
+      !previewScriptSrc.includes('innerHTML') &&
+      !previewScriptSrc.includes('set:html') &&
+      !previewScriptSrc.includes('insertAdjacentHTML') &&
+      !previewScriptSrc.includes('document.write') &&
+      !previewScriptSrc.includes('localStorage') &&
+      !previewScriptSrc.includes('sessionStorage') &&
+      !previewScriptSrc.includes('document.cookie') &&
+      !previewScriptSrc.includes('fetch(') &&
+      !previewScriptSrc.includes('XMLHttpRequest') &&
+      !previewScriptSrc.includes('console.')
+  );
+  assert(
+    'route pratinjau: SSR, pakai template asli mode preview, script terbundel, tanpa data CMS',
+    previewRouteSrc.includes('export const prerender = false') &&
+      previewRouteSrc.includes('InvitationTemplate') &&
+      previewRouteSrc.includes('preview={true}') &&
+      previewRouteSrc.includes("import '../../../scripts/undangan-preview'") &&
+      previewRouteSrc.includes('buildPreviewViewModel') &&
+      !previewRouteSrc.includes('fetchPublicInvitation') &&
+      !previewRouteSrc.includes('/api/invitations') &&
+      !previewRouteSrc.includes('location.hash') &&
+      !previewRouteSrc.includes('edit_token') &&
+      !previewRouteSrc.includes('set:html') &&
+      !previewRouteSrc.includes('innerHTML') &&
+      !previewRouteSrc.includes('is:inline') &&
+      !/<style/i.test(previewRouteSrc) &&
+      !/style=/.test(previewRouteSrc) &&
+      !/onclick=/.test(previewRouteSrc)
+  );
+  assert(
+    'template: mode preview (cover relatif, RSVP placeholder, elemen tema lengkap)',
+    sectionsSrc.includes('inv--preview') &&
+      sectionsSrc.includes('inv-cover--preview') &&
+      sectionsSrc.includes('inv-rsvp__preview-note') &&
+      sectionsSrc.includes('preview ?') &&
+      sectionsSrc.includes('data-inv-title') &&
+      sectionsSrc.includes('data-inv-gallery-grid') &&
+      sectionsSrc.includes('data-inv-maps') &&
+      !sectionsSrc.includes('set:html') &&
+      !sectionsSrc.includes('innerHTML')
+  );
+  assert(
+    'CSS: panel pratinjau desktop sticky + overlay mobile + reduced motion',
+    editorCss.includes('.editor-preview-panel') &&
+      editorCss.includes('position: sticky') &&
+      editorCss.includes('@media (min-width: 1024px)') &&
+      editorCss.includes('.editor-preview-panel.is-open') &&
+      editorCss.includes('.editor-body.editor-preview-open') &&
+      editorCss.includes('.editor-preview-frame') &&
+      editorCss.includes('prefers-reduced-motion') &&
+      inviteCss.includes('.inv-cover--preview') &&
+      inviteCss.includes('.inv-cover__badge') &&
+      inviteCss.includes('not(.inv-cover--preview)') &&
+      !/^\s*@import/m.test(editorCss + '\n' + inviteCss)
+  );
 }
 
 async function main() {

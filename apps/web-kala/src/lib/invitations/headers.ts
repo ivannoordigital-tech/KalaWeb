@@ -8,7 +8,7 @@
  * Fonts/iframe (kecuali Turnstile bila `PUBLIC_TURNSTILE_SITE_KEY` aktif).
  */
 import { readInvitationEnv } from './env';
-import { isInvitationGuestPath } from './routing';
+import { isInvitationGuestPath, isInvitationPreviewPath } from './routing';
 import { resolveMediaOrigin } from './url';
 
 export const INVITATION_PUBLIC_CACHE_CONTROL =
@@ -34,6 +34,8 @@ export interface BuildCspOptions {
   runtimeEnv?: any;
   /** Izinkan domain Turnstile (hanya bila site key aktif & halaman membutuhkannya). */
   allowTurnstile?: boolean;
+  /** `frame-ancestors`: default `'none'`; `'self'` khusus iframe pratinjau editor. */
+  frameAncestors?: "'none'" | "'self'";
 }
 
 export function buildInvitationCsp(options: BuildCspOptions = {}): string {
@@ -41,6 +43,7 @@ export function buildInvitationCsp(options: BuildCspOptions = {}): string {
   const turnstileEnabled =
     options.allowTurnstile !== false &&
     Boolean(readInvitationEnv(options.runtimeEnv, 'PUBLIC_TURNSTILE_SITE_KEY'));
+  const frameAncestors = options.frameAncestors === "'self'" ? "'self'" : "'none'";
 
   const scriptSrc = ["'self'"];
   const connectSrc = ["'self'"];
@@ -58,7 +61,7 @@ export function buildInvitationCsp(options: BuildCspOptions = {}): string {
     "font-src 'self'",
     `connect-src ${connectSrc.join(' ')}`,
     "form-action 'self'",
-    "frame-ancestors 'none'",
+    `frame-ancestors ${frameAncestors}`,
     "base-uri 'self'",
     "object-src 'none'"
   );
@@ -101,6 +104,25 @@ export function editorHeaders(runtimeEnv?: any): Record<string, string> {
   };
 }
 
+/**
+ * Iframe pratinjau live editor (`/undangan/edit/pratinjau`): header sama dengan
+ * editor (no-store, no-referrer, noindex, CSP ketat tanpa Turnstile), tetapi
+ * boleh di-iframe oleh origin sendiri (`frame-ancestors 'self'` +
+ * `X-Frame-Options: SAMEORIGIN`) agar halaman editor bisa menampilkannya.
+ */
+export function previewHeaders(runtimeEnv?: any): Record<string, string> {
+  return {
+    ...baseSecurityHeaders(),
+    'X-Frame-Options': 'SAMEORIGIN',
+    'Content-Security-Policy': buildInvitationCsp({
+      runtimeEnv,
+      allowTurnstile: false,
+      frameAncestors: "'self'",
+    }),
+    'Cache-Control': INVITATION_NO_STORE_CACHE_CONTROL,
+  };
+}
+
 /** Tombol/halaman 410 (tombstone/kedaluwarsa): tanpa data, tidak di-cache. */
 export function goneHeaders(runtimeEnv?: any): Record<string, string> {
   return {
@@ -129,6 +151,10 @@ export interface ResolvePolicyInput {
 
 /** Pilih set header berdasarkan jenis route & status HTTP final. */
 export function resolveInvitationHeaders(input: ResolvePolicyInput): Record<string, string> {
+  if (isInvitationPreviewPath(input.pathname)) {
+    // Pratinjau live tetap no-store & noindex, tetapi boleh di-iframe same-origin.
+    return previewHeaders(input.runtimeEnv);
+  }
   if (input.isEditorOrApi) return editorHeaders(input.runtimeEnv);
   if (input.status === 200) {
     if (isInvitationGuestPath(input.pathname)) return guestHeaders(input.runtimeEnv);

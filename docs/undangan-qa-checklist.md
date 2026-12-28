@@ -42,6 +42,7 @@ npx tsc --noEmit -p apps/cms/tsconfig.json
 | Tanpa GTM/GA/Meta/TikTok/Clarity/`tracker.js`/Navbar/Footer situs/WA floating di undangan/editor | ✅ statis | `rsvp.test.ts`, `counter.test.ts` (layout/template tanpa tracker), `editor.test.ts`; `InvitationLayout`/`EditorLayout` terpisah. |
 | CSP tanpa domain tracker; `X-Robots-Tag: noindex, nofollow`; editor `no-store`, `no-referrer` | ✅ unit | `helpers.test.ts` (header/CSP builder, `guestHeaders` no-store CSP sama tanpa `unsafe-inline`, base 200 cache publik, guest 200 no-store, Turnstile tetap), `counter.test.ts` (redirect 302 no-store, CSP). `curl -I` live ⏳. |
 | `_headers` global tidak diandalkan untuk SSR | ✅ desain + unit | Middleware `src/middleware.ts`; `public/_headers` tidak diubah. |
+| Route iframe pratinjau `/undangan/edit/pratinjau/` tidak membocorkan data CMS/token; header `no-store`/`no-referrer`/`noindex` + CSP ketat; `frame-ancestors 'self'`/`X-Frame-Options: SAMEORIGIN` hanya untuk route ini; editor tetap `DENY`/`'none'` | ✅ unit/statis | `editor.test.ts` (`resolveInvitationHeaders` preview vs editor, pemeriksaan statis route/script/iframe); HTTP live ⏳ |
 
 ## 3. Slug & admin
 
@@ -84,6 +85,7 @@ npx tsc --noEmit -p apps/cms/tsconfig.json
 | Field opsional `tagline` (100), `quote_text` (300), `quote_source` (80), `dress_code` (120): kosong valid, >batas ditolak, disanitasi, masuk DTO publik/editor & PATCH | ✅ unit/mock | `test-invitations-phase1` (validator/sanitasi/hook/DTO/PATCH), `editor.test.ts` (maxlength & patch body), `helpers.test.ts` (normalisasi DTO/view). |
 | 8 template `kala-01`..`kala-08`: ID asing ditolak/fallback `kala-01`, ganti template via PATCH, admin select 8 opsi | ✅ unit/mock | `test-invitations-phase1` (8 ID valid, asing 400, PATCH switch, field select), `helpers.test.ts`/`editor.test.ts` (registry, fallback, client PATCH), `ui.test.ts` (8 file template + CSS tema). |
 | Maps `javascript:`, non-https, domain aneh ditolak; tombol `rel="noopener noreferrer"` | ✅ unit/statis | `test-invitations-phase1`/`phase3` (validators), `helpers.test.ts` (`sanitizeMapsUrl`), `rsvp.test.ts`/`counter.test.ts` (template rel). |
+| Pratinjau live visual editor: iframe template asli, update real-time via `postMessage` same-origin (validasi origin/type/payload), ganti template langsung, upload/hapus/urut foto + nama tamu ikut update, tanpa token/API/CMS, tanpa `innerHTML`/`set:html`, mobile overlay + Escape | ✅ unit/statis (browser nyata ⏳) | `editor.test.ts` (`buildPreviewPayload`, `parsePreviewPayload`, `derivePreviewDisplay`, `buildPreviewViewModel`, header preview, statis `edit.astro`/`undangan-preview.ts`/`pratinjau.astro`/CSS), `ui.test.ts` (prop `preview` 8 template + CSS cover relatif). Interaksi DOM nyata diuji manual saat QA rilis. |
 
 ## 8. Foto / media
 

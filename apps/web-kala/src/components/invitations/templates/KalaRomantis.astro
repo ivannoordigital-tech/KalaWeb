@@ -1,4 +1,4 @@
-﻿---
+---
 /**
  * Template kala-07 — KalaRomantis (halaman publik SSR Undangan Digital Kala).
  * Struktur & perilaku (cover gate, countdown, galeri/lightbox, RSVP, footer)
@@ -11,9 +11,10 @@ import InvitationSections from './InvitationSections.astro';
 interface Props {
   view: InvitationViewModel;
   turnstileSiteKey?: string;
+  preview?: boolean;
 }
 
-const { view, turnstileSiteKey = '' } = Astro.props;
+const { view, turnstileSiteKey = '', preview = false } = Astro.props;
 ---
 
-<InvitationSections view={view} turnstileSiteKey={turnstileSiteKey} templateId="kala-07" />
+<InvitationSections view={view} turnstileSiteKey={turnstileSiteKey} preview={preview} templateId="kala-07" />
