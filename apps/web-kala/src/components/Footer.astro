@@ -1,5 +1,6 @@
 ---
 import { siteConfig } from '../config/site';
+import { pageHref } from '../lib/url';
 import WhatsAppButton from './WhatsAppButton.astro';
 
 interface Props {
@@ -18,6 +19,9 @@ const config = {
   ...siteConfig,
   ...(siteSettings || {}),
 };
+// Samakan dengan logo schema Organization (BaseLayout meneruskan
+// site.brand.logoUrl; fallback logo statis bila tidak terisi).
+const logoUrl = (config as any).logoUrl || '/images/logo-icon.webp';
 ---
 
 <footer class="bg-[#4B2E22] text-[#FFF9F4] pt-16 pb-12 border-t border-[#F6DCCD]/20">
@@ -28,7 +32,7 @@ const config = {
       <div class="space-y-4">
         <div class="flex items-center gap-3">
           <img
-            src="/images/logo-icon.webp"
+            src={logoUrl}
             alt="Logo Kala Moms & Baby Spa"
             width="44"
             height="44"
@@ -77,22 +81,22 @@ const config = {
         </h3>
         <ul class="space-y-2 text-xs text-[#FFF9F4]/80">
           <li>
-            <a href="/tentang-kami" class="hover:text-[#FFBE9C] transition-colors">
+            <a href={pageHref('/tentang-kami')} class="hover:text-[#FFBE9C] transition-colors">
               Tentang Kami & Standar Medis
             </a>
           </li>
           <li>
-            <a href="/tim-bidan" class="hover:text-[#FFBE9C] transition-colors">
+            <a href={pageHref('/tim-bidan')} class="hover:text-[#FFBE9C] transition-colors">
               Profil Tim Bidan Bersertifikat
             </a>
           </li>
           <li>
-            <a href="/blog" class="hover:text-[#FFBE9C] transition-colors">
+            <a href={pageHref('/blog')} class="hover:text-[#FFBE9C] transition-colors">
               Blog Edukasi Kesehatan
             </a>
           </li>
           <li>
-            <a href="/kebijakan-privasi" class="hover:text-[#FFBE9C] transition-colors font-medium underline">
+            <a href={pageHref('/kebijakan-privasi')} class="hover:text-[#FFBE9C] transition-colors font-medium underline">
               Kebijakan Privasi & Data Pasien
             </a>
           </li>
@@ -135,13 +139,13 @@ const config = {
         &copy; {new Date().getFullYear()} {siteConfig.name}. Hak cipta dilindungi undang-undang.
       </p>
       <div class="flex items-center gap-6">
-        <a href="/kebijakan-privasi" class="hover:text-[#FFBE9C] transition-colors">
+        <a href={pageHref('/kebijakan-privasi')} class="hover:text-[#FFBE9C] transition-colors">
           Kebijakan Privasi
         </a>
-        <a href="/#area" class="hover:text-[#FFBE9C] transition-colors">
+        <a href={pageHref('/#area')} class="hover:text-[#FFBE9C] transition-colors">
           Area Surabaya & Sidoarjo
         </a>
-        <a href="/#layanan" class="hover:text-[#FFBE9C] transition-colors">
+        <a href={pageHref('/#layanan')} class="hover:text-[#FFBE9C] transition-colors">
           Pricelist
         </a>
       </div>

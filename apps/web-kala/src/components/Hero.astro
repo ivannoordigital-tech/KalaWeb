@@ -1,5 +1,6 @@
 ---
 import { siteConfig } from '../config/site';
+import { pageHref } from '../lib/url';
 import WhatsAppButton from './WhatsAppButton.astro';
 
 interface Props {
@@ -69,7 +70,7 @@ const trustPoints = (siteSettings?.homepage?.trustBadges && siteSettings.homepag
             phone={phone}
           />
           <a
-            href="/layanan"
+            href={pageHref('/layanan')}
             class="inline-flex items-center justify-center rounded-2xl border-2 border-[#F6DCCD] bg-white px-7 py-3.5 text-base font-bold text-[#4B2E22] transition-colors hover:bg-[#FFEFE5]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B3471E] focus-visible:ring-offset-2"
           >
             Lihat Semua Layanan

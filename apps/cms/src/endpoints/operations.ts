@@ -1,10 +1,11 @@
-import type { Endpoint } from 'payload'
+﻿import type { Endpoint } from 'payload'
 import { getUserRole } from '../access/roles'
 import { getActiveSiteId } from '../utilities/activeSite'
 import { resolveSiteDeploy } from '../utilities/siteDeploy'
 import { triggerCloudflareDeploy } from '../utilities/triggerDeployHook'
+import { validateRollbackRequest } from '../lib/rollbackRequest'
 
-async function resolveAuthenticatedUser(req: any) {
+export async function resolveAuthenticatedUser(req: any) {
   let user = req.user
   if (!user && req.payload?.auth) {
     try {
@@ -13,6 +14,32 @@ async function resolveAuthenticatedUser(req: any) {
     } catch {}
   }
   return user
+}
+
+type RollbackCollection = 'pages' | 'articles'
+
+function isRollbackCollection(value: unknown): value is RollbackCollection {
+  return value === 'pages' || value === 'articles'
+}
+
+export function resolveRollbackTarget(docs: any[]): any | null {
+  // Ambil versi published sebelumnya (skip versi paling baru [0] jika sudah published)
+  const previousPublished = docs.slice(1).find((v: any) => v?.version?._status === 'published')
+  const fallbackPrev = docs[1]
+  return previousPublished || fallbackPrev || null
+}
+
+function buildRollbackSummary(versionDoc: any) {
+  const version = versionDoc?.version || {}
+  return {
+    id: versionDoc?.id ?? null,
+    title: typeof version?.title === 'string' ? version.title : null,
+    slug: typeof version?.slug === 'string' ? version.slug : null,
+    status: typeof version?._status === 'string' ? version._status : null,
+    createdAt: versionDoc?.createdAt ?? version?.createdAt ?? null,
+    updatedAt: versionDoc?.updatedAt ?? version?.updatedAt ?? null,
+    wasPublished: version?._status === 'published',
+  }
 }
 
 export const operationsEndpoints: Endpoint[] = [
@@ -70,14 +97,24 @@ export const operationsEndpoints: Endpoint[] = [
       if (!user) {
         return Response.json({ error: 'Unauthorized' }, { status: 401 })
       }
+      // Akun mesin (automation) tidak boleh memicu rollback/deploy.
+      // Guard Articles tetap menolak restore versi published, tetapi endpoint ini
+      // juga memicu deploy Cloudflare — batasi ke manusia.
+      const role = getUserRole(user)
+      if (role !== 'superadmin' && role !== 'operator') {
+        return Response.json(
+          { error: 'Forbidden: Hanya superadmin atau operator yang dapat melakukan rollback.' },
+          { status: 403 },
+        )
+      }
 
       let body: any = {}
       try {
         if (typeof req.json === 'function') body = await req.json()
       } catch {}
 
-      const { collection, id, versionId } = body || {}
-      if (!id || (collection !== 'pages' && collection !== 'articles')) {
+      const { collection, id } = body || {}
+      if (!id || !isRollbackCollection(collection)) {
         return Response.json(
           { error: 'Bad Request: collection (pages/articles) dan id wajib disertakan.' },
           { status: 400 },
@@ -85,8 +122,9 @@ export const operationsEndpoints: Endpoint[] = [
       }
 
       try {
-        let targetVersionId = versionId
-        if (!targetVersionId) {
+        const request = validateRollbackRequest(body)
+
+        if (request.mode === 'preview') {
           const versionsRes = await req.payload.findVersions({
             collection,
             where: { parent: { equals: id } },
@@ -95,23 +133,49 @@ export const operationsEndpoints: Endpoint[] = [
             depth: 0,
             req,
           })
-          // Ambil versi published sebelumnya (skip versi paling baru [0] jika sudah published)
-          const docs = versionsRes.docs || []
-          const previousPublished = docs.slice(1).find((v: any) => v?.version?._status === 'published')
-          const fallbackPrev = docs[1]
-          targetVersionId = (previousPublished || fallbackPrev)?.id
+          const target = resolveRollbackTarget(versionsRes.docs || [])
+          if (!target?.id) {
+            return Response.json(
+              { error: 'Tidak ada versi sebelumnya untuk di-rollback.' },
+              { status: 404 },
+            )
+          }
+          return Response.json({
+            ok: true,
+            preview: true,
+            versionId: target.id,
+            summary: buildRollbackSummary(target),
+          })
         }
 
-        if (!targetVersionId) {
+        if (request.mode === 'invalid') {
+          return Response.json({ error: request.reason }, { status: 400 })
+        }
+
+        // Eksekusi: verifikasi versi milik collection+id.
+        const verifyRes = await req.payload.findVersions({
+          collection,
+          where: {
+            and: [
+              { id: { equals: request.versionId } },
+              { parent: { equals: id } },
+            ],
+          },
+          limit: 1,
+          depth: 0,
+          req,
+        })
+        const targetVersion = verifyRes?.docs?.[0]
+        if (!targetVersion) {
           return Response.json(
-            { error: 'Tidak ada versi sebelumnya untuk di-rollback.' },
+            { error: 'Versi rollback tidak ditemukan untuk dokumen ini.' },
             { status: 404 },
           )
         }
 
         const restored = await req.payload.restoreVersion({
           collection,
-          id: targetVersionId,
+          id: String(request.versionId),
           req,
         })
 
@@ -129,7 +193,8 @@ export const operationsEndpoints: Endpoint[] = [
 
         return Response.json({
           ok: true,
-          restoredVersionId: targetVersionId,
+          restoredVersionId: request.versionId,
+          summary: buildRollbackSummary(targetVersion),
           message: 'Versi sebelumnya dipulihkan dan deploy ulang dimulai.',
         })
       } catch (err: any) {

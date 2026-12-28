@@ -1,5 +1,5 @@
-import type { CollectionConfig } from 'payload'
-import { getUserRole } from '../access/roles'
+﻿import type { CollectionConfig } from 'payload'
+import { roleHasCapability } from '../access/capabilities'
 
 /**
  * MULTI-SITE-001: Satu dashboard untuk beberapa domain.
@@ -15,10 +15,7 @@ import { getUserRole } from '../access/roles'
  * boleh membaca dan mengubahnya.
  */
 
-const canManageSites = ({ req: { user } }: any) => {
-  const role = getUserRole(user)
-  return role === 'superadmin' || role === 'operator'
-}
+const canManageSites = ({ req: { user } }: any) => roleHasCapability(user, 'manageSites')
 
 export const Sites: CollectionConfig = {
   slug: 'sites',
@@ -31,7 +28,8 @@ export const Sites: CollectionConfig = {
     useAsTitle: 'name',
     defaultColumns: ['name', 'slug', 'status', 'updatedAt'],
     description:
-      'Kelola domain, pixel, WhatsApp, SEO, dan deploy hook untuk setiap situs. Perubahan domain berlaku setelah build ulang.',
+      'Tempat utama mengelola domain, pixel, WhatsApp, SEO, dan deploy hook setiap situs. Perubahan domain berlaku setelah build ulang.',
+    hidden: ({ user }) => !roleHasCapability(user, 'manageSites'),
   },
   access: {
     // Dibaca publik agar build Astro bisa mengambil konfigurasi site.
@@ -77,7 +75,7 @@ export const Sites: CollectionConfig = {
       label: 'Status',
       options: [
         { label: 'Aktif', value: 'active' },
-        { label: 'Draft', value: 'draft' },
+        { label: 'Draf', value: 'draft' },
         { label: 'Diarsipkan', value: 'archived' },
       ],
     },
@@ -357,3 +355,4 @@ export const Sites: CollectionConfig = {
     },
   ],
 }
+

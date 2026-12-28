@@ -13,7 +13,6 @@ keywords:
   - "baby spa surabaya panggilan"
   - "bidan homecare sidoarjo"
   - "pijat newborn surabaya terpercaya"
-medicalReviewer: "Bidan Nurul Hidayah, A.Md.Keb (STR: STR-KEMENKES-3578-2023-11203)"
 draft: false
 ---
 
@@ -61,7 +60,7 @@ Seluruh layanan dikerjakan oleh bidan ber-STR resmi dengan pendekatan *gentle to
 - **[Kala Bundle Duo (Mom & Baby Ceria)](/):** Kombinasi relaksasi nifas/oksitosin untuk Bunda dan pijat ceria untuk buah hati dalam 1 sesi hemat.
 - **[Kala Bundle Selapan Full](/):** Tradisi selapanan higienis (cukur rambut steril + pijat ceria + mandi air hangat).
 
-Bunda juga dapat mempelajari cara menangani keluhan saluran cerna si kecil di rumah melalui artikel kami: [Cara Mengatasi Bayi Kolik Malam Hari](/blog/bayi-kolik-malam-hari) serta relaksasi laktasi pada [Manfaat Pijat Oksitosin untuk Ibu Menyusui](/blog/manfaat-pijat-oksitosin-ibu-menyusui).
+Bunda juga dapat mempelajari cara menangani keluhan saluran cerna si kecil di rumah melalui artikel kami: [Cara Mengatasi Bayi Kolik Malam Hari](/blog/bayi-kolik-malam-hari/) serta relaksasi laktasi pada [Manfaat Pijat Oksitosin untuk Ibu Menyusui](/blog/manfaat-pijat-oksitosin-ibu-menyusui/).
 
 ---
 

@@ -2,8 +2,8 @@
 export const prerender = false;
 
 import BlogPostLayout from '../../../layouts/BlogPostLayout.astro';
-import { renderLexicalToHtml } from '../../../lib/lexical';
-import { toBlogEntry } from '../../../lib/blog';
+import { extractFaqItems, renderLexicalToHtml } from '../../../lib/lexical';
+import { addHeadingIds, estimateReadingMinutes, toBlogEntry } from '../../../lib/blog';
 import { loadPreviewDraftOrError } from '../../../lib/preview';
 
 /**
@@ -28,10 +28,17 @@ if (entry?.data) {
 }
 const MarkdownContent: any = null;
 
-const contentHtml = article?.content ? renderLexicalToHtml(article.content) : undefined;
+const contentHtml = article?.content ? addHeadingIds(renderLexicalToHtml(article.content)) : undefined;
 ---
 
-<BlogPostLayout entry={entry} contentHtml={contentHtml} previewBanner>
+<BlogPostLayout
+  entry={entry}
+  contentHtml={contentHtml?.html}
+  headings={contentHtml?.headings || []}
+  readingMinutes={article ? estimateReadingMinutes(article) : undefined}
+  faqItems={article ? extractFaqItems(article.content) : []}
+  previewBanner
+>
   {MarkdownContent && <MarkdownContent />}
 
   <!-- PRV-003: Payload Live Preview Dynamic Re-render Listener -->

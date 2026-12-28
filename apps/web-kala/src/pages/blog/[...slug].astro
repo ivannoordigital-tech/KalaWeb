@@ -1,21 +1,37 @@
 ---
 import { getCollection, render } from 'astro:content';
 import BlogPostLayout from '../../layouts/BlogPostLayout.astro';
-import { fetchPayloadArticles } from '../../lib/payload';
+import { fetchPayloadArticles, fetchPayloadMidwives, fetchSiteSettings, mediaUrl } from '../../lib/payload';
 import { getSiteConfig } from '../../lib/site';
-import { renderLexicalToHtml } from '../../lib/lexical';
-import { buildArticleTreeMetadata, toBlogEntry } from '../../lib/blog';
+import { extractFaqItems, renderLexicalToHtml } from '../../lib/lexical';
+import { collectExternalCitations, resolveAuthorMidwife } from '../../lib/structured-data';
+import { pageHref } from '../../lib/url';
+import {
+  addHeadingIds,
+  estimateReadingMinutes,
+  estimateReadingMinutesFromText,
+  getRelatedArticles,
+  hasArticleContent,
+  splitCommaList,
+  toBlogEntry,
+  type ArticleHeading,
+  type RelatedArticleInput,
+} from '../../lib/blog';
 
 export async function getStaticPaths() {
   const site = await getSiteConfig();
+  const authorHrefFor = (match: { slug?: string } | null | undefined): string | undefined =>
+    match?.slug ? pageHref(`/bidan/${match.slug}`, site.baseUrl) : undefined;
   const articlesCmsOnly =
     process.env.ARTICLES_CMS_ONLY === 'true' || import.meta.env.ARTICLES_CMS_ONLY === 'true';
 
-  const [cmsArticles, markdownPosts] = await Promise.all([
+  const [cmsArticles, markdownPosts, midwives, siteSettings] = await Promise.all([
     fetchPayloadArticles(site.id || undefined),
     !articlesCmsOnly && site.slug === 'main'
       ? getCollection('blog', ({ data }) => !data.draft)
       : Promise.resolve([]),
+    fetchPayloadMidwives(site.id || undefined),
+    fetchSiteSettings(site.id || undefined),
   ]);
 
   if (articlesCmsOnly && cmsArticles.length === 0 && (!site.slug || site.slug === 'main')) {
@@ -25,8 +41,17 @@ export async function getStaticPaths() {
     );
   }
 
-  // AG-002: Bangun peta hierarki nested post dari seluruh artikel CMS
-  const treeMetaMap = buildArticleTreeMetadata(cmsArticles);
+  if (articlesCmsOnly) {
+    const emptyArticles = cmsArticles.filter((article) => !hasArticleContent(article));
+    if (emptyArticles.length > 0) {
+      throw new Error(
+        `[ARTICLES_CMS_ONLY] Artikel terbit tanpa isi: ${emptyArticles.map((a) => a.slug).join(', ')}. ` +
+          'Jalankan `npm run import:articles` atau simpan sebagai draft.'
+      );
+    }
+  }
+
+  // Semua artikel memakai URL datar /blog/{slug}.
   const cmsSlugs = new Set(cmsArticles.map((article) => article.slug));
   const markdownBySlug = new Map(markdownPosts.map((post) => [post.slug, post]));
   const fallbackMarkdownPosts = markdownPosts.filter((post) => !cmsSlugs.has(post.slug));
@@ -38,41 +63,136 @@ export async function getStaticPaths() {
     );
   }
 
+  const promo =
+    siteSettings?.articlePromo?.enabled && siteSettings.articlePromo.title
+      ? {
+          badge: siteSettings.articlePromo.badge,
+          title: siteSettings.articlePromo.title,
+          text: siteSettings.articlePromo.text,
+          ctaLabel: siteSettings.articlePromo.ctaLabel,
+          ctaUrl: siteSettings.articlePromo.ctaUrl,
+        }
+      : null;
+
+  const relatedInputs: RelatedArticleInput[] = [
+    ...cmsArticles.map((article) => ({
+      slug: article.slug,
+      title: article.title,
+      category: article.category,
+      tags: splitCommaList(article.tags),
+      pubDate: new Date(article.pubDate),
+      heroImage: mediaUrl(article.heroImage, article.heroImageUrlFallback),
+      heroImageAlt: article.heroImageAlt,
+    })),
+    ...fallbackMarkdownPosts.map((post) => ({
+      slug: post.slug,
+      title: post.data.title,
+      category: post.data.category,
+      tags: post.data.tags || [],
+      pubDate: post.data.pubDate,
+      heroImage: mediaUrl(post.data.heroImage),
+      heroImageAlt: post.data.heroImageAlt,
+    })),
+  ];
+
   return [
     ...cmsArticles.map((article) => {
-      const treeMeta = treeMetaMap.get(String(article.id));
-      const fullSlug = treeMeta?.fullSlug || article.fullSlug || article.slug;
+      const current: RelatedArticleInput = {
+        slug: article.slug,
+        title: article.title,
+        category: article.category,
+        tags: splitCommaList(article.tags),
+        pubDate: new Date(article.pubDate),
+      };
+      const authorMidwife = resolveAuthorMidwife(article as any, midwives);
       return {
-        params: { slug: fullSlug },
+        params: { slug: article.slug },
         props: {
           source: 'cms' as const,
           article,
-          treeMeta,
           // Fallback Markdown hanya aktif bila ARTICLES_CMS_ONLY !== 'true'.
           post: articlesCmsOnly ? null : markdownBySlug.get(article.slug) || null,
+          readingMinutes: estimateReadingMinutes(article),
+          faqItems: extractFaqItems(article.content),
+          relatedPosts: getRelatedArticles(current, relatedInputs, 3),
+          authorHref: authorHrefFor(authorMidwife),
+          authorMidwife,
+          citations: collectExternalCitations(article.content, site),
+          promo,
         },
       };
     }),
-    ...fallbackMarkdownPosts.map((post) => ({
-      params: { slug: post.slug },
-      props: { source: 'markdown' as const, article: null, treeMeta: undefined, post },
-    })),
+    ...fallbackMarkdownPosts.map((post) => {
+      const current: RelatedArticleInput = {
+        slug: post.slug,
+        title: post.data.title,
+        category: post.data.category,
+        tags: post.data.tags || [],
+        pubDate: post.data.pubDate,
+      };
+      const authorMidwife = resolveAuthorMidwife({ author: post.data.author } as any, midwives);
+      return {
+        params: { slug: post.slug },
+        props: {
+          source: 'markdown' as const,
+          article: null,
+          post,
+          readingMinutes: null,
+          faqItems: [],
+          relatedPosts: getRelatedArticles(current, relatedInputs, 3),
+          authorHref: authorHrefFor(authorMidwife),
+          authorMidwife,
+          citations: [] as string[],
+          promo,
+        },
+      };
+    }),
   ];
 }
 
-const { source, article, treeMeta, post } = Astro.props;
+const { source, article, post, readingMinutes: propReadingMinutes, faqItems, relatedPosts, authorHref, authorMidwife, citations, promo } = Astro.props;
 
 const useMarkdownFallback = source === 'markdown' || (source === 'cms' && !article?.content);
 
 let MarkdownContent: any = null;
+let headings: ArticleHeading[] = [];
+let readingMinutes: number | undefined = propReadingMinutes ?? undefined;
+
 if (useMarkdownFallback && post) {
-  MarkdownContent = (await render(post)).Content;
+  const rendered = await render(post);
+  MarkdownContent = rendered.Content;
+  headings = (rendered.headings || []).map((heading: any) => ({
+    level: (heading.depth === 3 ? 3 : 2) as 2 | 3,
+    text: heading.text,
+    id: heading.slug,
+  }));
+  if (!readingMinutes) {
+    readingMinutes = estimateReadingMinutesFromText(String((post as any).body || ''));
+  }
 }
 
-const entry = article ? toBlogEntry(article, treeMeta) : post;
-const contentHtml = article?.content ? renderLexicalToHtml(article.content) : undefined;
+let contentHtml: string | undefined;
+if (article?.content) {
+  const site = await getSiteConfig();
+  const withIds = addHeadingIds(renderLexicalToHtml(article.content, site.baseUrl));
+  contentHtml = withIds.html;
+  headings = withIds.headings;
+}
+
+const entry = article ? toBlogEntry(article) : post;
 ---
 
-<BlogPostLayout entry={entry} contentHtml={contentHtml}>
+<BlogPostLayout
+  entry={entry}
+  contentHtml={contentHtml}
+  headings={headings}
+  readingMinutes={readingMinutes}
+  relatedPosts={relatedPosts}
+  faqItems={faqItems}
+  authorHref={authorHref}
+  authorMidwife={authorMidwife}
+  citations={citations}
+  promo={promo}
+>
   {MarkdownContent && <MarkdownContent />}
 </BlogPostLayout>

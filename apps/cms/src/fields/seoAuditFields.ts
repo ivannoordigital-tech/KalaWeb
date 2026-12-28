@@ -4,7 +4,6 @@ export const seoScoreField: NumberField = {
   name: 'seoScore',
   type: 'number',
   label: 'Skor SEO',
-  defaultValue: 0,
   access: {
     // Sembunyikan field audit dari API publik, hanya user terotentikasi yang boleh membaca
     read: ({ req: { user } }) => Boolean(user),
@@ -39,7 +38,6 @@ export const seoAuditFields: Field = {
     {
       name: 'score',
       type: 'number',
-      defaultValue: 0,
       label: 'Skor Numerik (0 - 100)',
       admin: {
         readOnly: true,
@@ -98,15 +96,15 @@ export const seoAuditFields: Field = {
         readOnly: true,
       },
       fields: [
-        { name: 'titleScore', type: 'number', defaultValue: 0 },
-        { name: 'descScore', type: 'number', defaultValue: 0 },
-        { name: 'keywordScore', type: 'number', defaultValue: 0 },
-        { name: 'h1Score', type: 'number', defaultValue: 0 },
-        { name: 'altScore', type: 'number', defaultValue: 0 },
-        { name: 'slugScore', type: 'number', defaultValue: 0 },
-        { name: 'ogScore', type: 'number', defaultValue: 0 },
-        { name: 'contentScore', type: 'number', defaultValue: 0 },
-        { name: 'wordCount', type: 'number', defaultValue: 0 },
+        { name: 'titleScore', type: 'number' },
+        { name: 'descScore', type: 'number' },
+        { name: 'keywordScore', type: 'number' },
+        { name: 'h1Score', type: 'number' },
+        { name: 'altScore', type: 'number' },
+        { name: 'slugScore', type: 'number' },
+        { name: 'ogScore', type: 'number' },
+        { name: 'contentScore', type: 'number' },
+        { name: 'wordCount', type: 'number' },
       ],
     },
     {

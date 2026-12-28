@@ -261,7 +261,7 @@ export const PreviewFrame: React.FC<PreviewFrameProps> = ({
             aria-label="Tampilan desktop"
           >
             <Monitor size={14} />
-            <span className="hidden sm:inline text-[11px]">Desktop</span>
+            <span className="hidden sm:inline text-xs">Desktop</span>
           </button>
           <button
             type="button"
@@ -273,7 +273,7 @@ export const PreviewFrame: React.FC<PreviewFrameProps> = ({
             aria-label="Tampilan tablet"
           >
             <Tablet size={14} />
-            <span className="hidden sm:inline text-[11px]">Tablet</span>
+            <span className="hidden sm:inline text-xs">Tablet</span>
           </button>
           <button
             type="button"
@@ -285,7 +285,7 @@ export const PreviewFrame: React.FC<PreviewFrameProps> = ({
             aria-label="Tampilan ponsel"
           >
             <Smartphone size={14} />
-            <span className="hidden sm:inline text-[11px]">Mobile</span>
+            <span className="hidden sm:inline text-xs">Mobile</span>
           </button>
         </div>
 
@@ -293,13 +293,13 @@ export const PreviewFrame: React.FC<PreviewFrameProps> = ({
         <div className="flex items-center gap-2">
           {hasUnsavedChanges ? (
             <span
-              className="text-[11px] bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full font-medium"
+              className="text-xs bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full font-medium"
               title="Pratinjau menampilkan versi yang sudah tersimpan. Klik Simpan Draf untuk memperbarui pratinjau."
             >
               Pratinjau masih versi tersimpan — klik Simpan Draf
             </span>
           ) : lastRefreshTime ? (
-            <span className="text-[11px] text-slate-600 font-mono hidden sm:inline">
+            <span className="text-xs text-slate-600 font-mono hidden sm:inline">
               Diperbarui {lastRefreshTime}
             </span>
           ) : null}
@@ -354,7 +354,7 @@ export const PreviewFrame: React.FC<PreviewFrameProps> = ({
               </button>
             )}
 
-            <p className="mt-2 text-[11px] text-slate-400">
+            <p className="mt-2 text-xs text-slate-400">
               Tidak ada autosave. Perubahan hanya tersimpan saat Anda menekan tombol simpan.
             </p>
           </div>

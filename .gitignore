@@ -14,6 +14,14 @@ apps/cms/public/media/
 .env
 .env.local
 .env.*.local
+.env.bak
+.env.bak-*
+
+# Database / app backups (may contain password hashes and API key indexes)
+backups/*.sql
+backups/*.dump
+backups/db/
+backups/landing-backup.log
 
 # Logs
 npm-debug.log*
@@ -39,6 +47,7 @@ Thumbs.db
 # Backup harian landing (timestamp ISO) - jangan commit
 backups/pages/*T*.json
 backups/page-templates/*T*.json
+backups/fase4b-*.json
 backups/screenshots/
 # Playwright artifacts
 test-results/

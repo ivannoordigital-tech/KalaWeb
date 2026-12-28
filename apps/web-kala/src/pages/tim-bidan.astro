@@ -1,9 +1,10 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import WhatsAppButton from '../components/WhatsAppButton.astro';
-import { siteConfig } from '../config/site';
-import { fetchPayloadMidwives, mediaUrl, mediaAlt, type PayloadMidwife } from '../lib/payload';
+import { allowFallback, fetchPayloadMidwives, mediaUrl, mediaAlt, type PayloadMidwife } from '../lib/payload';
 import { getSiteConfig } from '../lib/site';
+import { absCanonical, buildPageGraph, parseMidwifeName } from '../lib/structured-data';
+import { normalizePageUrl, pageHref } from '../lib/url';
 
 const site = await getSiteConfig();
 const cmsMidwives = await fetchPayloadMidwives(site.id || undefined);
@@ -53,29 +54,47 @@ const fallbackMidwives: PayloadMidwife[] = [
   },
 ];
 
-const midwivesList = cmsMidwives.length > 0 ? cmsMidwives : fallbackMidwives;
+// Fallback hardcoded hanya untuk pengembangan lokal; produksi 100% CMS.
+const midwivesList = cmsMidwives.length > 0
+  ? cmsMidwives
+  : allowFallback && site.slug === 'main'
+    ? fallbackMidwives
+    : [];
 
 const breadcrumbs = [
   { name: 'Beranda', url: '/' },
-  { name: 'Tim Bidan', url: '/tim-bidan' },
+  { name: 'Tim Bidan', url: pageHref('/tim-bidan') },
 ];
 
-const primaryMidwife = midwivesList[0];
+const canonicalUrl = normalizePageUrl(`${site.baseUrl}/tim-bidan`, site.baseUrl);
+const teamGraph = buildPageGraph({
+  site,
+  canonical: canonicalUrl,
+  title: 'Profil Tim Bidan Resmi Ber-STR | Kala Moms and Baby Spa',
+  description: 'Kenali tim bidan profesional Kala Moms and Baby Spa di Surabaya & Sidoarjo. Berijazah kebidanan, bersertifikat pijat bayi klinis, dan terdaftar resmi di Kemenkes RI.',
+  breadcrumbs,
+});
+if (midwivesList.some((m) => m.slug)) {
+  teamGraph['@graph'].push({
+    '@type': 'ItemList',
+    '@id': `${absCanonical(canonicalUrl, site)}#itemlist`,
+    itemListElement: midwivesList
+      .filter((m) => m.slug)
+      .map((m, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        name: parseMidwifeName(m.name).name,
+        url: absCanonical(`/bidan/${m.slug}`, site),
+      })),
+  });
+}
 ---
 
 <BaseLayout
   title="Profil Tim Bidan Resmi Ber-STR | Kala Moms and Baby Spa"
   description="Kenali tim bidan profesional Kala Moms and Baby Spa di Surabaya & Sidoarjo. Berijazah kebidanan, bersertifikat pijat bayi klinis, dan terdaftar resmi di Kemenkes RI."
-  canonical={`${siteConfig.url}/tim-bidan`}
-  breadcrumbs={breadcrumbs}
-  schemaType="person"
-  personData={{
-    name: primaryMidwife.name,
-    title: primaryMidwife.title,
-    strNumber: primaryMidwife.strNumber,
-    bio: primaryMidwife.bio,
-    url: `${siteConfig.url}/tim-bidan`,
-  }}
+  canonical={canonicalUrl}
+  structuredData={teamGraph}
 >
   <!-- Page Header -->
   <section class="py-14 md:py-20 bg-gradient-to-b from-[#FFF9F4] via-[#FFEFE5]/40 to-[#FFF9F4] border-b border-[#F6DCCD]">
@@ -103,10 +122,10 @@ const primaryMidwife = midwivesList[0];
               <!-- Midwife Avatar Monogram / Badge -->
               <div class="flex items-center gap-4 mb-6">
                 <div class="w-16 h-16 rounded-2xl bg-[#FFEFE5] border-2 border-[#F6DCCD] text-[#B3471E] flex items-center justify-center font-brand font-bold text-2xl flex-shrink-0">
-                  {midwife.photo?.url ? (
+                  {(midwife.photo as any)?.url ? (
                     <img
-                      src={mediaUrl(midwife.photo)}
-                      alt={mediaAlt(midwife.photo, midwife.name)}
+                      src={mediaUrl(midwife.photo as any)}
+                      alt={mediaAlt(midwife.photo as any, midwife.name)}
                       class="w-full h-full rounded-2xl object-cover"
                       loading="lazy"
                     />
@@ -115,20 +134,24 @@ const primaryMidwife = midwivesList[0];
                   )}
                 </div>
                 <div>
-                  <h2 class="font-brand font-bold text-lg text-[#4B2E22] leading-snug hover:text-[#B3471E] transition-colors"><a href={`/bidan/${midwife.slug}`}>{midwife.name}</a></h2>
-                  <p class="text-xs text-[#B3471E] font-semibold">
-                    {midwife.title}
-                  </p>
+                  <h2 class="font-brand font-bold text-lg text-[#4B2E22] leading-snug hover:text-[#B3471E] transition-colors"><a href={pageHref(`/bidan/${midwife.slug}`)}>{midwife.name}</a></h2>
+                  {midwife.title && (
+                    <p class="text-xs text-[#B3471E] font-semibold">
+                      {midwife.title}
+                    </p>
+                  )}
                 </div>
               </div>
 
-              <!-- STR Verification Box -->
-              <div class="bg-white p-3.5 rounded-xl border border-[#F6DCCD] mb-6 text-xs text-[#4B2E22] flex items-center justify-between">
-                <span class="text-[#86675A]">Surat Tanda Registrasi:</span>
-                <span class="font-mono font-bold text-[#0E733D] text-[11px] bg-[#E8F8EE] px-2 py-0.5 rounded border border-[#C5ECD2]">
-                  ✓ {midwife.strNumber}
-                </span>
-              </div>
+              <!-- STR Verification Box (hanya bila STR ada di CMS) -->
+              {midwife.strNumber && (
+                <div class="bg-white p-3.5 rounded-xl border border-[#F6DCCD] mb-6 text-xs text-[#4B2E22] flex items-center justify-between">
+                  <span class="text-[#86675A]">Surat Tanda Registrasi:</span>
+                  <span class="font-mono font-bold text-[#0E733D] text-[11px] bg-[#E8F8EE] px-2 py-0.5 rounded border border-[#C5ECD2]">
+                    ✓ {midwife.strNumber}
+                  </span>
+                </div>
+              )}
 
               <!-- Bio -->
               <p class="text-sm text-[#86675A] leading-relaxed mb-6">

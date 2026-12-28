@@ -1,4 +1,4 @@
-import { id } from '@payloadcms/translations/languages/id'
+﻿import { id } from '@payloadcms/translations/languages/id'
 import { postgresAdapter } from '@payloadcms/db-postgres'
 import { EXPERIMENTAL_TableFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
 import path from 'path'
@@ -29,11 +29,12 @@ import { InvitationRsvps } from './collections/InvitationRsvps'
 import { InvitationTombstones } from './collections/InvitationTombstones'
 import { InvitationAuditLogs } from './collections/InvitationAuditLogs'
 import { SiteSettings } from './globals/SiteSettings'
+import { NewsletterSubscribers } from './collections/NewsletterSubscribers'
 import { migrations } from './migrations'
 import { getDeployStatus, fetchRealCloudflareDeployStatus } from './utilities/triggerDeployHook'
-import { getUserRole } from './access/roles'
 import { validatePageBuilderDoc, validateArticleDoc, type ValidationResult } from './utilities/pageBuilderValidators'
 import { previewEndpoints } from './endpoints/preview'
+import { viewEndpoints } from './endpoints/view'
 import { operationsEndpoints } from './endpoints/operations'
 import { invitationsAdminEndpoints } from './endpoints/invitationsAdmin'
 import { invitationsInternalEndpoints } from './endpoints/invitationsInternal'
@@ -41,6 +42,7 @@ import { invitationsEditorMediaEndpoints } from './endpoints/invitationsEditorMe
 import { invitationsRsvpEndpoints } from './endpoints/invitationsRsvp'
 import { invitationsCronEndpoints } from './endpoints/invitationsCron'
 import { invitationsCounterEndpoints } from './endpoints/invitationsCounter'
+import { scheduleEndpoints } from './endpoints/schedule'
 import { s3Storage } from '@payloadcms/storage-s3'
 
 // MED-002: Cloudflare R2 Storage Adapter configuration
@@ -111,11 +113,20 @@ export default buildConfig({
   admin: {
     user: Users.slug,
     dateFormat: 'd MMMM yyyy, HH.mm',
+    timezones: {
+      defaultTimezone: 'Asia/Jakarta',
+      // Bisnis beroperasi di WIB (SiteSettings default Asia/Jakarta).
+      // Satu opsi membuat picker read-only dan menghilangkan kebingungan zona waktu.
+      supportedTimezones: [
+        { label: '(UTC+07:00) Jakarta (WIB)', value: 'Asia/Jakarta' },
+      ],
+    },
     importMap: {
       baseDir: path.resolve(dirname),
     },
     components: {
-      beforeNavLinks: ['/components/admin/SiteSwitcher#SiteSwitcher'],
+      header: ['/components/admin/AdminBackButton#AdminBackButton'],
+      beforeNavLinks: ['/components/admin/DashboardNavLink#DashboardNavLink', '/components/admin/SiteSwitcher#SiteSwitcher'],
       views: {
         dashboard: {
           Component: '/components/admin/CustomDashboard#CustomDashboard',
@@ -156,6 +167,7 @@ export default buildConfig({
   },
   endpoints: [
     ...previewEndpoints,
+    ...viewEndpoints,
     ...operationsEndpoints,
     ...invitationsAdminEndpoints,
     ...invitationsInternalEndpoints,
@@ -163,6 +175,7 @@ export default buildConfig({
     ...invitationsRsvpEndpoints,
     ...invitationsCounterEndpoints,
     ...invitationsCronEndpoints,
+    ...scheduleEndpoints,
     // ED-002: Endpoint validasi dry-run untuk UI & agent tanpa menyimpan ke database
     {
       path: '/validate',
@@ -283,55 +296,18 @@ export default buildConfig({
         return Response.json(getDeployStatus());
       },
     },
-    // AUT-008: HTTP Server Gateway untuk OpenAPI & Agen AI
-    {
-      path: '/tools/:tool',
-      method: 'post',
-      handler: async (req: any) => {
-        const userRole = getUserRole(req.user);
-        if (!req.user || (userRole !== 'superadmin' && userRole !== 'operator' && userRole !== 'automation')) {
-          return Response.json(
-            { error: 'Forbidden: Endpoint tools otomasi hanya dapat diakses oleh akun agen berizin (role: automation/operator/superadmin).' },
-            { status: 403 }
-          );
-        }
-        const toolName = req.routeParams?.tool;
-        let body: any = {};
-        try {
-          if (typeof req.json === 'function') body = await req.json();
-        } catch (e) {}
-
-        const ctx = {
-          actor: req.user.email || 'agent:api',
-          ip: (typeof req.headers?.get === 'function' ? req.headers.get('x-forwarded-for') : '') || '127.0.0.1',
-          payloadInstance: req.payload,
-        };
-
-        try {
-          // Path dirakit dinamis agar bundler Next tidak mewajibkan folder
-          // `automation/dist` saat build image CMS (konteks build hanya apps/cms).
-          const automationModulePath = ['..', '..', 'automation', 'dist', 'services', 'toolService.js'].join('/');
-          const { toolService } = await import(automationModulePath);
-          if (toolName === 'get_articles') return Response.json(await toolService.getArticles(body, ctx));
-          if (toolName === 'get_article_by_slug') return Response.json(await toolService.getArticleBySlug(body, ctx));
-          if (toolName === 'create_article') return Response.json(await toolService.createArticle(body, ctx));
-          if (toolName === 'update_article') return Response.json(await toolService.updateArticle(body, ctx));
-          if (toolName === 'validate_content') return Response.json(await toolService.validateContent(body));
-          if (toolName === 'get_services') return Response.json(await toolService.getServices(body, ctx));
-          if (toolName === 'get_service_areas') return Response.json(await toolService.getServiceAreas(body, ctx));
-          if (toolName === 'get_faq') return Response.json(await toolService.getFaq(body, ctx));
-          if (toolName === 'upload_media') return Response.json(await toolService.uploadMedia(body, ctx));
-          if (toolName === 'get_seo_audit') return Response.json(await toolService.getSeoAudit(body));
-          if (toolName === 'trigger_deploy') return Response.json(await toolService.triggerDeploy(body, ctx));
-          if (toolName === 'get_deploy_status') return Response.json(await toolService.getDeployStatus(body, ctx));
-
-          return Response.json({ error: 'Tool "' + toolName + '" tidak ditemukan.' }, { status: 404 });
-        } catch (err: any) {
-          return Response.json({ error: err.message }, { status: 500 });
-        }
-      },
-    },
   ],
+  // Job runner internal Payload untuk server long-running (VPS/Docker).
+  // Diperlukan agar task schedulePublish (post terjadwal) dieksekusi.
+  jobs: {
+    autoRun: [
+      {
+        cron: '* * * * *', // tiap menit; maksimal delay ~60 detik
+        queue: 'default',
+        limit: 20,
+      },
+    ],
+  },
   plugins: [
     ...(isR2Configured
       ? [
@@ -362,41 +338,82 @@ export default buildConfig({
         ]
       : []),
   ],
-  collections: [
-    // 1. Konten & Blog (Paling sering digunakan harian)
-    Articles,
-    Media,
+  collections: (() => {
+    const dirtyBridge = '/components/admin/DirtyStateBridge#DirtyStateBridge'
+    const withDirtyBridge = <T extends { admin?: any }>(entry: T): T => ({
+      ...entry,
+      admin: {
+        ...entry.admin,
+        components: {
+          ...entry.admin?.components,
+          edit: {
+            ...entry.admin?.components?.edit,
+            beforeDocumentControls: [
+              ...(entry.admin?.components?.edit?.beforeDocumentControls ?? []),
+              dirtyBridge,
+            ],
+          },
+        },
+      },
+    })
 
-    // 2. Halaman Website & Penawaran
-    Pages,
-    SiteHomeSettings,
-    // T4.3: LandingPages sudah dipensiunkan; hanya didaftarkan saat rollback
-    // darurat atau saat script migrasi menyalakan flag ini untuk membaca arsip.
-    ...(process.env.LANDING_PAGES_LEGACY === 'true' ? [LandingPages] : []),
-    PageTemplates,
-    BlockTemplates,
+    const allCollections = [
+      // 1. Konten & Blog (Paling sering digunakan harian)
+      Articles,
+      Media,
 
-    // 3. Layanan & Klinik
-    Services,
-    Midwives,
-    ServiceAreas,
-    Testimonials,
-    FAQ,
+      // 2. Halaman Website & Penawaran
+      Pages,
+      SiteHomeSettings,
+      // T4.3: LandingPages sudah dipensiunkan; hanya didaftarkan saat rollback
+      // darurat atau saat script migrasi menyalakan flag ini untuk membaca arsip.
+      ...(process.env.LANDING_PAGES_LEGACY === 'true' ? [LandingPages] : []),
+      PageTemplates,
+      BlockTemplates,
 
-    // 4. Pengaturan & Bantuan
-    Sites,
-    Deployments,
-    Redirects,
-    HelpCenter,
-    Users,
+      // 3. Layanan & Klinik
+      Services,
+      Midwives,
+      ServiceAreas,
+      Testimonials,
+      FAQ,
 
-    // 5. Undangan Digital Kala
-    Invitations,
-    InvitationRsvps,
-    InvitationTombstones,
-    InvitationAuditLogs,
-  ],
-  globals: [SiteSettings],
+      // 4. Pengaturan & Bantuan
+      Sites,
+      Deployments,
+      Redirects,
+      HelpCenter,
+      NewsletterSubscribers,
+      Users,
+
+      // 5. Undangan Digital Kala
+      Invitations,
+      InvitationRsvps,
+      InvitationTombstones,
+      InvitationAuditLogs,
+    ]
+    return allCollections.map((c) => withDirtyBridge(c as any))
+  })(),
+  globals: (() => {
+    const dirtyBridge = '/components/admin/DirtyStateBridge#DirtyStateBridge'
+    const withDirtyBridge = <T extends { admin?: any }>(entry: T): T => ({
+      ...entry,
+      admin: {
+        ...entry.admin,
+        components: {
+          ...entry.admin?.components,
+          elements: {
+            ...entry.admin?.components?.elements,
+            beforeDocumentControls: [
+              ...(entry.admin?.components?.elements?.beforeDocumentControls ?? []),
+              dirtyBridge,
+            ],
+          },
+        },
+      },
+    })
+    return [withDirtyBridge(SiteSettings as any)]
+  })(),
   i18n: {
     fallbackLanguage: 'id',
     supportedLanguages: { id },
@@ -451,3 +468,4 @@ export default buildConfig({
     },
   }),
 })
+

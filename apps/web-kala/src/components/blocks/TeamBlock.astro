@@ -3,6 +3,7 @@ import WhatsAppButton from '../WhatsAppButton.astro';
 import { mediaUrl } from '../../lib/payload';
 import { fetchPayloadMidwives } from '../../lib/payload';
 import { getSiteConfig } from '../../lib/site';
+import { pageHref } from '../../lib/url';
 
 interface Props {
   block: {
@@ -101,7 +102,7 @@ midwives = midwives.slice(0, 4);
                 )}
                 {midwife.slug && (
                   <a
-                    href={`/tim-bidan/${midwife.slug}`}
+                    href={pageHref(`/bidan/${midwife.slug}`)}
                     class="mt-4 text-xs font-bold text-[#B3471E] hover:underline"
                   >
                     Lihat profil lengkap →

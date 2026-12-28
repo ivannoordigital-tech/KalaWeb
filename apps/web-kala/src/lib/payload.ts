@@ -74,30 +74,29 @@ export interface PayloadArticle {
   id: string;
   title: string;
   slug: string;
-  fullSlug?: string;
   description: string;
   pubDate: string;
   updatedDate: string;
+  publishedAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
   author: string;
   authorTitle: string;
-  category: 'bayi' | 'ibu-menyusui' | 'layanan' | 'kehamilan';
+  /** Relasi penulis ke koleksi Midwives (Fase 4 CMS); belum tentu ada di data lama. */
+  authorMidwife?: PayloadMidwife | string | number | null;
+  category: string;
   heroImage?: {
     url?: string;
     alt?: string;
   };
   heroImageUrlFallback?: string;
   heroImageAlt?: string;
-  keywords?: Array<{ keyword: string }> | string[] | string | null;
-  medicalReviewer: string;
+  keywords?: string;
   content: any;
+  tags?: string;
+  quickSummary?: string;
+  isSticky?: boolean;
   status: 'draft' | 'published';
-  internalLinking?: {
-    isPillarArticle?: boolean;
-    parentPillar?: string | PayloadArticle | null;
-    relatedServices?: Array<string | PayloadService>;
-    relatedArticles?: Array<string | PayloadArticle>;
-    relatedAreas?: Array<string | PayloadServiceArea>;
-  };
   seo?: {
     metaTitle?: string;
     ogImage?: { url: string; alt?: string };
@@ -170,10 +169,14 @@ export interface PayloadMidwife {
   experienceYears?: number;
   specialties?: Array<{ specialty: string }>;
   bio: string;
-  photo?: {
-    url?: string;
-    alt?: string;
-  };
+  photo?:
+    | string
+    | {
+        url?: string;
+        alt?: string;
+      };
+  /** Status aktif bidan di CMS (daftar yang di-fetch sudah difilter active=true). */
+  active?: boolean;
 }
 
 export interface PayloadRedirect {
@@ -261,6 +264,14 @@ export interface SiteSettingsData {
   };
   heroBadgeText?: string;
   socialProofText?: string;
+  articlePromo?: {
+    enabled?: boolean;
+    badge?: string;
+    title?: string;
+    text?: string;
+    ctaLabel?: string;
+    ctaUrl?: string;
+  };
   announcementBanner?: string;
   bannerStartDate?: string;
   bannerEndDate?: string;

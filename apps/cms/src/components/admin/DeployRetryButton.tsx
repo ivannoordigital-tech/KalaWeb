@@ -1,13 +1,19 @@
 'use client'
 
 import React, { useState } from 'react'
+import { useAuth } from '@payloadcms/ui'
+import { roleHasCapability } from '../../access/capabilities'
 
 /**
  * T3.3: Tombol Retry Deploy di halaman daftar Riwayat Deploy.
  */
 export const DeployRetryButton: React.FC = () => {
+  const { user } = useAuth()
+  const canRetryDeploy = roleHasCapability(user, 'retryDeploy')
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+
+  if (!canRetryDeploy) return null
 
   const handleRetry = async () => {
     setLoading(true)
@@ -23,9 +29,9 @@ export const DeployRetryButton: React.FC = () => {
       if (!res.ok) {
         throw new Error(json?.error || `HTTP ${res.status}`)
       }
-      setMessage(`✓ ${json.message || 'Deploy ulang dimulai.'}`)
+      setMessage(json.message || 'Deploy ulang dimulai.')
     } catch (err: any) {
-      setMessage(`✗ ${err?.message || 'Gagal memicu deploy ulang.'}`)
+      setMessage(err?.message || 'Gagal memicu deploy ulang.')
     } finally {
       setLoading(false)
     }
@@ -42,8 +48,8 @@ export const DeployRetryButton: React.FC = () => {
         padding: '10px 14px',
         marginBottom: 14,
         borderRadius: 8,
-        background: '#f8fafc',
-        border: '1px solid #e2e8f0',
+        background: 'var(--theme-elevation-50)',
+        border: '1px solid var(--theme-elevation-150)',
         fontSize: 13,
       }}
     >
@@ -59,8 +65,8 @@ export const DeployRetryButton: React.FC = () => {
           padding: '6px 12px',
           borderRadius: 6,
           border: 'none',
-          background: '#0f172a',
-          color: '#ffffff',
+          background: 'var(--theme-text)',
+          color: 'var(--theme-elevation-0)',
           fontSize: 12,
           fontWeight: 600,
           cursor: loading ? 'wait' : 'pointer',

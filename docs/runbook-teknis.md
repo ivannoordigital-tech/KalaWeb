@@ -7,23 +7,23 @@ Dokumen panduan operasional teknis, pemulihan bencana (disaster recovery), rotas
 ## 1. Arsitektur Sistem
 
 ```
-[Pengunjung Web] ──> [Cloudflare Pages CDN] (Astro SSG - Statis Murni)
-                             ▲ (Build Hook saat Publish)
-[Admin/Bidan]    ──> [Cloudflare Access / HTTPS]
-                             │
-                             ▼
+[Pengunjung Web] ΓöÇΓöÇ> [Cloudflare Pages CDN] (Astro SSG - Statis Murni)
+                             Γû▓ (Build Hook saat Publish)
+[Admin/Bidan]    ΓöÇΓöÇ> [Cloudflare Access / HTTPS]
+                             Γöé
+                             Γû╝
                     [Payload CMS - VPS Ubuntu]
-                             │
-                  ┌──────────┴──────────┐
-                  ▼                     ▼
-          [PostgreSQL DB]       [Disk VPS: media]  (R2 opsional global)
-          (kala_cms_db)         (volume cms_media / R2 bila env lengkap)
+                             Γöé
+                  ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ
+                  Γû╝                     Γû╝
+          [PostgreSQL DB]       [Cloudflare R2]
+          (kala_cms_db)         (Media & Aset Gambar)
 ```
 
 - **Frontend:** Astro 5 SSG di Cloudflare Pages / Workers.
 - **CMS:** Payload CMS 3.x (Next.js 15) di VPS Linux via Docker (`kala-cms-app`).
 - **Database:** PostgreSQL di VPS (`kala_cms_db` dengan user `kala_cms_user`).
-- **Media Storage:** Cloudflare R2 via S3 Storage Adapter **hanya bila keempat env `R2_*` lengkap** (global untuk media situs). **Foto Undangan Digital Kala memakai disk VPS** (`apps/cms/public/media` / volume Docker `cms_media`); `payload.config.ts` tidak diubah agar R2 situs lama tetap berfungsi bila dikonfigurasi. Verifikasi topologi aktual lewat `GET /api/invitations/internal/health` → `mediaStorage` harus `local` di produksi (bila `r2`, jangan aktifkan undangan sebelum env diubah / objek R2 dipastikan terhapus).
+- **Media Storage:** Cloudflare R2 via S3 Storage Adapter.
 - **Deploy Trigger:** Debounced Deploy Hook (60s cooldown, 2.5s DB safety delay).
 
 ---
@@ -42,38 +42,6 @@ Karakteristik:
   ```bash
   # crontab -e
   0 2 * * * /var/www/kalaweb/apps/cms/scripts/backup-postgres.sh >> /var/log/kala-backup.log 2>&1
-  ```
-
-### 2.1b Backup Media (Volume Docker `cms_media` / `apps/cms/public/media`) - Fase 5
-
-Foto Undangan Digital Kala disimpan di disk VPS melalui volume Docker `cms_media`
-(mount ke `/app/public/media` di container CMS), **bukan R2** sesuai keputusan produk.
-Helper hapus membaca `INVITATION_MEDIA_DIR` (mis. `/app/public/media`) sebelum fallback
-relatif `apps/cms/public/media`; bila env R2 global ternyata lengkap, penghapusan objek R2
-dilakukan best-effort (original + `thumbnail` + `hero` + versi) dan health melaporkan
-`mediaStorage: 'r2'`. Cek `GET /api/invitations/internal/health` setelah deploy: harus
-`mediaStorage: 'local'`; bila `'r2'`, ubah env R2 untuk undangan / pastikan objek R2
-dihapus operator sebelum undangan diaktifkan. Backup memakai:
-
-`apps/cms/scripts/backup-media.sh`
-
-- Sumber: volume Docker `cms_media` (`docker run --rm -v cms_media:/data:ro ... alpine tar`),
-  fallback folder `apps/cms/public/media` bila Docker/volume tidak tersedia.
-- Tujuan default: `/var/backups/kala-media/kala_media_YYYYMMDD_HHMMSS.tar.gz`.
-- Retensi: **≤30 hari** (`RETENTION_DAYS=30`, `find ... -mtime +30 -delete`).
-- Opsional unggah R2/S3 hanya bila `aws` CLI + `R2_BUCKET_NAME`/`R2_ENDPOINT_URL` diset;
-  pasang lifecycle bucket maksimal 30 hari agar salinan lama ikut terhapus.
-- Jadwal yang disarankan (setelah backup Postgres):
-  ```bash
-  # crontab -e
-  15 2 * * * /opt/kalaweb/apps/cms/scripts/backup-media.sh >> /var/log/kala-backup.log 2>&1
-  ```
-- Restore media (disaster recovery):
-  ```bash
-  docker run --rm -v cms_media:/data -v /var/backups/kala-media:/backup alpine \
-    sh -c "tar xzf /backup/kala_media_YYYYMMDD_HHMMSS.tar.gz -C /data"
-  # lalu jalankan purge ulang (lihat docs/runbook-undangan.md) karena backup dapat
-  # memuat data undangan yang sudah dihapus.
   ```
 
 ### 2.2 Prosedur Restore Database (Uji Terverifikasi)
@@ -106,15 +74,10 @@ Sebelum melakukan rilis kode, migrasi skema database, atau perubahan konfigurasi
    TIMESTAMP=$(date +%Y%m%d_%H%M%S)
    docker exec -t kala-postgres pg_dump -U kala_cms_user -d kala_cms_db | gzip > /var/backups/kala-postgres/pre_release_${TIMESTAMP}.sql.gz
    ```
-2. **Backup Media & Uploads Lokal (volume Docker `cms_media`):**
+2. **Backup Media & Uploads Lokal:**
    ```bash
-   # Volume Docker cms_media adalah sumber kebenaran (bukan path host lama).
-   docker run --rm -v cms_media:/data:ro -v /var/backups/kala-media:/backup alpine \
-     tar czf /backup/media_pre_release_${TIMESTAMP}.tar.gz -C /data .
-   # Bila container tidak memakai volume (dev), fallback path host:
-   # tar -czf /var/backups/kala-media/media_pre_release_${TIMESTAMP}.tar.gz -C /opt/kalaweb/apps/cms/public/media .
+   tar -czf /var/backups/kala-media/media_pre_release_${TIMESTAMP}.tar.gz -C /var/www/kalaweb/apps/cms/public/media .
    ```
-   Retensi backup media ≤30 hari (`apps/cms/scripts/backup-media.sh`).
 3. **Uji Simulasi Restore di Staging:**
    - Jalankan restore dump snapshot ke container DB staging (`kala_cms_staging_db`).
    - Pastikan count tabel `articles`, `services`, `pages`, `users`, `testimonials` cocok 100%.
@@ -199,7 +162,7 @@ Lakukan rotasi minimal setiap 6 bulan atau saat pergantian tim teknis:
 
 ---
 
-## 5. Integrasi Database Bersama (PostgreSQL VPS ↔ WA Clinic Bot)
+## 5. Integrasi Database Bersama (PostgreSQL VPS Γåö WA Clinic Bot)
 
 ### 5.1 Isolasi Multi-Database
 PostgreSQL di VPS melayani dua sistem secara independen dalam 1 Docker network (`wa-clinic-bot_default`):
@@ -256,7 +219,7 @@ Bot WA memanggil CMS via internal Docker URL:
 
 ---
 
-## 8. Audit Cepat Keamanan, Preview & Deploy (T0.7 — 10 Des 2026)
+## 8. Audit Cepat Keamanan, Preview & Deploy (T0.7 ΓÇö 10 Des 2026)
 
 | Item Audit | Hasil Pemeriksaan Repo & `.env.example` | Tindak Lanjut |
 | :--- | :--- | :--- |
@@ -267,7 +230,7 @@ Bot WA memanggil CMS via internal Docker URL:
 
 ---
 
-## 9. Konsolidasi Landing & Media (T4.1–T4.6 — 10 Des 2026)
+## 9. Konsolidasi Landing & Media (T4.1ΓÇôT4.6 ΓÇö 10 Des 2026)
 
 ### 9.1 Satu sumber landing page
 
@@ -286,7 +249,7 @@ Catatan operasional:
 - Script migrasi menyalakan `LANDING_PAGES_LEGACY=true` untuk prosesnya sendiri, jadi tetap bisa membaca arsip meskipun produksi sudah mematikan legacy.
 - Tiga halaman legacy produksi (`bayi-kolik`, `pijat-newborn`, `reservasi-online`) tercatat `_status: draft` tetapi sudah live lewat fallback hardcoded. Karena itu cutover produksi **wajib** memakai `--publish`; verifikasi ulang dengan `migrate:landing:verify` setelahnya.
 - Tabel `landing_pages` **tidak dihapus**. Tabel disimpan sebagai arsip minimal 1 rilis; migrasi destruktif dilakukan terpisah setelah rollback tidak lagi dibutuhkan.
-- Jangan menjalankan migrasi langsung ke produksi. Urutan: staging → site `ads` → `main`.
+- Jangan menjalankan migrasi langsung ke produksi. Urutan: staging ΓåÆ site `ads` ΓåÆ `main`.
 
 ### 9.2 Feature flag & rollback
 
@@ -308,7 +271,7 @@ Rollback darurat:
 
 - `Media.alt` wajib dan minimal 3 karakter (divalidasi di server, bukan hanya UI).
 - Folder media: `baby-newborn`, `moms-lactation`, `midwives-clinic`, `documents`, `banners-promo`, `general`.
-- Crop + focal point aktif; upload baru otomatis dikonversi ke WebP (`quality 85`), thumbnail `400×300` WebP.
+- Crop + focal point aktif; upload baru otomatis dikonversi ke WebP (`quality 85`), thumbnail `400├ù300` WebP.
 
 Audit:
 
@@ -318,7 +281,7 @@ Audit:
 | `npm run audit:media:pages --workspace=cms-kala` | Audit halaman hasil build (hingga 50): `<img>` tanpa alt + aset 404. Tidak butuh DB. Tambahkan `--with-media` untuk sekaligus mengaudit pustaka media. |
 | `npm run test:media` | Audit `dist/` tanpa network: URL media relatif bocor, aset lokal hilang, alt kosong. |
 
-Pixel pelacakan 1×1 (Meta/GA/TikTok) otomatis dikecualikan dari kewajiban alt.
+Pixel pelacakan 1├ù1 (Meta/GA/TikTok) otomatis dikecualikan dari kewajiban alt.
 
 ### 9.4 Visual regression `/sales/*`
 
@@ -340,7 +303,97 @@ npm run screenshot:sales           # screenshot manual desktop + mobile
 
 ---
 
-## 10. Undangan Digital Kala (Fase 1-5)
+## 10. Monitoring Scheduled Post (`payload_jobs` ΓÇö ED-004 lanjutan)
+
+> **Status (Terakhir diperbarui: 18 Desember 2026; rujukan: commit `d9c64d5` / ┬º10.4):** rangkaian perubahan scheduled post tercatat pada commit `d9c64d5` (lihat catatan keputusan deploy ┬º10.4, 2026-12-18). Status deploy produksi/runner aktif tetap mengikuti catatan rilis dan `docs/progress-perbaikan-cms.md` (ED-004); jangan klaim production-ready tanpa verifikasi VPS/staging (H1 cron eksternal VPS, H2 job overdue produksi). Bagian ini panduan monitoring untuk operator berwenang.
+
+### 10.1 Job runner bawaan (`autoRun`)
+
+- Konfigurasi lokal berada di `apps/cms/src/payload.config.ts` (`jobs.autoRun`): queue `default`, cron `* * * * *` (tiap menit), limit 20.
+- Runner internal ini hanya hidup di dalam proses server long-running (VPS/Docker). Akibatnya, jadwal terbit/turun tidak dieksekusi persis di menit `wait_until`, melainkan pada tick runner berikutnya (delay maksimal sekitar 1 menit sebelum tahap deploy/build ΓÇö lihat SOP editor).
+- Status lokal ini belum membuktikan perilaku di VPS/staging; verifikasi H1 di atas tetap wajib.
+
+### 10.2 Query monitoring `payload_jobs` (Fase 0)
+
+Jalankan di database CMS (`kala_cms_db`) dengan kredensial operator. Kolom mengikuti skema `payload_jobs` di repo (`task_slug`, `wait_until`, `queue`, `completed_at`, `processing`, `has_error`, `total_tried`, `input` jsonb).
+
+Query 1 ΓÇö daftar job `schedulePublish` yang belum selesai, urut waktu jadwal terdekat:
+
+```sql
+SELECT
+  id,
+  task_slug,
+  queue,
+  processing,
+  completed_at,
+  has_error,
+  total_tried,
+  wait_until,
+  input -> 'doc' ->> 'relationTo' AS collection,
+  input -> 'doc' ->> 'value'      AS doc_id,
+  input ->> 'type'                AS type,
+  created_at,
+  updated_at
+FROM payload_jobs
+WHERE task_slug = 'schedulePublish'
+  AND completed_at IS NULL
+ORDER BY wait_until ASC;
+```
+
+Query 2 ΓÇö hitung overdue vs upcoming (pending = `completed_at IS NULL`):
+
+```sql
+SELECT
+  count(*) FILTER (WHERE wait_until <= now() AND completed_at IS NULL) AS overdue_pending,
+  count(*) FILTER (WHERE wait_until >  now() AND completed_at IS NULL) AS upcoming_pending,
+  count(*) FILTER (WHERE completed_at IS NOT NULL)                      AS completed,
+  count(*) FILTER (WHERE has_error)                                     AS has_error
+FROM payload_jobs
+WHERE task_slug = 'schedulePublish';
+```
+
+Catatan: `now()` adalah waktu server database; tafsirkan overdue relatif terhadap `wait_until` tersebut dan catat zona waktu server saat membaca hasil.
+
+### 10.3 Fallback cron eksternal bila `autoRun` terbukti tidak jalan di staging
+
+Fallback ini **hanya** dipasang bila staging membuktikan tick `autoRun` tidak mengeksekusi job `schedulePublish`. Jangan pasang keduanya secara membabi-buta tanpa verifikasi staging.
+
+- Panggil endpoint runner Payload `GET /api/payload-jobs/run` dari cron eksternal VPS/server-side (bukan browser publik), misalnya tiap menit. Endpoint Payload ini memang `GET` (bukan `POST`; mis. `curl -H "Authorization: users API-Key <CMS_BOT_API_KEY>" https://<cms-host>/api/payload-jobs/run` tanpa `-X POST`).
+- Gunakan header API key bot yang sudah dipakai bot untuk CMS (pola di ┬º5.3): `Authorization: users API-Key <CMS_BOT_API_KEY>`. Jangan menulis kunci asli di repo/dokumen ini; verifikasi format header di staging sebelum dijadwalkan.
+- Setelah fallback aktif, ulangi Query 1ΓÇô2 untuk memastikan job overdue tidak menumpuk dan job upcoming benar-benar berkurang setelah `wait_until` lewat.
+
+### 10.4 Keputusan nasib job overdue ΓÇö WAJIB sebelum deploy pertama
+
+> **Tegaskan:** keputusan nasib job overdue harus diambil dan dicatat **SEBELUM deploy pertama** yang mengaktifkan runner terjadwal. Jangan deploy dulu lalu meneliti belakangan.
+
+Urutan minimum:
+
+1. Jalankan Query 1ΓÇô2 di lingkungan target (staging, lalu produksi oleh operator berwenang) dan simpan hasilnya sebagai bukti Fase 0 (H2).
+2. Untuk setiap job overdue, putuskan secara eksplisit: batalkan/hapus, jadwalkan ulang, atau biarkan dieksekusi ΓÇö beserta alasan dan siapa yang menyetujui. Tanpa keputusan ini, job overdue berisiko langsung dieksekusi saat runner pertama kali aktif.
+3. Catat keputusan dan hasil query di catatan rilis sebelum deploy; verifikasi H1 (cron eksternal VPS) pada saat yang sama.
+4. Deploy hanya setelah langkah 1ΓÇô3 selesai. Pemantauan rutin setelah deploy cukup mengulang Query 2 secara berkala dan menindaklanjuti `overdue_pending > 0` atau `has_error > 0` yang baru.
+
+#### Catatan keputusan deploy scheduled post ΓÇö 2026-12-18 (pilihan B)
+
+- Tanggal keputusan: 2026-12-18.
+- SHA fitur scheduled post: `d9c64d5` (`d9c64d55de626a262053b0de63af66357634905c`).
+- Approver: pemilik proyek via chat. Pemilik proyek memilih pilihan **B** dari opsi A (biarkan semua) / B (batalkan job 1 saja, job 2ΓÇô6 biarkan) / C (batalkan semua, jadwalkan ulang), kemudian ΓÇö setelah diberitahu fakta material bahwa artikel 15 sudah published manual ΓÇö pemilik proyek secara eksplisit mengonfirmasi ulang: ΓÇ£ya b tetap jalanΓÇ¥.
+- Status H1: tidak ada cron eksternal `payload-jobs/run` di VPS (crontab pengguna/root dan `/etc/cron*` diperiksa; tidak ditemukan panggilan endpoint tersebut). Runner yang akan aktif adalah `autoRun` internal Payload di dalam proses CMS.
+- Fakta material: artikel 15 sudah `published` secara manual pada `2026-12-18T01:15:51Z` (jalur manual CMS, bukan oleh deploy/runner scheduled post; job 1 saat itu masih `total_tried=0`). Karena artikel 15 sudah terbit manual, job 1 dibatalkan untuk mencegah publish ganda; konfirmasi B diberikan setelah fakta tersebut diketahui. Artikel 16ΓÇô20 tetap `draft`.
+- Snapshot database pra-deploy dibuat di server sebelum pembatalan job 1 dan sebelum deploy (file backup bertimestamp di `backups/` pada server, mengikuti pola ┬º2.3 dan `apps/cms/scripts/backup-postgres.sh`).
+
+| ID job (`payload_jobs`) | Artikel | `wait_until` (WIB) | Disposisi |
+| --- | --- | --- | --- |
+| 1 | articles/15 | 2026-12-18 08:00 WIB (`2026-12-18T01:00:00Z`) | **DIBATALKAN** ΓÇö dihapus di produksi sebelum deploy (rujuk `d9c64d5` + ┬º10.4; verifikasi sesi deploy 18 Des 2026, HEAD server `a8dfda7`, container Up/HTTP 200) agar tidak publish ganda; artikel 15 sudah published manual |
+| 2 | articles/16 | 2026-12-19 08:00 WIB (`2026-12-19T01:00:00Z`) | Dibiarkan sesuai jadwal |
+| 3 | articles/19 | 2026-12-20 08:00 WIB (`2026-12-20T01:00:00Z`) | Dibiarkan sesuai jadwal |
+| 4 | articles/20 | 2026-12-21 08:00 WIB (`2026-12-21T01:00:00Z`) | Dibiarkan sesuai jadwal |
+| 5 | articles/18 | 2026-12-22 08:00 WIB (`2026-12-22T01:00:00Z`) | Dibiarkan sesuai jadwal |
+| 6 | articles/17 | 2026-12-23 08:00 WIB (`2026-12-23T01:00:00Z`) | Dibiarkan sesuai jadwal |
+
+---
+
+## 11. Undangan Digital Kala (Fase 1-5)
 
 Fitur undangan digital Kala terintegrasi di CMS (`apps/cms`) dan situs (`apps/web-kala`),
 mengikuti `docs/plans/PRD_UNDANGAN_DIGITAL_KALA_2026-12-27.md` & rencana implementasi.
@@ -359,12 +412,12 @@ Ringkasan operasional:
   `mediaStorage: 'local' | 'r2'` (harus `local` di produksi; bila `r2`, objek R2 dihapus
   best-effort oleh helper dan operator memverifikasi). R2 global situs lama tidak diubah.
 - **Purge otomatis**: systemd timer VPS 02:00 WIB memanggil endpoint internal
-  `POST /api/invitations/internal/purge` (Bearer `INVITATION_CRON_SECRET`) — draft 30 hari,
+  `POST /api/invitations/internal/purge` (Bearer `INVITATION_CRON_SECRET`) ΓÇö draft 30 hari,
   published `purge_at` (event_date + 60 hari WIB), orphan media, audit >90 hari; tombstone
   untuk undangan yang pernah publish; slug terkunci & URL publik 410.
 - **Backup**: Postgres (`backup-postgres.sh`) dan media (`backup-media.sh`, volume Docker
-  `cms_media`) retensi ≤30 hari; restore hanya disaster recovery lalu jalankan purge ulang.
-  Access log/Caddy/Docker dirotasi ≤30 hari (langkah operasional di runbook undangan).
+  `cms_media`) retensi Γëñ30 hari; restore hanya disaster recovery lalu jalankan purge ulang.
+  Access log/Caddy/Docker dirotasi Γëñ30 hari (langkah operasional di runbook undangan).
 - **Counter/analytics**: counter batch same-origin (view + klik footer via `/undangan/klik/<slug>`),
   flush berkala ke `POST /api/invitations/public/counter`, tanpa tracker pihak ketiga, tanpa
   IP/cookie, dan tanpa `UPDATE` DB per view. Counter terhapus bersama undangan saat purge.

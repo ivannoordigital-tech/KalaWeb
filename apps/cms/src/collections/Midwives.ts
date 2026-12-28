@@ -80,21 +80,23 @@ export const Midwives: CollectionConfig = {
     {
       name: 'title',
       type: 'text',
-      required: true,
+      required: false,
       label: 'Gelar Akademik & Profesi',
       admin: {
-        description: 'Contoh: S.Tr.Keb, Bdn',
+        description:
+          'Boleh kosong. Bila kosong, halaman profil /bidan/{slug}/ dan /tim-bidan/ menyembunyikan badge gelar. Contoh: S.Tr.Keb, Bdn',
         placeholder: 'S.Tr.Keb, Bdn',
       },
     },
     {
       name: 'strNumber',
       type: 'text',
-      required: true,
+      required: false,
       unique: false,
       label: 'Nomor Surat Tanda Registrasi (STR) Kemenkes RI (Unik)',
       admin: {
-        description: 'Bukti legalitas nakes resmi Kemenkes untuk membangun otoritas medis (E-E-A-T) di Google dan foreign key bot klinik.',
+        description:
+          'Boleh kosong; bila kosong badge STR disembunyikan di website. Bukti legalitas nakes resmi Kemenkes untuk membangun otoritas medis (E-E-A-T) di Google dan foreign key bot klinik.',
         placeholder: 'Contoh: 160252120-3456789',
       },
     },
@@ -142,12 +144,13 @@ export const Midwives: CollectionConfig = {
     {
       name: 'bio',
       type: 'textarea',
-      required: true,
+      required: false,
       label: 'Profil Singkat & Komitmen Pendampingan',
       admin: {
         disableListColumn: true,
         disableListFilter: true,
-        description: 'Komitmen pelayanan hangat tanpa mom-shaming kepada Bunda dan si kecil.',
+        description:
+          'Boleh kosong; bila kosong halaman profil menampilkan biodata yang tersedia saja. Komitmen pelayanan hangat tanpa mom-shaming kepada Bunda dan si kecil.',
       },
     },
     // Sidebar Fields
@@ -156,7 +159,7 @@ export const Midwives: CollectionConfig = {
       type: 'text',
       required: true,
       unique: false,
-      label: 'Slug URL (/tim-bidan/[slug])',
+      label: 'Slug URL (/bidan/[slug]/)',
       admin: {
         position: 'sidebar',
         description: 'Huruf kecil dan strip. Contoh: bidan-annisa',

@@ -75,7 +75,7 @@ export const BuilderValidationBanner: React.FC<BuilderValidationBannerProps> = (
 
               return (
                 <li key={err.key} className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] text-red-200 truncate">
+                  <span className="text-xs text-red-200 truncate">
                     <strong className="text-red-100">{sectionLabel}</strong>
                     {' → '}
                     {humanizeBuilderField(err.fieldPath)}: {err.message}
@@ -85,9 +85,9 @@ export const BuilderValidationBanner: React.FC<BuilderValidationBannerProps> = (
                     <button
                       type="button"
                       onClick={() => onFocusSection(String(sectionId))}
-                      className="flex items-center gap-0.5 text-[11px] font-bold text-red-100 hover:text-white shrink-0 cursor-pointer"
+                      className="flex items-center gap-0.5 text-xs font-bold text-red-100 hover:text-white shrink-0 cursor-pointer"
                     >
-                      Buka <ChevronRight size={12} />
+                      Buka <ChevronRight size={14} />
                     </button>
                   )}
                 </li>
@@ -96,7 +96,7 @@ export const BuilderValidationBanner: React.FC<BuilderValidationBannerProps> = (
           </ul>
 
           {remaining > 0 && (
-            <p className="mt-1 mb-0 text-[11px] text-red-300">
+            <p className="mt-1 mb-0 text-xs text-red-300">
               +{remaining} kesalahan lain. Buka mode formulir untuk melihat semuanya.
             </p>
           )}
@@ -105,9 +105,9 @@ export const BuilderValidationBanner: React.FC<BuilderValidationBannerProps> = (
         <button
           type="button"
           onClick={onOpenFormMode}
-          className="flex items-center gap-1 rounded-md border border-red-700 px-2 py-1 text-[11px] font-semibold text-red-100 hover:bg-red-900 shrink-0 cursor-pointer"
+          className="flex items-center gap-1 rounded-md border border-red-700 px-2 py-1 text-xs font-semibold text-red-100 hover:bg-red-900 shrink-0 cursor-pointer"
         >
-          <FormInput size={12} />
+          <FormInput size={14} />
           Mode Formulir
         </button>
       </div>

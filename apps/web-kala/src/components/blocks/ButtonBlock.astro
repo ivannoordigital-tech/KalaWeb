@@ -1,6 +1,7 @@
 ---
 import WhatsAppButton from '../WhatsAppButton.astro';
 import { siteConfig } from '../../config/site';
+import { pageHref } from '../../lib/url';
 
 interface Props {
   block: {
@@ -36,7 +37,7 @@ const linkClass = block.style === 'outline'
   : `inline-flex items-center justify-center gap-2 rounded-full bg-[#B3471E] hover:bg-[#A3431F] text-white font-bold shadow-md transition-colors ${sizeClasses[block.size || 'md']}`;
 
 const isWhatsApp = (block.action || 'whatsapp') === 'whatsapp';
-const href = block.url || '#';
+const href = pageHref(block.url || '#', siteConfig.url);
 const target = block.openInNewTab ? '_blank' : undefined;
 const rel = block.openInNewTab ? 'noopener noreferrer' : undefined;
 ---

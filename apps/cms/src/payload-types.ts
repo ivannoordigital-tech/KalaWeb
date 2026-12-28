@@ -82,11 +82,8 @@ export interface Config {
     deployments: Deployment;
     redirects: Redirect;
     'help-center': HelpCenter;
+    'newsletter-subscribers': NewsletterSubscriber;
     users: User;
-    invitations: Invitation;
-    'invitation-rsvps': InvitationRsvp;
-    'invitation-tombstones': InvitationTombstone;
-    'invitation-audit-logs': InvitationAuditLog;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
     'payload-locked-documents': PayloadLockedDocument;
@@ -110,11 +107,8 @@ export interface Config {
     deployments: DeploymentsSelect<false> | DeploymentsSelect<true>;
     redirects: RedirectsSelect<false> | RedirectsSelect<true>;
     'help-center': HelpCenterSelect<false> | HelpCenterSelect<true>;
+    'newsletter-subscribers': NewsletterSubscribersSelect<false> | NewsletterSubscribersSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
-    invitations: InvitationsSelect<false> | InvitationsSelect<true>;
-    'invitation-rsvps': InvitationRsvpsSelect<false> | InvitationRsvpsSelect<true>;
-    'invitation-tombstones': InvitationTombstonesSelect<false> | InvitationTombstonesSelect<true>;
-    'invitation-audit-logs': InvitationAuditLogsSelect<false> | InvitationAuditLogsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -176,7 +170,7 @@ export interface Article {
    */
   title: string;
   /**
-   * Editor teks lengkap artikel. Tekan "/" untuk menyisipkan subjudul (H2/H3), daftar poin, kutipan, atau gambar.
+   * Editor teks lengkap artikel. Tekan "/" untuk menyisipkan subjudul (H2/H3), daftar poin, kutipan, tabel, atau Blok FAQ.
    */
   content?: {
     root: {
@@ -198,6 +192,14 @@ export interface Article {
    */
   description: string;
   /**
+   * Satu poin per baris (maksimal 4). Tampil sebagai kartu "Ringkasan Cepat" di awal artikel. Kosongkan bila tidak dipakai.
+   */
+  quickSummary?: string | null;
+  /**
+   * Label topik artikel. Cukup satu field teks, pisahkan tiap tag dengan koma. Dipakai untuk daftar artikel dan pencocokan artikel terkait.
+   */
+  tags?: string | null;
+  /**
    * Unggah foto resmi bidan / perawatan bayi (format WebP/JPG/PNG).
    */
   heroImage?: (number | null) | Media;
@@ -205,6 +207,10 @@ export interface Article {
    * Deskripsikan isi visual gambar secara jelas. Contoh: Bidan sedang mengedukasi teknik pijat ILU pada bayi.
    */
   heroImageAlt: string;
+  /**
+   * URL gambar cadangan jika tidak mengunggah file media (misal: /images/blog/bayi-kolik.svg).
+   */
+  heroImageUrlFallback?: string | null;
   /**
    * Pengaturan metadata mesin pencari, live Google preview, dan checklist skor SEO.
    */
@@ -239,73 +245,18 @@ export interface Article {
     isSubstantiveUpdate?: boolean | null;
   };
   /**
-   * Hubungkan artikel ini dengan layanan komersial dan artikel lain untuk memperkuat SEO & konversi reservasi.
+   * Satu field teks, pisahkan tiap kata kunci dengan koma.
    */
-  internalLinking?: {
-    /**
-     * Centang jika artikel ini panduan utama (pillar) untuk satu topik besar.
-     */
-    isPillarArticle?: boolean | null;
-    /**
-     * Pilih artikel induk untuk URL bertingkat (/blog/[induk]/[artikel]).
-     */
-    parentPillar?: (number | null) | Article;
-    /**
-     * Sangat disarankan: hubungkan minimal 1 layanan relevan agar Bunda bisa langsung reservasi homecare.
-     */
-    relatedServices?: (number | Service)[] | null;
-    /**
-     * Pilih 2-4 artikel edukasi relevan untuk direkomendasikan kepada pembaca.
-     */
-    relatedArticles?: (number | Article)[] | null;
-    /**
-     * Hubungkan dengan area jangkauan (misal: Surabaya Timur, Sidoarjo) jika artikel menyinggung lokasi.
-     */
-    relatedAreas?: (number | ServiceArea)[] | null;
-  };
+  keywords?: string | null;
   /**
-   * Pilih profil bidan terdaftar untuk otomatis mengisi nama dan gelar penulis.
-   */
-  authorMidwife?: (number | null) | Midwife;
-  /**
-   * Nama tenaga kesehatan resmi yang menyusun artikel.
+   * Otomatis diisi dari relasi "Bidan Penulis (Relasi Profil)" bila dipilih; bila tidak, mengikuti akun yang sedang login. Ubah hanya jika artikel ditulis oleh orang lain.
    */
   author: string;
+  /**
+   * Nama penulis, gelar, byline, dan schema mengikuti profil /bidan/{slug}/. Kosongkan bila penulis belum punya profil.
+   */
+  authorMidwife?: (number | null) | Midwife;
   authorTitle: string;
-  /**
-   * Pilih profil bidan ber-STR resmi yang meninjau akurasi klinis isi artikel.
-   */
-  reviewedByMidwife?: (number | null) | Midwife;
-  /**
-   * Otoritas medis (nama bidan bergelar) yang memvalidasi kebenaran klinis isi artikel.
-   */
-  medicalReviewer: string;
-  /**
-   * Tanggal saat artikel selesai divalidasi oleh reviewer medis.
-   */
-  reviewedAt?: string | null;
-  /**
-   * Catatan verifikasi klinis internal dari bidan peninjau (tidak tampil di publik).
-   */
-  reviewNotes?: string | null;
-  /**
-   * URL gambar cadangan jika tidak mengunggah file media (misal: /images/blog/bayi-kolik.svg).
-   */
-  heroImageUrlFallback?: string | null;
-  /**
-   * Daftar variasi kata kunci sekunder untuk pengayaan semantik konten.
-   */
-  keywords?:
-    | {
-        keyword: string;
-        id?: string | null;
-      }[]
-    | null;
-  pubDate: string;
-  /**
-   * Otomatis diperbarui setiap kali artikel disimpan.
-   */
-  updatedDate: string;
   /**
    * Situs pemilik dokumen. Otomatis mengikuti situs aktif saat dibuat.
    */
@@ -315,10 +266,21 @@ export interface Article {
    */
   slug: string;
   /**
-   * Terbentuk otomatis dari Artikel Induk + Slug (/blog/[fullSlug]).
+   * Pilih kategori yang ada atau ketik kategori baru (tambah kategori): huruf kecil dengan tanda hubung, mis. "balita-sehat".
    */
-  fullSlug?: string | null;
-  category: 'bayi' | 'ibu-menyusui' | 'layanan' | 'kehamilan';
+  category: string;
+  /**
+   * Tanggal artikel mulai tayang di blog.
+   */
+  pubDate: string;
+  /**
+   * Otomatis diperbarui setiap kali artikel disimpan.
+   */
+  updatedDate: string;
+  /**
+   * Artikel tersemat tampil paling atas di daftar blog, mendahului urutan tanggal.
+   */
+  isSticky?: boolean | null;
   /**
    * Opt-in: hanya artikel edukasi yang dicentang yang tampil di halaman loyalty customer.
    */
@@ -371,10 +333,6 @@ export interface Article {
 export interface Media {
   id: number;
   /**
-   * Opsional. Menandai media milik satu undangan (dipakai endpoint upload ber-token di Fase 3).
-   */
-  invitation?: (number | null) | Invitation;
-  /**
    * Opsional. Kosongkan agar media bisa dipakai lintas situs.
    */
   site?: (number | null) | Site;
@@ -394,6 +352,10 @@ export interface Media {
    * Keterangan singkat yang tampil di bawah foto jika disematkan dalam artikel.
    */
   caption?: string | null;
+  /**
+   * Catatan internal tentang aset ini (konteks foto, izin pakai, sumber). Tidak tampil di publik.
+   */
+  description?: string | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -423,136 +385,6 @@ export interface Media {
       filename?: string | null;
     };
   };
-}
-/**
- * Undangan Digital Kala. Buat undangan melalui panel "Buat undangan" di atas daftar agar link edit dibuat otomatis dan hanya tampil sekali.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "invitations".
- */
-export interface Invitation {
-  id: number;
-  /**
-   * Nama pelanggan pemilik undangan (mis. Bunda Ani). Tampil di admin, tidak otomatis tampil di halaman publik.
-   */
-  customerName: string;
-  /**
-   * Segmen URL publik: /undangan/<slug>. Huruf kecil, angka, tanda hubung; 3–40 karakter; tidak boleh kata/route terlarang. Tidak dapat diubah setelah undangan dipublikasikan.
-   */
-  customerSlug: string;
-  /**
-   * Hash HMAC-SHA256 token edit. Tidak pernah ditampilkan lewat API.
-   */
-  editTokenHash?: string | null;
-  /**
-   * Status hanya diubah melalui alur publish/purge. Draft tidak tampil di halaman publik.
-   */
-  status: 'draft' | 'published';
-  /**
-   * Rilis pertama hanya satu template: kala-01.
-   */
-  templateId: string;
-  /**
-   * Wajib diisi sebelum publish. Maksimal 120 karakter.
-   */
-  eventTitle?: string | null;
-  /**
-   * Wajib diisi sebelum publish. Maksimal 80 karakter.
-   */
-  celebratedName?: string | null;
-  /**
-   * Wajib diisi sebelum publish, format YYYY-MM-DD (contoh 2027-01-15), memakai WIB. Boleh dikosongkan saat draft. Peringatan admin: tanggal lampau diizinkan untuk admin tetapi tercatat di audit log; pelanggan tidak dapat mengubah ke tanggal lampau.
-   */
-  eventDate?: string | null;
-  /**
-   * Opsional. Format 24 jam HH.mm, contoh 09.30 atau 16.00.
-   */
-  eventTime?: string | null;
-  /**
-   * Wajib diisi sebelum publish. Maksimal 120 karakter.
-   */
-  locationName?: string | null;
-  /**
-   * Wajib diisi sebelum publish. Harus https:// dari domain Google Maps yang diizinkan: maps.app.goo.gl, goo.gl, maps.google.*, atau google.* /maps.
-   */
-  mapsUrl?: string | null;
-  /**
-   * Maksimal 1000 karakter. Teks polos (tanpa HTML).
-   */
-  openingText?: string | null;
-  /**
-   * Maksimal 1000 karakter. Teks polos (tanpa HTML).
-   */
-  greetingText?: string | null;
-  /**
-   * Maksimal 1000 karakter. Teks polos (tanpa HTML).
-   */
-  closingText?: string | null;
-  /**
-   * Maksimal 3 foto (dari Pustaka Media). Upload khusus editor undangan tersedia di fase berikutnya.
-   */
-  photos?: (number | Media)[] | null;
-  /**
-   * Diisi otomatis sekali saat undangan pertama kali dipublikasikan.
-   */
-  publishedAt?: string | null;
-  /**
-   * Otomatis: tanggal acara + 60 hari pukul 23:59:59 WIB. Setelah lewat, undangan dihapus permanen (cron Fase 5).
-   */
-  purgeAt?: string | null;
-  /**
-   * Otomatis: 30 hari sejak perubahan terakhir selama masih draft. Dikosongkan saat published.
-   */
-  draftExpiresAt?: string | null;
-  /**
-   * Counter agregat (diisi batch di Fase 5; belum dipakai di Fase 1).
-   */
-  viewCount?: number | null;
-  /**
-   * Counter agregat (diisi batch di Fase 5; belum dipakai di Fase 1).
-   */
-  ctaClickCount?: number | null;
-  /**
-   * Admin KalaWeb (superadmin/operator) yang membuat undangan.
-   */
-  createdBy?: (number | null) | User;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "users".
- */
-export interface User {
-  id: number;
-  name: string;
-  /**
-   * Menentukan menu apa saja yang dapat dilihat dan diedit oleh pengguna ini di dashboard.
-   */
-  role: 'superadmin' | 'operator' | 'author' | 'seo' | 'midwife_coordinator' | 'marketing' | 'automation';
-  updatedAt: string;
-  createdAt: string;
-  enableAPIKey?: boolean | null;
-  apiKey?: string | null;
-  apiKeyIndex?: string | null;
-  hasAPIKey?: boolean | null;
-  email: string;
-  resetPasswordToken?: string | null;
-  resetPasswordExpiration?: string | null;
-  salt?: string | null;
-  hash?: string | null;
-  resetPasswordRequestedAt?: string | null;
-  loginAttempts?: number | null;
-  lockUntil?: string | null;
-  sessions?:
-    | {
-        id: string;
-        createdAt?: string | null;
-        expiresAt: string;
-      }[]
-    | null;
-  password?: string | null;
-  collection: 'users';
 }
 /**
  * Kelola domain, pixel, WhatsApp, SEO, dan deploy hook untuk setiap situs. Perubahan domain berlaku setelah build ulang.
@@ -641,219 +473,6 @@ export interface Site {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "services".
- */
-export interface Service {
-  id: number;
-  /**
-   * Situs pemilik dokumen. Otomatis mengikuti situs aktif saat dibuat.
-   */
-  site: number | Site;
-  /**
-   * Nama paket perawatan homecare. Contoh: Kala Bundle Duo (Mom & Baby Ceria)
-   */
-  name: string;
-  /**
-   * Kelompok usia atau target tindakan. Contoh: 1 Ibu + 1 Bayi, Bayi 0 - 6 Bulan
-   */
-  target: string;
-  /**
-   * Masukkan angka saja tanpa titik/koma. Contoh: 150000
-   */
-  numericPrice: number;
-  /**
-   * Kosongkan untuk auto-format dari angka di samping. Contoh: Rp150.000
-   */
-  price?: string | null;
-  /**
-   * Jika ada promo diskon. Wajib lebih besar dari harga promo. Contoh: Rp190.000
-   */
-  originalPrice?: string | null;
-  /**
-   * Contoh: 100, 80, 40
-   */
-  durationMinutes?: number | null;
-  /**
-   * Otomatis dari menit jika dikosongkan. Contoh: 100 Menit
-   */
-  duration?: string | null;
-  /**
-   * Centang kotak ini jika Anda memang berniat mengubah harga lebih dari 30% dari harga sebelumnya.
-   */
-  confirmLargePriceChange?: boolean | null;
-  /**
-   * Teks ringkas 1-2 kalimat untuk kartu di beranda. Contoh: Perawatan komplit relaksasi pasca-persalinan untuk Bunda dan stimulasi si kecil.
-   */
-  shortDescription?: string | null;
-  /**
-   * Jelaskan manfaat klinis dan keunggulan tindakan ini secara mendalam untuk calon Bunda.
-   */
-  description: string;
-  /**
-   * Daftar rincian tindakan (misal: Pijat oksitosin, Pijat relaksasi bayi, Totok wajah ibu).
-   */
-  includedItems?:
-    | {
-        item: string;
-        id?: string | null;
-      }[]
-    | null;
-  /**
-   * Unggah foto resmi tindakan bidan (format WebP/JPG/PNG).
-   */
-  image?: (number | null) | Media;
-  /**
-   * Teks pemikat di atas kartu. Contoh: Paling Diminati Bunda, Tradisi Praktis Steril
-   */
-  badge?: string | null;
-  /**
-   * Jika dicentang, paket ini akan diberi bingkai warna aksen dan diprioritaskan di beranda.
-   */
-  recommended?: boolean | null;
-  /**
-   * Alamat URL ramah SEO. Huruf kecil dan strip. Contoh: bundle-duo, baby-newborn
-   */
-  slug: string;
-  /**
-   * Hapus centang untuk menyembunyikan layanan ini sementara tanpa menghapus datanya.
-   */
-  active?: boolean | null;
-  /**
-   * Angka lebih kecil akan tampil lebih awal di katalog (1, 2, 3...).
-   */
-  order?: number | null;
-  /**
-   * Kode identifikasi unik untuk melacak konversi di bot WA. Contoh: KALA-SRV-DUO
-   */
-  refCode: string;
-  /**
-   * Draft pesan yang terisi otomatis di aplikasi WhatsApp pasien. Contoh: Halo Bidan Kala, saya mau reservasi...
-   */
-  message?: string | null;
-  /**
-   * Pengaturan metadata mesin pencari, live Google preview, dan checklist skor SEO.
-   */
-  seo?: {
-    /**
-     * Panjang ideal: 30–60 karakter. Kosongkan untuk otomatis menggunakan isi dari "name".
-     */
-    metaTitle?: string | null;
-    /**
-     * Panjang ideal: 70–160 karakter. Kosongkan untuk otomatis menggunakan isi dari "shortDescription".
-     */
-    metaDescription?: string | null;
-    /**
-     * Satu frasa kata kunci utama target pencarian halaman ini. Contoh: pijat bayi homecare surabaya
-     */
-    focusKeyword?: string | null;
-    /**
-     * Ukuran ideal: 1200×630 pixel. Jika kosong, sistem otomatis memakai foto sampul halaman atau logo resmi.
-     */
-    ogImage?: (number | null) | Media;
-    /**
-     * Biarkan kosong untuk URL otomatis halaman ini. Isi hanya jika konten halaman ini menduplikasi halaman lain.
-     */
-    canonicalUrl?: string | null;
-    /**
-     * ⚠️ Jangan centang kecuali halaman ini landing page iklan yang tidak boleh diindeks Google.
-     */
-    noIndex?: boolean | null;
-    /**
-     * Centang jika pembaruan ini mengubah fakta medis/harga penting agar tanggal lastmod diperbarui untuk Google.
-     */
-    isSubstantiveUpdate?: boolean | null;
-  };
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "service-areas".
- */
-export interface ServiceArea {
-  id: number;
-  /**
-   * Situs pemilik dokumen. Otomatis mengikuti situs aktif saat dibuat.
-   */
-  site: number | Site;
-  /**
-   * Contoh: Surabaya Barat, Waru Sidoarjo, Rungkut & Surabaya Timur
-   */
-  name: string;
-  city: 'Surabaya' | 'Sidoarjo';
-  /**
-   * Tuliskan ulasan spesifik mengenai karakter wilayah, perumahan, dan aksesibilitas bidan. Hindari teks generik agar tidak dianggap thin-content oleh Google.
-   */
-  uniqueDescription: string;
-  /**
-   * Daftar perumahan besar, jalan protokol, atau kecamatan yang tercakup.
-   */
-  landmarks?:
-    | {
-        name: string;
-        id?: string | null;
-      }[]
-    | null;
-  /**
-   * Perkiraan durasi perjalanan tim bidan tiba di kediaman pasien. Contoh: 20–35 Menit
-   */
-  estimatedArrivalMinutes?: string | null;
-  /**
-   * Pilih layanan aktif dari data resmi. Mencegah nama layanan fiktif atau salah ketik.
-   */
-  services?: (number | Service)[] | null;
-  /**
-   * Paket perawatan yang dapat dipanggil ke wilayah ini (fallback jika relasi belum dipilih).
-   */
-  availableServices?:
-    | {
-        serviceName: string;
-        id?: string | null;
-      }[]
-    | null;
-  /**
-   * Huruf kecil dan strip. Contoh: surabaya-barat
-   */
-  slug: string;
-  active?: boolean | null;
-  /**
-   * Pengaturan metadata mesin pencari, live Google preview, dan checklist skor SEO.
-   */
-  seo?: {
-    /**
-     * Panjang ideal: 30–60 karakter. Kosongkan untuk otomatis menggunakan isi dari "name".
-     */
-    metaTitle?: string | null;
-    /**
-     * Panjang ideal: 70–160 karakter. Kosongkan untuk otomatis menggunakan isi dari "uniqueDescription".
-     */
-    metaDescription?: string | null;
-    /**
-     * Satu frasa kata kunci utama target pencarian halaman ini. Contoh: pijat bayi homecare surabaya
-     */
-    focusKeyword?: string | null;
-    /**
-     * Ukuran ideal: 1200×630 pixel. Jika kosong, sistem otomatis memakai foto sampul halaman atau logo resmi.
-     */
-    ogImage?: (number | null) | Media;
-    /**
-     * Biarkan kosong untuk URL otomatis halaman ini. Isi hanya jika konten halaman ini menduplikasi halaman lain.
-     */
-    canonicalUrl?: string | null;
-    /**
-     * ⚠️ Jangan centang kecuali halaman ini landing page iklan yang tidak boleh diindeks Google.
-     */
-    noIndex?: boolean | null;
-    /**
-     * Centang jika pembaruan ini mengubah fakta medis/harga penting agar tanggal lastmod diperbarui untuk Google.
-     */
-    isSubstantiveUpdate?: boolean | null;
-  };
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "midwives".
  */
 export interface Midwife {
@@ -867,13 +486,13 @@ export interface Midwife {
    */
   name: string;
   /**
-   * Contoh: S.Tr.Keb, Bdn
+   * Boleh kosong. Bila kosong, halaman profil /bidan/{slug}/ dan /tim-bidan/ menyembunyikan badge gelar. Contoh: S.Tr.Keb, Bdn
    */
-  title: string;
+  title?: string | null;
   /**
-   * Bukti legalitas nakes resmi Kemenkes untuk membangun otoritas medis (E-E-A-T) di Google dan foreign key bot klinik.
+   * Boleh kosong; bila kosong badge STR disembunyikan di website. Bukti legalitas nakes resmi Kemenkes untuk membangun otoritas medis (E-E-A-T) di Google dan foreign key bot klinik.
    */
-  strNumber: string;
+  strNumber?: string | null;
   /**
    * Unggah foto profil seragam bidan (resolusi tajam, rasio 1:1 atau 3:4).
    */
@@ -892,9 +511,9 @@ export interface Midwife {
       }[]
     | null;
   /**
-   * Komitmen pelayanan hangat tanpa mom-shaming kepada Bunda dan si kecil.
+   * Boleh kosong; bila kosong halaman profil menampilkan biodata yang tersedia saja. Komitmen pelayanan hangat tanpa mom-shaming kepada Bunda dan si kecil.
    */
-  bio: string;
+  bio?: string | null;
   /**
    * Huruf kecil dan strip. Contoh: bidan-annisa
    */
@@ -5741,6 +5360,230 @@ export interface SiteHomeSetting {
       buttonText?: string | null;
     };
   };
+  /**
+   * Kartu promo di sidebar kanan halaman artikel. Bila dimatikan/tidak diisi, halaman artikel memakai banner layanan lama.
+   */
+  articlePromo?: {
+    enabled?: boolean | null;
+    badge?: string | null;
+    title?: string | null;
+    text?: string | null;
+    ctaLabel?: string | null;
+    ctaUrl?: string | null;
+  };
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "services".
+ */
+export interface Service {
+  id: number;
+  /**
+   * Situs pemilik dokumen. Otomatis mengikuti situs aktif saat dibuat.
+   */
+  site: number | Site;
+  /**
+   * Nama paket perawatan homecare. Contoh: Kala Bundle Duo (Mom & Baby Ceria)
+   */
+  name: string;
+  /**
+   * Kelompok usia atau target tindakan. Contoh: 1 Ibu + 1 Bayi, Bayi 0 - 6 Bulan
+   */
+  target: string;
+  /**
+   * Masukkan angka saja tanpa titik/koma. Contoh: 150000
+   */
+  numericPrice: number;
+  /**
+   * Kosongkan untuk auto-format dari angka di samping. Contoh: Rp150.000
+   */
+  price?: string | null;
+  /**
+   * Jika ada promo diskon. Wajib lebih besar dari harga promo. Contoh: Rp190.000
+   */
+  originalPrice?: string | null;
+  /**
+   * Contoh: 100, 80, 40
+   */
+  durationMinutes?: number | null;
+  /**
+   * Otomatis dari menit jika dikosongkan. Contoh: 100 Menit
+   */
+  duration?: string | null;
+  /**
+   * Centang kotak ini jika Anda memang berniat mengubah harga lebih dari 30% dari harga sebelumnya.
+   */
+  confirmLargePriceChange?: boolean | null;
+  /**
+   * Teks ringkas 1-2 kalimat untuk kartu di beranda. Contoh: Perawatan komplit relaksasi pasca-persalinan untuk Bunda dan stimulasi si kecil.
+   */
+  shortDescription?: string | null;
+  /**
+   * Jelaskan manfaat klinis dan keunggulan tindakan ini secara mendalam untuk calon Bunda.
+   */
+  description: string;
+  /**
+   * Daftar rincian tindakan (misal: Pijat oksitosin, Pijat relaksasi bayi, Totok wajah ibu).
+   */
+  includedItems?:
+    | {
+        item: string;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Unggah foto resmi tindakan bidan (format WebP/JPG/PNG).
+   */
+  image?: (number | null) | Media;
+  /**
+   * Teks pemikat di atas kartu. Contoh: Paling Diminati Bunda, Tradisi Praktis Steril
+   */
+  badge?: string | null;
+  /**
+   * Jika dicentang, paket ini akan diberi bingkai warna aksen dan diprioritaskan di beranda.
+   */
+  recommended?: boolean | null;
+  /**
+   * Alamat URL ramah SEO. Huruf kecil dan strip. Contoh: bundle-duo, baby-newborn
+   */
+  slug: string;
+  /**
+   * Hapus centang untuk menyembunyikan layanan ini sementara tanpa menghapus datanya.
+   */
+  active?: boolean | null;
+  /**
+   * Angka lebih kecil akan tampil lebih awal di katalog (1, 2, 3...).
+   */
+  order?: number | null;
+  /**
+   * Kode identifikasi unik untuk melacak konversi di bot WA. Contoh: KALA-SRV-DUO
+   */
+  refCode: string;
+  /**
+   * Draft pesan yang terisi otomatis di aplikasi WhatsApp pasien. Contoh: Halo Bidan Kala, saya mau reservasi...
+   */
+  message?: string | null;
+  /**
+   * Pengaturan metadata mesin pencari, live Google preview, dan checklist skor SEO.
+   */
+  seo?: {
+    /**
+     * Panjang ideal: 30–60 karakter. Kosongkan untuk otomatis menggunakan isi dari "name".
+     */
+    metaTitle?: string | null;
+    /**
+     * Panjang ideal: 70–160 karakter. Kosongkan untuk otomatis menggunakan isi dari "shortDescription".
+     */
+    metaDescription?: string | null;
+    /**
+     * Satu frasa kata kunci utama target pencarian halaman ini. Contoh: pijat bayi homecare surabaya
+     */
+    focusKeyword?: string | null;
+    /**
+     * Ukuran ideal: 1200×630 pixel. Jika kosong, sistem otomatis memakai foto sampul halaman atau logo resmi.
+     */
+    ogImage?: (number | null) | Media;
+    /**
+     * Biarkan kosong untuk URL otomatis halaman ini. Isi hanya jika konten halaman ini menduplikasi halaman lain.
+     */
+    canonicalUrl?: string | null;
+    /**
+     * ⚠️ Jangan centang kecuali halaman ini landing page iklan yang tidak boleh diindeks Google.
+     */
+    noIndex?: boolean | null;
+    /**
+     * Centang jika pembaruan ini mengubah fakta medis/harga penting agar tanggal lastmod diperbarui untuk Google.
+     */
+    isSubstantiveUpdate?: boolean | null;
+  };
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "service-areas".
+ */
+export interface ServiceArea {
+  id: number;
+  /**
+   * Situs pemilik dokumen. Otomatis mengikuti situs aktif saat dibuat.
+   */
+  site: number | Site;
+  /**
+   * Contoh: Surabaya Barat, Waru Sidoarjo, Rungkut & Surabaya Timur
+   */
+  name: string;
+  city: 'Surabaya' | 'Sidoarjo';
+  /**
+   * Tuliskan ulasan spesifik mengenai karakter wilayah, perumahan, dan aksesibilitas bidan. Hindari teks generik agar tidak dianggap thin-content oleh Google.
+   */
+  uniqueDescription: string;
+  /**
+   * Daftar perumahan besar, jalan protokol, atau kecamatan yang tercakup.
+   */
+  landmarks?:
+    | {
+        name: string;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Perkiraan durasi perjalanan tim bidan tiba di kediaman pasien. Contoh: 20–35 Menit
+   */
+  estimatedArrivalMinutes?: string | null;
+  /**
+   * Pilih layanan aktif dari data resmi. Mencegah nama layanan fiktif atau salah ketik.
+   */
+  services?: (number | Service)[] | null;
+  /**
+   * Paket perawatan yang dapat dipanggil ke wilayah ini (fallback jika relasi belum dipilih).
+   */
+  availableServices?:
+    | {
+        serviceName: string;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Huruf kecil dan strip. Contoh: surabaya-barat
+   */
+  slug: string;
+  active?: boolean | null;
+  /**
+   * Pengaturan metadata mesin pencari, live Google preview, dan checklist skor SEO.
+   */
+  seo?: {
+    /**
+     * Panjang ideal: 30–60 karakter. Kosongkan untuk otomatis menggunakan isi dari "name".
+     */
+    metaTitle?: string | null;
+    /**
+     * Panjang ideal: 70–160 karakter. Kosongkan untuk otomatis menggunakan isi dari "uniqueDescription".
+     */
+    metaDescription?: string | null;
+    /**
+     * Satu frasa kata kunci utama target pencarian halaman ini. Contoh: pijat bayi homecare surabaya
+     */
+    focusKeyword?: string | null;
+    /**
+     * Ukuran ideal: 1200×630 pixel. Jika kosong, sistem otomatis memakai foto sampul halaman atau logo resmi.
+     */
+    ogImage?: (number | null) | Media;
+    /**
+     * Biarkan kosong untuk URL otomatis halaman ini. Isi hanya jika konten halaman ini menduplikasi halaman lain.
+     */
+    canonicalUrl?: string | null;
+    /**
+     * ⚠️ Jangan centang kecuali halaman ini landing page iklan yang tidak boleh diindeks Google.
+     */
+    noIndex?: boolean | null;
+    /**
+     * Centang jika pembaruan ini mengubah fakta medis/harga penting agar tanggal lastmod diperbarui untuk Google.
+     */
+    isSubstantiveUpdate?: boolean | null;
+  };
   updatedAt: string;
   createdAt: string;
 }
@@ -5934,83 +5777,59 @@ export interface HelpCenter {
   createdAt: string;
 }
 /**
- * Data RSVP tamu. Hanya dapat dibuat melalui endpoint internal undangan (Fase 4). Penghapusan bersifat permanen (hard delete).
+ * Alamat email yang mendaftar lewat kartu newsletter di halaman artikel, beserta persetujuannya.
  *
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "invitation-rsvps".
+ * via the `definition` "newsletter-subscribers".
  */
-export interface InvitationRsvp {
+export interface NewsletterSubscriber {
   id: number;
-  invitation: number | Invitation;
+  email: string;
   /**
-   * Nama pengisi RSVP (bukan nama dari segmen URL). Maksimal 80 karakter.
+   * Wajib true. Formulir publik tidak dapat menyimpan tanpa persetujuan ini.
    */
-  guestName: string;
-  attendance: 'hadir' | 'tidak_hadir';
+  consent: boolean;
   /**
-   * Opsional. Maksimal 500 karakter, teks polos (tanpa HTML).
+   * Asal pendaftaran, misalnya "blog" atau slug artikel.
    */
-  message?: string | null;
-  /**
-   * Diisi server saat tamu mencentang persetujuan privasi.
-   */
-  consentAt: string;
+  source?: string | null;
   updatedAt: string;
   createdAt: string;
 }
 /**
- * Slug undangan yang pernah publish dan sudah dihapus. Mengunci slug permanen dan membuat URL lama mengembalikan 410. Tidak berisi data pribadi.
- *
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "invitation-tombstones".
+ * via the `definition` "users".
  */
-export interface InvitationTombstone {
+export interface User {
   id: number;
+  name: string;
   /**
-   * Slug yang dikunci permanen. Tidak boleh dipakai untuk undangan baru.
+   * Menentukan menu apa saja yang dapat dilihat dan diedit oleh pengguna ini di dashboard.
    */
-  customerSlug: string;
-  purgedAt: string;
-  reason: 'expired' | 'deleted_admin';
+  role: 'superadmin' | 'operator' | 'author' | 'seo' | 'midwife_coordinator' | 'marketing' | 'automation';
   updatedAt: string;
   createdAt: string;
-}
-/**
- * Catatan operasional undangan (create, regenerate token, ubah tanggal, publish, hapus/purge). Tanpa token asli dan tanpa data pribadi tamu.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "invitation-audit-logs".
- */
-export interface InvitationAuditLog {
-  id: number;
-  /**
-   * Disimpan sebagai teks tanpa FK agar audit tetap ada setelah undangan dihapus.
-   */
-  invitationId: string;
-  invitationSlug?: string | null;
-  actorType: 'admin' | 'customer' | 'system';
-  /**
-   * ID user admin bila aktor adalah admin; kosong untuk pelanggan/sistem.
-   */
-  actorId?: string | null;
-  /**
-   * Contoh: create, regenerate_token, date_changed, publish, delete, purge.
-   */
-  action: string;
-  /**
-   * Hanya tanggal lama/baru, status, jumlah hapus. Tanpa token/isi ucapan tamu.
-   */
-  meta?:
+  enableAPIKey?: boolean | null;
+  apiKey?: string | null;
+  apiKeyIndex?: string | null;
+  hasAPIKey?: boolean | null;
+  email: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?:
     | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
+        id: string;
+        createdAt?: string | null;
+        expiresAt: string;
+      }[]
     | null;
-  updatedAt: string;
-  createdAt: string;
+  password?: string | null;
+  collection: 'users';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -6189,24 +6008,12 @@ export interface PayloadLockedDocument {
         value: number | HelpCenter;
       } | null)
     | ({
+        relationTo: 'newsletter-subscribers';
+        value: number | NewsletterSubscriber;
+      } | null)
+    | ({
         relationTo: 'users';
         value: number | User;
-      } | null)
-    | ({
-        relationTo: 'invitations';
-        value: number | Invitation;
-      } | null)
-    | ({
-        relationTo: 'invitation-rsvps';
-        value: number | InvitationRsvp;
-      } | null)
-    | ({
-        relationTo: 'invitation-tombstones';
-        value: number | InvitationTombstone;
-      } | null)
-    | ({
-        relationTo: 'invitation-audit-logs';
-        value: number | InvitationAuditLog;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -6258,8 +6065,11 @@ export interface ArticlesSelect<T extends boolean = true> {
   title?: T;
   content?: T;
   description?: T;
+  quickSummary?: T;
+  tags?: T;
   heroImage?: T;
   heroImageAlt?: T;
+  heroImageUrlFallback?: T;
   seo?:
     | T
     | {
@@ -6271,35 +6081,16 @@ export interface ArticlesSelect<T extends boolean = true> {
         noIndex?: T;
         isSubstantiveUpdate?: T;
       };
-  internalLinking?:
-    | T
-    | {
-        isPillarArticle?: T;
-        parentPillar?: T;
-        relatedServices?: T;
-        relatedArticles?: T;
-        relatedAreas?: T;
-      };
-  authorMidwife?: T;
+  keywords?: T;
   author?: T;
+  authorMidwife?: T;
   authorTitle?: T;
-  reviewedByMidwife?: T;
-  medicalReviewer?: T;
-  reviewedAt?: T;
-  reviewNotes?: T;
-  heroImageUrlFallback?: T;
-  keywords?:
-    | T
-    | {
-        keyword?: T;
-        id?: T;
-      };
-  pubDate?: T;
-  updatedDate?: T;
   site?: T;
   slug?: T;
-  fullSlug?: T;
   category?: T;
+  pubDate?: T;
+  updatedDate?: T;
+  isSticky?: T;
   showInLoyaltyGuidance?: T;
   minAgeMonths?: T;
   maxAgeMonths?: T;
@@ -6345,12 +6136,12 @@ export interface ArticlesSelect<T extends boolean = true> {
  * via the `definition` "media_select".
  */
 export interface MediaSelect<T extends boolean = true> {
-  invitation?: T;
   site?: T;
   alt?: T;
   folder?: T;
   tags?: T;
   caption?: T;
+  description?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;
@@ -7609,6 +7400,16 @@ export interface SiteHomeSettingsSelect<T extends boolean = true> {
               subheadline?: T;
               buttonText?: T;
             };
+      };
+  articlePromo?:
+    | T
+    | {
+        enabled?: T;
+        badge?: T;
+        title?: T;
+        text?: T;
+        ctaLabel?: T;
+        ctaUrl?: T;
       };
   updatedAt?: T;
   createdAt?: T;
@@ -10008,6 +9809,17 @@ export interface HelpCenterSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "newsletter-subscribers_select".
+ */
+export interface NewsletterSubscribersSelect<T extends boolean = true> {
+  email?: T;
+  consent?: T;
+  source?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
@@ -10034,73 +9846,6 @@ export interface UsersSelect<T extends boolean = true> {
         createdAt?: T;
         expiresAt?: T;
       };
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "invitations_select".
- */
-export interface InvitationsSelect<T extends boolean = true> {
-  customerName?: T;
-  customerSlug?: T;
-  editTokenHash?: T;
-  status?: T;
-  templateId?: T;
-  eventTitle?: T;
-  celebratedName?: T;
-  eventDate?: T;
-  eventTime?: T;
-  locationName?: T;
-  mapsUrl?: T;
-  openingText?: T;
-  greetingText?: T;
-  closingText?: T;
-  photos?: T;
-  publishedAt?: T;
-  purgeAt?: T;
-  draftExpiresAt?: T;
-  viewCount?: T;
-  ctaClickCount?: T;
-  createdBy?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "invitation-rsvps_select".
- */
-export interface InvitationRsvpsSelect<T extends boolean = true> {
-  invitation?: T;
-  guestName?: T;
-  attendance?: T;
-  message?: T;
-  consentAt?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "invitation-tombstones_select".
- */
-export interface InvitationTombstonesSelect<T extends boolean = true> {
-  customerSlug?: T;
-  purgedAt?: T;
-  reason?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "invitation-audit-logs_select".
- */
-export interface InvitationAuditLogsSelect<T extends boolean = true> {
-  invitationId?: T;
-  invitationSlug?: T;
-  actorType?: T;
-  actorId?: T;
-  action?: T;
-  meta?: T;
-  updatedAt?: T;
-  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -10479,6 +10224,27 @@ export interface TaskSchedulePublish {
     } | null;
   };
   output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "FaqLexicalBlock".
+ */
+export interface FaqLexicalBlock {
+  /**
+   * Tampil sebagai sub-heading (H2) di halaman artikel mengikuti isi. Ubah sesuai topik, mis. "FAQ Seputar Pijat Oksitosin".
+   */
+  title?: string | null;
+  /**
+   * Tambahkan pasangan pertanyaan dan jawaban. Jawaban singkat 1–3 kalimat.
+   */
+  items: {
+    question: string;
+    answer: string;
+    id?: string | null;
+  }[];
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'faq';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

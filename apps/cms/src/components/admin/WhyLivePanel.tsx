@@ -2,6 +2,8 @@ import React from 'react'
 import configPromise from '@payload-config'
 import { getPayload } from 'payload'
 import { getDeployStatus } from '../../utilities/triggerDeployHook'
+import { getPendingScheduledEvents } from '../../utilities/scheduledPublish'
+import { deriveScheduleDisplay } from '../../lib/scheduleDisplay'
 
 interface WhyLivePanelProps {
   data?: any
@@ -16,8 +18,25 @@ interface WhyLivePanelProps {
  */
 export async function WhyLivePanel(props?: WhyLivePanelProps) {
   const doc = props?.doc || props?.data || {}
-  const status = doc?._status === 'published' ? 'Tayang (Published)' : 'Draf (Belum Tayang)'
   const isPublished = doc?._status === 'published'
+
+  const collectionSlug = props?.collectionSlug
+  let payload: any = props?.payload
+  let pendingEvent = null as Awaited<ReturnType<typeof getPendingScheduledEvents>>[number] | null
+  if (doc?.id && (collectionSlug === 'articles' || collectionSlug === 'pages')) {
+    try {
+      payload = payload || (await getPayload({ config: configPromise }))
+      const events = await getPendingScheduledEvents(payload, {
+        collection: collectionSlug,
+        docIds: [doc.id],
+      })
+      pendingEvent = events[0] || null
+    } catch {
+      pendingEvent = null
+    }
+  }
+
+  const display = deriveScheduleDisplay({ isPublished, event: pendingEvent })
 
   let siteLabel = 'Belum dipilih'
   const rawSite = doc?.site
@@ -25,7 +44,7 @@ export async function WhyLivePanel(props?: WhyLivePanelProps) {
 
   let lastDeployLabel = 'Belum ada catatan deploy'
   try {
-    const payload = props?.payload || (await getPayload({ config: configPromise }))
+    payload = payload || (await getPayload({ config: configPromise }))
     if (rawSite && typeof rawSite === 'object' && rawSite.name) {
       siteLabel = `${rawSite.name} (${rawSite.slug || rawSite.id})`
     } else if (siteId) {
@@ -68,10 +87,14 @@ export async function WhyLivePanel(props?: WhyLivePanelProps) {
   }
 
   const reasons: string[] = []
-  if (!isPublished) reasons.push('Status masih Draf (tekan Publish untuk menayangkan)')
+  if (!isPublished && pendingEvent?.type !== 'publish')
+    reasons.push('Status masih Draf (tekan Publish untuk menayangkan)')
+  if (pendingEvent) {
+    reasons.push(`${pendingEvent.type === 'publish' ? 'Dijadwalkan terbit' : 'Dijadwalkan turun'}: ${display.detail}`)
+  }
   if (!siteId) reasons.push('Situs belum dipilih')
-  if (props?.collectionSlug === 'articles' && !doc?.medicalReviewer) {
-    reasons.push('Peninjau medis belum diisi')
+  if (props?.collectionSlug === 'articles' && !doc?.author) {
+    reasons.push('Penulis belum diisi')
   }
 
   return (
@@ -80,23 +103,23 @@ export async function WhyLivePanel(props?: WhyLivePanelProps) {
         marginTop: 12,
         padding: '12px 14px',
         borderRadius: 8,
-        border: `1px solid ${isPublished && siteId ? '#bbf7d0' : '#e2e8f0'}`,
-        background: '#f8fafc',
+        border: `1px solid ${isPublished && siteId ? 'var(--kala-success-border)' : 'var(--theme-elevation-150)'}`,
+        background: 'var(--theme-elevation-50)',
         fontSize: 12,
-        color: '#0f172a',
+        color: 'var(--theme-text)',
       }}
     >
       <div style={{ fontWeight: 700, marginBottom: 6 }}>Kenapa (tidak) tayang?</div>
       <div style={{ display: 'grid', gap: 4 }}>
         <div>
-          Status: <strong style={{ color: isPublished ? '#15803d' : '#b45309' }}>{status}</strong>
+          Status: <strong style={{ color: display.isScheduled ? 'var(--kala-warning-text)' : isPublished ? 'var(--kala-success-text)' : undefined }}>{display.label}{display.detail ? ` — ${display.detail}` : ''}</strong>
         </div>
         <div>
           Situs: <strong>{siteLabel}</strong>
         </div>
         {props?.collectionSlug === 'articles' && (
           <div>
-            Reviewer: <strong>{doc?.medicalReviewer || 'Belum diisi'}</strong>
+            Penulis: <strong>{doc?.author || 'Belum diisi'}</strong>
           </div>
         )}
         <div>
@@ -104,7 +127,7 @@ export async function WhyLivePanel(props?: WhyLivePanelProps) {
         </div>
       </div>
       {reasons.length > 0 && (
-        <ul style={{ margin: '8px 0 0', paddingLeft: 16, color: '#b45309', fontSize: 11 }}>
+        <ul style={{ margin: '8px 0 0', paddingLeft: 16, color: 'var(--kala-warning-text)', fontSize: 11 }}>
           {reasons.map((r) => (
             <li key={r}>{r}</li>
           ))}

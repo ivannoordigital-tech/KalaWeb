@@ -1,4 +1,4 @@
-import type { CollectionConfig } from 'payload'
+﻿import type { CollectionConfig } from 'payload'
 import { triggerCloudflareDeploy } from '../utilities/triggerDeployHook'
 import { canManageTestimonials, getUserRole } from '../access/roles'
 import { siteField } from '../fields/siteField'
@@ -146,9 +146,9 @@ export const Testimonials: CollectionConfig = {
       name: 'permissionGranted',
       type: 'checkbox',
       defaultValue: false,
-      label: 'Sudah Memperoleh Izin Publikasi Resmi dari Pasien (Etika Medis)',
+      label: 'Izin Publikasi',
       admin: {
-        description: 'Wajib dicentang sebelum testimoni boleh tampil di website. Biarkan kosong selama izin pasien belum terverifikasi.',
+        description: 'Wajib dicentang sebelum testimoni boleh tampil di website. Pastikan izin publikasi dari pasien/Bunda sudah tercatat dengan jelas (etika medis). Biarkan kosong bila izin belum terverifikasi.',
       },
     },
     // MED-006: Catatan Verifikasi Persetujuan Medis (Patient Consent Audit)
@@ -180,7 +180,7 @@ export const Testimonials: CollectionConfig = {
       name: 'externalRef',
       type: 'text',
       unique: false,
-      label: 'ID Referensi Eksternal (Bot / Booking ID)',
+      label: 'ID Booking',
       admin: {
         position: 'sidebar',
         description: 'ID unik dari booking bot WA (contoh: booking-20261023-001) untuk mencegah duplikasi webhook (idempotency).',
@@ -216,3 +216,4 @@ export const Testimonials: CollectionConfig = {
     },
   ],
 }
+

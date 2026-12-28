@@ -18,6 +18,8 @@ import {
   Eye,
   PenLine,
 } from 'lucide-react';
+import { ScheduleBadge } from '../ScheduleBadge';
+import type { ScheduledEvent } from '../../../lib/scheduleDisplay';
 import { SectionTree } from './SectionTree';
 import { SectionSettings } from './SectionSettings';
 import { AddSectionMenu } from './AddSectionMenu';
@@ -119,6 +121,35 @@ export const BuilderField: React.FC = () => {
   const title = (useFormFields(([fields]) => fields?.title?.value) as string) || 'Halaman Baru';
   const slug = (useFormFields(([fields]) => fields?.slug?.value) as string) || '';
   const status = (useFormFields(([fields]) => fields?._status?.value) as string) || 'draft';
+  const [pendingEvent, setPendingEvent] = useState<ScheduledEvent | null>(null);
+
+  useEffect(() => {
+    const docId = (docInfo as any)?.id
+    if (docId === null || docId === undefined || docId === '') {
+      setPendingEvent(null)
+      return
+    }
+    const controller = new AbortController()
+    const load = async () => {
+      try {
+        const res = await fetch(
+          `/api/schedule-status?collection=pages&ids=${encodeURIComponent(String(docId))}`,
+          { credentials: 'include', signal: controller.signal },
+        )
+        if (!res.ok) {
+          if (!controller.signal.aborted) setPendingEvent(null)
+          return
+        }
+        const json: any = await res.json().catch(() => null)
+        const events: ScheduledEvent[] = Array.isArray(json?.events) ? json.events : []
+        if (!controller.signal.aborted) setPendingEvent(events[0] || null)
+      } catch {
+        if (!controller.signal.aborted) setPendingEvent(null)
+      }
+    }
+    void load()
+    return () => controller.abort()
+  }, [(docInfo as any)?.id, status, lastSavedAt]);
 
   const layout: LayoutBlock[] = useMemo(() => {
     return Array.isArray(rawLayout) ? (rawLayout as LayoutBlock[]) : [];
@@ -353,7 +384,7 @@ export const BuilderField: React.FC = () => {
         }}
       >
         {/* Narrow screen advisory banner */}
-        <div className="md:hidden bg-amber-500/10 border-b border-amber-500/30 px-3 py-1.5 text-[11px] text-amber-200 text-center shrink-0">
+        <div className="md:hidden bg-amber-500/10 border-b border-amber-500/30 px-3 py-1.5 text-xs text-amber-200 text-center shrink-0">
           Layar sempit terdeteksi. Disarankan memakai laptop/desktop untuk pengalaman menyusun visual yang optimal.
         </div>
 
@@ -371,17 +402,9 @@ export const BuilderField: React.FC = () => {
               {title}
             </h1>
 
-            <span
-              className={`text-[11px] px-2 py-0.5 rounded font-mono font-semibold uppercase shrink-0 ${
-                status === 'published'
-                  ? 'bg-emerald-950 text-emerald-400 border border-emerald-800'
-                  : 'bg-slate-800 text-amber-400 border border-slate-700'
-              }`}
-            >
-              {status === 'published' ? 'Terbit' : 'Draf'}
-            </span>
+            <ScheduleBadge isPublished={status === 'published'} event={pendingEvent} showDetail />
 
-            <span className="hidden lg:inline text-[11px] text-slate-400" aria-live="polite">
+            <span className="hidden lg:inline text-xs text-slate-400" aria-live="polite">
               {isSaving
                 ? saveIntent === 'publish'
                   ? 'Menerbitkan…'
@@ -404,10 +427,10 @@ export const BuilderField: React.FC = () => {
               onClick={() => setShowHelp(true)}
               title="Panduan singkat builder"
               aria-label="Buka panduan singkat builder"
-              className="flex items-center gap-1 p-1.5 text-slate-300 hover:text-white hover:bg-slate-800 rounded transition-colors cursor-pointer"
+              className="flex items-center gap-1 p-1.5 min-h-[28px] min-w-[28px] text-slate-300 hover:text-white hover:bg-slate-800 rounded transition-colors cursor-pointer"
             >
               <HelpCircle size={16} />
-              <span className="hidden lg:inline text-[11px] font-semibold">Panduan</span>
+              <span className="hidden lg:inline text-xs font-semibold">Panduan</span>
             </button>
 
             <div className="h-4 w-px bg-slate-700 mx-1" aria-hidden="true" />
@@ -455,7 +478,7 @@ export const BuilderField: React.FC = () => {
 
             {canPublish && (
               <>
-                <span className="hidden xl:inline text-[10px] text-slate-400 whitespace-nowrap" aria-hidden="true">
+                <span className="hidden xl:inline text-xs text-slate-400 whitespace-nowrap" aria-hidden="true">
                   Terbitkan = langsung tayang
                 </span>
                 <button
@@ -503,13 +526,13 @@ export const BuilderField: React.FC = () => {
             role="tab"
             aria-selected={mobileView === 'editor'}
             onClick={() => setMobileView('editor')}
-            className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-md text-[11px] font-bold transition-colors ${
+            className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-md text-xs font-bold transition-colors ${
               mobileView === 'editor'
                 ? 'bg-white text-slate-900 shadow-sm'
                 : 'text-slate-300 hover:bg-slate-700'
             }`}
           >
-            <PenLine size={13} />
+            <PenLine size={14} />
             Editor
           </button>
           <button
@@ -517,13 +540,13 @@ export const BuilderField: React.FC = () => {
             role="tab"
             aria-selected={mobileView === 'preview'}
             onClick={() => setMobileView('preview')}
-            className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-md text-[11px] font-bold transition-colors ${
+            className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-md text-xs font-bold transition-colors ${
               mobileView === 'preview'
                 ? 'bg-white text-slate-900 shadow-sm'
                 : 'text-slate-300 hover:bg-slate-700'
             }`}
           >
-            <Eye size={13} />
+            <Eye size={14} />
             Pratinjau
           </button>
         </div>
@@ -667,14 +690,14 @@ export const BuilderField: React.FC = () => {
               className="w-full max-w-sm rounded-xl bg-white p-5 shadow-2xl"
             >
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-teal-700">
+                <span className="text-xs font-bold uppercase tracking-wider text-teal-700">
                   Panduan {onboardingStep + 1} dari {ONBOARDING_STEPS.length}
                 </span>
                 <button
                   type="button"
                   onClick={dismissOnboarding}
                   aria-label="Tutup panduan"
-                  className="p-1 text-slate-400 hover:text-slate-700 rounded transition-colors"
+                  className="p-1 min-h-[28px] min-w-[28px] inline-flex items-center justify-center text-slate-400 hover:text-slate-700 rounded transition-colors"
                 >
                   <X size={16} />
                 </button>
@@ -727,7 +750,7 @@ export const BuilderField: React.FC = () => {
               <button
                 type="button"
                 onClick={dismissOnboarding}
-                className="mt-2 w-full text-[10px] text-slate-500 hover:text-slate-700 underline"
+                className="mt-2 w-full text-xs text-slate-500 hover:text-slate-700 underline"
               >
                 Jangan tampilkan lagi
               </button>
@@ -788,7 +811,7 @@ export const BuilderField: React.FC = () => {
                   Batal
                 </button>
               </div>
-              <p className="mt-2 text-[10px] text-slate-500 text-center">
+              <p className="mt-2 text-xs text-slate-500 text-center">
                 Ingin cek dulu? Klik Batal, lalu <em>Simpan Draf</em> untuk melihat pratinjau.
               </p>
             </div>
@@ -816,7 +839,7 @@ export const BuilderField: React.FC = () => {
                   <h2 id="kala-help-title" className="text-base font-bold text-slate-900 m-0">
                     Panduan singkat
                   </h2>
-                  <p className="mt-1 text-[11px] text-slate-500">
+                  <p className="mt-1 text-xs text-slate-500">
                     Enam langkah menyusun halaman tanpa bantuan teknis.
                   </p>
                 </div>
@@ -824,7 +847,7 @@ export const BuilderField: React.FC = () => {
                   type="button"
                   onClick={() => setShowHelp(false)}
                   aria-label="Tutup panduan"
-                  className="p-1 text-slate-400 hover:text-slate-700 rounded transition-colors"
+                  className="p-1 min-h-[28px] min-w-[28px] inline-flex items-center justify-center text-slate-400 hover:text-slate-700 rounded transition-colors"
                 >
                   <X size={16} />
                 </button>
@@ -840,7 +863,7 @@ export const BuilderField: React.FC = () => {
                   ['Terbitkan', 'Jika sudah yakin, klik “Terbitkan”. Halaman langsung tampil di website.'],
                 ].map(([stepTitle, stepDesc], index) => (
                   <li key={stepTitle} className="flex gap-2.5">
-                    <span className="shrink-0 w-5 h-5 rounded-full bg-teal-100 text-teal-800 text-[10px] font-bold flex items-center justify-center">
+                    <span className="shrink-0 w-5 h-5 rounded-full bg-teal-100 text-teal-800 text-xs font-bold flex items-center justify-center">
                       {index + 1}
                     </span>
                     <span>
@@ -851,7 +874,7 @@ export const BuilderField: React.FC = () => {
                 ))}
               </ol>
 
-              <div className="mt-5 rounded-lg bg-slate-50 border border-slate-200 p-3 text-[11px] text-slate-600 leading-relaxed">
+              <div className="mt-5 rounded-lg bg-slate-50 border border-slate-200 p-3 text-[13px] text-slate-600 leading-relaxed">
                 <strong className="text-slate-800">Tips:</strong> preview hanya diperbarui setelah
                 draf disimpan. Gunakan tombol Undo (Ctrl+Z) jika salah menambah atau menghapus bagian.
               </div>

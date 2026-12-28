@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useEffect, useState } from 'react';
 import {
@@ -19,6 +19,7 @@ import { Pencil, Plus } from 'lucide-react';
 import { SortableSection } from './SortableSection';
 import { builderRegistry } from '../../../blocks/registry';
 import type { LayoutBlock } from './useBuilderLayout';
+import { ConfirmDialog } from '../ConfirmDialog';
 
 interface SectionTreeProps {
   layout: LayoutBlock[];
@@ -46,6 +47,7 @@ export const SectionTree: React.FC<SectionTreeProps> = ({
   onSelectNested,
 }) => {
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; label: string } | null>(null);
 
   // Bagian yang dipilih otomatis dibuka agar isi kolomnya terlihat.
   useEffect(() => {
@@ -96,7 +98,7 @@ export const SectionTree: React.FC<SectionTreeProps> = ({
         {layout.length === 0 ? (
           <div className="text-center py-12 px-4 text-slate-400">
             <p className="text-xs">Belum ada bagian di halaman ini.</p>
-            <p className="text-[11px] mt-1">Klik tombol di atas untuk menambahkan bagian.</p>
+            <p className="text-xs mt-1">Klik tombol di atas untuk menambahkan bagian.</p>
           </div>
         ) : (
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
@@ -135,20 +137,18 @@ export const SectionTree: React.FC<SectionTreeProps> = ({
                     onDelete={(e) => {
                       e.stopPropagation();
                       const label = builderRegistry[block.blockType]?.label || 'bagian ini';
-                      if (confirm(`Hapus ${label}?`)) {
-                        onDelete(blockId);
-                      }
+                      setPendingDelete({ id: blockId, label });
                     }}
                   >
                     {columns.map((column, columnIndex) => {
                       const content: any[] = Array.isArray(column.content) ? column.content : [];
                       return (
                         <div key={columnIndex}>
-                          <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400 px-1 py-0.5">
+                          <p className="text-xs font-bold uppercase tracking-wider text-slate-400 px-1 py-0.5">
                             Kolom {columnIndex + 1}
                           </p>
                           {content.length === 0 ? (
-                            <p className="text-[10px] italic text-slate-400 px-1">Kosong</p>
+                            <p className="text-xs italic text-slate-400 px-1">Kosong</p>
                           ) : (
                             content.map((nested, nestedIndex) => {
                               const isActive =
@@ -164,13 +164,13 @@ export const SectionTree: React.FC<SectionTreeProps> = ({
                                     onSelectNested?.(blockId, columnIndex, nestedIndex);
                                   }}
                                   title="Edit isi kolom"
-                                  className={`w-full flex items-center gap-1.5 px-1.5 py-1 rounded text-left text-[11px] transition-colors ${
+                                  className={`w-full flex items-center gap-1.5 px-1.5 py-1 rounded text-left text-xs transition-colors ${
                                     isActive
                                       ? 'bg-teal-100 text-teal-900 font-semibold'
                                       : 'text-slate-600 hover:bg-slate-100'
                                   }`}
                                 >
-                                  <Pencil size={10} className="shrink-0 text-slate-400" aria-hidden="true" />
+                                  <Pencil size={14} className="shrink-0 text-slate-400" aria-hidden="true" />
                                   <span className="truncate">
                                     {builderRegistry[nested.blockType]?.label || nested.blockType}
                                   </span>
@@ -187,6 +187,22 @@ export const SectionTree: React.FC<SectionTreeProps> = ({
             </SortableContext>
           </DndContext>
         )}
+      </div>
+
+      <div onClick={(e) => e.stopPropagation()}>
+        <ConfirmDialog
+          open={pendingDelete !== null}
+          title="Hapus Bagian"
+          description={pendingDelete ? `Bagian "${pendingDelete.label}" akan dihapus dari layout.` : undefined}
+          confirmLabel="Hapus"
+          cancelLabel="Batal"
+          variant="danger"
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={() => {
+            if (pendingDelete) onDelete(pendingDelete.id);
+            setPendingDelete(null);
+          }}
+        />
       </div>
     </div>
   );

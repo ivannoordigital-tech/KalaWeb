@@ -9,6 +9,8 @@ import WhatsAppButton from '../components/WhatsAppButton.astro';
 import BlockRenderer from '../components/blocks/BlockRenderer.astro';
 import { fetchSiteSettings, fetchPayloadFAQs, fetchHomepagePage, mediaUrl } from '../lib/payload';
 import { getSiteConfig } from '../lib/site';
+import { buildHomeGraph, collectFaqsFromLayout } from '../lib/structured-data';
+import { pageHref } from '../lib/url';
 import { siteConfig } from '../config/site';
 
 // MULTI-SITE-002 & SITE-CONTEXT-003: homepage mengikuti site yang sedang dibangun.
@@ -56,6 +58,17 @@ const faqs = cmsFaqs.length > 0
         : []),
     ]
   : siteConfig.faqs;
+
+// FAQPage beranda hanya dari FAQ yang benar-benar dirender di halaman.
+const renderedHomeFaqs = useBuilderHomepage ? collectFaqsFromLayout(homepageBlocks) : faqs;
+const homeGraph = buildHomeGraph({
+  site,
+  settings: cmsSettings,
+  canonical: homepageCanonical,
+  title: homepageTitle,
+  description: homepageDescription,
+  faqs: renderedHomeFaqs,
+});
 
 const defaultPainPoints = [
   {
@@ -159,7 +172,7 @@ const promotion = {
   canonical={homepageCanonical}
   image={homepageOgImage}
   noindex={cmsHomepage?.seo?.noIndex || false}
-  schemaType="home"
+  structuredData={homeGraph}
 >
   {useBuilderHomepage ? (
     <div class="w-full">
@@ -360,7 +373,7 @@ const promotion = {
 
       <div class="faq space-y-3">
         {faqs.map((faq, index) => (
-          <details class="group rounded-2xl border border-[#F6DCCD] bg-[#FFF9F4]" open={index === 0}>
+          <details data-faq-item class="group rounded-2xl border border-[#F6DCCD] bg-[#FFF9F4]" open={index === 0}>
             <summary class="flex cursor-pointer items-center justify-between gap-4 px-5 py-4 font-bold text-[#4B2E22]">
               <span>{faq.question}</span>
             </summary>
@@ -390,7 +403,7 @@ const promotion = {
             phone={siteSettings.whatsappNumber}
           />
           <a
-            href="/layanan"
+            href={pageHref('/layanan')}
             class="inline-flex w-full sm:w-auto items-center justify-center rounded-xl border border-white/40 px-6 py-3.5 text-sm font-bold text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5C24E] focus-visible:ring-offset-2 focus-visible:ring-offset-[#A8431F]"
           >
             Lihat Pilihan Treatment

@@ -13,7 +13,6 @@ keywords:
   - "bayi kolik menangis terus"
   - "pijat kolik bayi ILU"
   - "bayi kembung malam hari"
-medicalReviewer: "Bidan Dwi Rahmawati, S.Tr.Keb (STR: STR-KEMENKES-3515-2021-04561)"
 draft: false
 ---
 
@@ -75,7 +74,7 @@ Saat Bunda kelelahan dan cemas, kehadiran tenaga kesehatan terlatih di rumah dap
 
 Selain membantu merelaksasi tubuh bayi dengan teknik higienis, bidan Kala akan meluangkan sesi ngobrol hangat untuk mengevaluasi pelekatan menyusui (*latch on*) agar bayi tidak menelan terlalu banyak udara (*aerophagia*), serta mengajarkan teknik stimulasi mandiri yang aman untuk Bunda dan Ayah di rumah.
 
-Bagi Bunda yang sedang mencari rujukan terapis medis tepercaya, silakan baca panduan lengkap kami di artikel [Panduan Memilih Pijat Bayi Homecare di Surabaya](/blog/panduan-memilih-pijat-bayi-homecare-surabaya).
+Bagi Bunda yang sedang mencari rujukan terapis medis tepercaya, silakan baca panduan lengkap kami di artikel [Panduan Memilih Pijat Bayi Homecare di Surabaya](/blog/panduan-memilih-pijat-bayi-homecare-surabaya/).
 
 ---
 

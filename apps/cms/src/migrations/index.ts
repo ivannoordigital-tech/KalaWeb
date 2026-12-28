@@ -11,6 +11,13 @@ import * as migration_20261202_140000_add_site_home_settings from './20261202_14
 import * as migration_20261209_095000_add_article_full_slug from './20261209_095000_add_article_full_slug';
 import * as migration_20261209_144500_add_article_loyalty_guidance from './20261209_144500_add_article_loyalty_guidance';
 import * as migration_20261210_090000_pages_template_model from './20261210_090000_pages_template_model';
+import * as migration_20261211_120000_article_tags_summary_promo_subscribers from './20261211_120000_article_tags_summary_promo_subscribers';
+import * as migration_20261211_130000_add_article_array_uuid from './20261211_130000_add_article_array_uuid';
+import * as migration_20261211_140000_add_newsletter_locked_rel from './20261211_140000_add_newsletter_locked_rel';
+import * as migration_20261211_150000_fix_article_version_array_tables from './20261211_150000_fix_article_version_array_tables';
+import * as migration_20261211_160000_article_text_fields from './20261211_160000_article_text_fields';
+import * as migration_20261216_120000_midwife_optional_fields from './20261216_120000_midwife_optional_fields';
+import * as migration_20261216_130000_drop_legacy_reviewer_columns from './20261216_130000_drop_legacy_reviewer_columns';
 import * as migration_20261227_120000_add_invitations from './20261227_120000_add_invitations';
 
 export const migrations = [
@@ -78,6 +85,41 @@ export const migrations = [
     up: migration_20261210_090000_pages_template_model.up,
     down: migration_20261210_090000_pages_template_model.down,
     name: '20261210_090000_pages_template_model',
+  },
+  {
+    up: migration_20261211_120000_article_tags_summary_promo_subscribers.up,
+    down: migration_20261211_120000_article_tags_summary_promo_subscribers.down,
+    name: '20261211_120000_article_tags_summary_promo_subscribers',
+  },
+  {
+    up: migration_20261211_130000_add_article_array_uuid.up,
+    down: migration_20261211_130000_add_article_array_uuid.down,
+    name: '20261211_130000_add_article_array_uuid',
+  },
+  {
+    up: migration_20261211_140000_add_newsletter_locked_rel.up,
+    down: migration_20261211_140000_add_newsletter_locked_rel.down,
+    name: '20261211_140000_add_newsletter_locked_rel',
+  },
+  {
+    up: migration_20261211_150000_fix_article_version_array_tables.up,
+    down: migration_20261211_150000_fix_article_version_array_tables.down,
+    name: '20261211_150000_fix_article_version_array_tables',
+  },
+  {
+    up: migration_20261211_160000_article_text_fields.up,
+    down: migration_20261211_160000_article_text_fields.down,
+    name: '20261211_160000_article_text_fields',
+  },
+  {
+    up: migration_20261216_120000_midwife_optional_fields.up,
+    down: migration_20261216_120000_midwife_optional_fields.down,
+    name: '20261216_120000_midwife_optional_fields',
+  },
+  {
+    up: migration_20261216_130000_drop_legacy_reviewer_columns.up,
+    down: migration_20261216_130000_drop_legacy_reviewer_columns.down,
+    name: '20261216_130000_drop_legacy_reviewer_columns',
   },
   {
     up: migration_20261227_120000_add_invitations.up,

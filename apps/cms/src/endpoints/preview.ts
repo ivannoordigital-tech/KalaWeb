@@ -22,7 +22,7 @@ function buildPreviewPath(collection: PreviewableCollection, doc: any): string {
     return `/editor-view/sales/${doc.slug}`;
   }
   if (collection === 'articles') {
-    return `/preview/blog/${doc.fullSlug || doc.slug}`;
+    return `/preview/blog/${doc.slug}`;
   }
   if (collection === 'services') {
     return `/preview/layanan/${doc.slug}`;

@@ -3,6 +3,7 @@ import { siteConfig } from '../config/site';
 import WhatsAppButton from './WhatsAppButton.astro';
 import { fetchPayloadServices } from '../lib/payload';
 import { getSiteConfig } from '../lib/site';
+import { pageHref } from '../lib/url';
 
 interface Props {
   phone?: string;
@@ -90,7 +91,7 @@ const servicesList = selectedCmsServices.length > 0
             </div>
 
             <h3 class="font-brand font-bold text-xl text-[#4B2E22] mb-3 leading-snug">
-              <a href={`/layanan/${service.id}`} class="hover:text-[#B3471E] transition-colors">
+              <a href={pageHref(`/layanan/${service.id}`)} class="hover:text-[#B3471E] transition-colors">
                 {service.name}
               </a>
             </h3>
@@ -114,7 +115,7 @@ const servicesList = selectedCmsServices.length > 0
 
           <div class="p-7 pt-0 space-y-3">
             <a
-              href={`/layanan/${service.id}`}
+              href={pageHref(`/layanan/${service.id}`)}
               class="block text-center text-xs font-bold text-[#B3471E] hover:underline py-1"
             >
               Detail Prosedur & Manfaat Medis →

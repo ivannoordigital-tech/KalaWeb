@@ -110,7 +110,7 @@ export class BuilderErrorBoundary extends React.Component<
             )}
           </div>
 
-          <details className={compact ? 'pt-1 text-[11px] text-slate-500' : 'mt-3 text-[11px] text-slate-400'}>
+          <details className={compact ? 'pt-1 text-xs text-slate-500' : 'mt-3 text-xs text-slate-400'}>
             <summary className="cursor-pointer select-none">Detail teknis</summary>
             <pre className="mt-1 max-h-24 overflow-auto whitespace-pre-wrap break-words">
               {this.state.error.message}
