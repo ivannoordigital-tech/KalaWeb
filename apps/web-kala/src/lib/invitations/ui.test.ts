@@ -129,10 +129,14 @@ function fileExists(rel: string): boolean {
   const layoutSrc = readRepo('apps/web-kala/src/layouts/InvitationLayout.astro');
   const scriptSrc = readRepo('apps/web-kala/src/scripts/undangan-invitation.ts');
   const formSrc = readRepo('apps/web-kala/src/components/invitations/RsvpForm.astro');
+  const statusSrc = readRepo('apps/web-kala/src/components/invitations/InvitationStatus.astro');
 
   assert('template: cover gate dengan Buka Undangan & anchor konten', tplSrc.includes('data-cover') && tplSrc.includes('Buka Undangan') && tplSrc.includes('href="#konten-undangan"') && tplSrc.includes('aria-label="Buka undangan"'));
   assert('template: cover menampilkan sapaan tamu + catatan nama', tplSrc.includes('Kepada Yth.') && tplSrc.includes('Mohon maaf bila ada kesalahan penulisan nama') && tplSrc.includes('view.guestDisplay'));
-  assert('template: cover bukan position:fixed (CSS)', !/\.inv-cover\s*\{[^}]*position:\s*fixed/i.test(cssSrc));
+  assert('CSS: cover fixed fullscreen viewport dengan z-index tinggi', /\.inv-cover\s*\{[^}]*position:\s*fixed/s.test(cssSrc) && /\.inv-cover\s*\{[^}]*inset:\s*0/s.test(cssSrc) && /\.inv-cover\s*\{[^}]*z-index:\s*\d+/s.test(cssSrc));
+  assert('CSS: scroll dikunci via :has(.inv-cover) + overflow hidden (bukan global tanpa cover)', /html:has\(\.inv-cover[^{]*\{[^}]*overflow:\s*hidden/s.test(cssSrc) && /body:has\(\.inv-cover[^{]*\{[^}]*overflow:\s*hidden/s.test(cssSrc) && !/\.invitation-body\s*\{[^}]*overflow:\s*hidden/s.test(cssSrc));
+  assert('CSS: gate unlock saat .is-opened/[hidden] dan fallback no-JS #konten-undangan:target', cssSrc.includes('.inv-cover:not(.is-opened):not([hidden])') && /#konten-undangan:target\)[^{]*\{[^}]*overflow:\s*auto/s.test(cssSrc) && /body:has\(#konten-undangan:target\)\s+\.inv-cover[^{]*\{[^}]*display:\s*none/s.test(cssSrc));
+  assert('status 404/410/503 tidak punya cover (tidak ikut terkunci)', !statusSrc.includes('inv-cover') && !statusSrc.includes('data-cover') && statusSrc.includes('bodyClass="invitation-body--status"'));
   assert('template: label & section profil Yang Dirayakan', tplSrc.includes('Yang Dirayakan') && tplSrc.includes('inv-profile'));
   assert('template: countdown pakai data-* tanpa inline script', tplSrc.includes('data-countdown') && tplSrc.includes('data-event-start={view.eventStartIso}') && tplSrc.includes('Acara telah berlangsung') && tplSrc.includes('Hari') && tplSrc.includes('Detik'));
   assert('template: galeri + lightbox <dialog> + fallback link tab baru', tplSrc.includes('id="galeri"') && tplSrc.includes('data-lightbox-dialog') && tplSrc.includes('data-lightbox-close') && tplSrc.includes('target="_blank"') && tplSrc.includes('data-lightbox'));
@@ -154,6 +158,7 @@ function fileExists(rel: string): boolean {
   assert('script undangan: impor helper bersama agar bundle eksternal (tidak di-inline CSP)', scriptSrc.includes("from '../lib/invitations/format'") && scriptSrc.includes('collapseWhitespace('));
   assert('script undangan: tanpa innerHTML/set:html/console/storage/cookie/network', !scriptSrc.includes('innerHTML') && !scriptSrc.includes('set:html') && !scriptSrc.includes('insertAdjacentHTML') && !scriptSrc.includes('console.') && !scriptSrc.includes('localStorage') && !scriptSrc.includes('sessionStorage') && !scriptSrc.includes('document.cookie') && !scriptSrc.includes('fetch(') && !scriptSrc.includes('XMLHttpRequest'));
   assert('script undangan: defensif + lightbox dialog + reduced motion', scriptSrc.includes('if (!cover || !openButton) return') && scriptSrc.includes('showModal') && scriptSrc.includes('prefers-reduced-motion'));
+  assert('script undangan: klik gate menandai is-opened, sembunyikan cover, fokus konten', scriptSrc.includes("cover.classList.add('is-opened')") && scriptSrc.includes('cover.hidden = true') && scriptSrc.includes('content.focus(') && scriptSrc.includes("document.querySelector<HTMLElement>('[data-cover-open]')"));
 
   assert('RsvpForm: kontrak consent/honeypot/privasi tetap', formSrc.includes('name="consent"') && formSrc.includes('type="checkbox"') && formSrc.includes('required') && formSrc.includes('name="website"') && formSrc.includes('href="/kebijakan-privasi"') && formSrc.includes('action="/undangan/api/rsvp"'));
 

@@ -4,7 +4,8 @@
  * Semua teks dari CMS/tamu dirender lewat ekspresi Astro (auto-escape);
  * tanpa injeksi HTML mentah, tanpa inline style/script handler.
  *
- * Struktur: cover gate (tanpa position:fixed agar scroll tetap jalan tanpa JS)
+ * Struktur: cover gate fixed full-viewport yang mengunci scroll sampai tombol
+ * Buka Undangan diklik (fallback tanpa JS via anchor #konten-undangan:target)
  * → navigasi anchor → pembuka, profil, detail acara + countdown, ucapan,
  * galeri + lightbox <dialog>, RSVP, penutup, footer.
  */

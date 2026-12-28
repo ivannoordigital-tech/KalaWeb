@@ -1,6 +1,8 @@
 /**
  * Interaksi ringan template undangan `kala-01`:
- * - Cover gate: klik "Buka Undangan" menyembunyikan sampul lalu fokus ke konten.
+ * - Cover gate: sampul fixed mengunci scroll (CSS :has) sampai "Buka Undangan"
+ *   diklik; klik menandai is-opened (membuka kunci), menyembunyikan sampul,
+ *   lalu fokus ke konten.
  * - Countdown acara (WIB absolut) dengan fallback tanpa JS = tanggal/jam statis.
  * - Lightbox galeri memakai <dialog> native; tanpa JS tautan membuka foto di tab baru.
  *

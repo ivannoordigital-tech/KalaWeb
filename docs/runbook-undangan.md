@@ -187,11 +187,13 @@ Semua endpoint internal dilindungi `X-Kala-Proxy-Key` (constant-time compare den
   Tidak memakai `BaseLayout`/`global.css`, tanpa Navbar/Footer situs, tanpa WA floating,
   tanpa `set:html`, tanpa script tracker/inline. Footer memuat "Undangan digital oleh Kala"
   + link CTA dari `PUBLIC_UNDANGAN_CTA_URL` (fallback `https://kalababyspa.com/`).
-- UI/UX `kala-01` (upgrade pasca-Fase 5): cover gate full-viewport (`min-height: 100svh`,
-  bukan `position:fixed` agar scroll tetap jalan tanpa JS) dengan kartu translusen
-  "Kepada Yth." dan tombol **Buka Undangan** (`href="#konten-undangan"`; JS bundled
-  `src/scripts/undangan-invitation.ts` menyembunyikan cover lalu fokus ke konten, tanpa
-  localStorage/cookie). Urutan: navigasi anchor sticky → Pembuka → Profil "Yang Dirayakan"
+- UI/UX `kala-01` (upgrade pasca-Fase 5): cover gate fixed full-viewport (100svh/dvh,
+  z-index tinggi) yang mengunci scroll halaman lewat CSS `:has(.inv-cover:not(.is-opened):not([hidden]))`
+  (`overflow: hidden` pada html/body; halaman status 404/410/503 tanpa cover tidak terkunci).
+  Tombol **Buka Undangan** (`href="#konten-undangan"`; JS bundled
+  `src/scripts/undangan-invitation.ts` menambah `is-opened`, menyembunyikan cover, membuka
+  kunci scroll, lalu fokus ke konten; `:has(#konten-undangan:target)` menjadi fallback tanpa
+  JS; tanpa localStorage/cookie sehingga reload kembali ke cover). Urutan: navigasi anchor sticky → Pembuka → Profil "Yang Dirayakan"
   → Detail Acara + countdown WIB (elemen `data-countdown` + `data-event-start` ISO turunan
   `view.eventStartIso`; fallback tanpa JS = tanggal/jam statis; lewat waktu → "Acara telah
   berlangsung") → Ucapan & Doa → Galeri (sisa foto / maks 3, lightbox `<dialog>` dengan

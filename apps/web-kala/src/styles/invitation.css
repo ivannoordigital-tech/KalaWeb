@@ -115,14 +115,43 @@
 
 /* ---------- Cover gate ---------- */
 
+/* Kunci scroll halaman selama cover ada dan belum dibuka. Selector :has()
+   dibatasi pada keberadaan .inv-cover sehingga halaman status (404/410/503)
+   tanpa cover tidak ikut terkunci. */
+html:has(.inv-cover:not(.is-opened):not([hidden])),
+body:has(.inv-cover:not(.is-opened):not([hidden])) {
+  overflow: hidden;
+  height: 100%;
+  overscroll-behavior: none;
+}
+
+/* Fallback tanpa JS: klik anchor #konten-undangan (:target) membuka gate. */
+html:has(#konten-undangan:target),
+body:has(#konten-undangan:target) {
+  overflow: auto;
+  height: auto;
+  overscroll-behavior: auto;
+}
+
+html:has(#konten-undangan:target) .inv-cover,
+body:has(#konten-undangan:target) .inv-cover {
+  display: none;
+}
+
 .inv-cover {
-  position: relative;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  min-height: 100svh;
+  justify-content: flex-start;
+  height: 100vh;
+  height: 100svh;
+  height: 100dvh;
   padding: 32px 20px 36px;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   isolation: isolate;
   color: var(--kala-white);
   background: linear-gradient(160deg, var(--kala-sage-dark) 0%, var(--kala-ink) 58%, #2b1912 100%);
@@ -165,6 +194,7 @@
   flex-direction: column;
   align-items: center;
   gap: 8px;
+  margin-top: auto;
   text-align: center;
 }
 
@@ -793,9 +823,7 @@
   }
 
   .inv-cover {
-    min-height: calc(100svh - 48px);
     padding: 40px 28px 44px;
-    border-radius: 28px 28px 0 0;
   }
 
   .inv-cover__title {
