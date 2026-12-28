@@ -3,6 +3,7 @@
  * Semua teks ditampilkan via escaping Astro (tanpa `set:html`).
  */
 import type { PublicInvitationDto } from './cms';
+import { parseEventStartWibMs } from './countdown';
 import {
   collapseWhitespace,
   formatEventTime,
@@ -45,6 +46,8 @@ export interface InvitationViewModel {
   guestDisplay: string;
   dateText: string;
   timeText: string;
+  /** Timestamp mulai acara (ISO UTC) turunan dari tanggal+jam WIB; "" bila tidak valid. */
+  eventStartIso: string;
   locationName: string;
   mapsUrl: string;
   openingText: string;
@@ -104,6 +107,8 @@ export function buildInvitationViewModel(input: BuildInvitationViewInput): Invit
 
   const customerSlug = isValidCustomerSlug(dto.customer_slug) ? dto.customer_slug : '';
   const ctaUrl = resolveCtaUrl(runtimeEnv);
+  const eventStartMs = parseEventStartWibMs(dto.event_date, dto.event_time);
+  const eventStartIso = eventStartMs === null ? '' : new Date(eventStartMs).toISOString();
 
   return {
     templateId: dto.template_id || 'kala-01',
@@ -113,6 +118,7 @@ export function buildInvitationViewModel(input: BuildInvitationViewInput): Invit
     guestDisplay,
     dateText: formatTanggalIndonesia(dto.event_date),
     timeText: formatEventTime(dto.event_time),
+    eventStartIso,
     locationName: collapseWhitespace(dto.location_name),
     mapsUrl: sanitizeMapsUrl(dto.maps_url),
     openingText: String(dto.opening_text || '').trim(),

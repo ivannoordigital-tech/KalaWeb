@@ -2,7 +2,11 @@
 /**
  * Template undangan `kala-01` (halaman publik SSR).
  * Semua teks dari CMS/tamu dirender lewat ekspresi Astro (auto-escape);
- * tanpa injeksi HTML mentah, tanpa script/inline style.
+ * tanpa injeksi HTML mentah, tanpa inline style/script handler.
+ *
+ * Struktur: cover gate (tanpa position:fixed agar scroll tetap jalan tanpa JS)
+ * → navigasi anchor → pembuka, profil, detail acara + countdown, ucapan,
+ * galeri + lightbox <dialog>, RSVP, penutup, footer.
  */
 import type { InvitationViewModel } from '../../lib/invitations/view';
 import RsvpForm from './RsvpForm.astro';
@@ -14,47 +18,94 @@ interface Props {
 }
 
 const { view, turnstileSiteKey = '' } = Astro.props;
-const galleryPhotos = view.photos.slice(1, 3);
+const coverPhoto = view.heroPhoto || view.fallbackPhoto;
+const coverAlt = view.heroPhoto ? view.heroPhoto.alt || 'Foto undangan' : 'Foto undangan';
+const profilePhoto = view.heroPhoto || view.fallbackPhoto;
+const profileAlt = view.heroPhoto ? view.heroPhoto.alt || 'Foto undangan' : 'Foto undangan';
+// Galeri: tampilkan sisa foto (hindari duplikasi cover) bila ada >1 foto;
+// bila hanya 1 foto, foto itu tetap ditampilkan di galeri. Maksimal 3 dari DTO.
+const galleryPhotos = view.photos.length > 1 ? view.photos.slice(1, 3) : view.photos;
+const guestName = view.guestDisplay || 'Bapak/Ibu/Saudara/i';
 ---
 
-<article class="inv">
-  <header class="inv-hero">
-    {view.heroPhoto ? (
-      <img
-        class="inv-hero__img"
-        src={view.heroPhoto.src}
-        alt={view.heroPhoto.alt}
-        loading="eager"
-        fetchpriority="high"
-        decoding="async"
-      />
-    ) : (
-      <img
-        class="inv-hero__img inv-hero__img--fallback"
-        src={view.fallbackPhoto.src}
-        alt={view.fallbackPhoto.alt}
-        loading="eager"
-        fetchpriority="high"
-        decoding="async"
-      />
-    )}
-    <div class="inv-hero__overlay">
-      <p class="inv-hero__eyebrow">Undangan Digital</p>
-      <h1 class="inv-hero__title">{view.title}</h1>
-      {view.celebratedName && <p class="inv-hero__names">{view.celebratedName}</p>}
-      <p class="inv-hero__greeting">{view.greetingLine}</p>
-    </div>
-  </header>
+<article class="inv" data-inv>
+  <section class="inv-cover" id="sampul" data-cover aria-labelledby="inv-title">
+    <img
+      class="inv-cover__bg"
+      src={coverPhoto.src}
+      alt={coverAlt}
+      loading="eager"
+      fetchpriority="high"
+      decoding="async"
+    />
+    <div class="inv-cover__scrim" aria-hidden="true"></div>
+    <div class="inv-cover__inner">
+      <p class="inv-cover__eyebrow">Undangan Digital</p>
+      <h1 id="inv-title" class="inv-cover__title">{view.title}</h1>
+      {view.celebratedName && <p class="inv-cover__names">{view.celebratedName}</p>}
+      {view.dateText && <p class="inv-cover__date">{view.dateText}</p>}
 
-  <div class="inv-content">
+      <div class="inv-cover__card">
+        <p class="inv-cover__to">Kepada Yth.</p>
+        <p class="inv-cover__guest">{guestName}</p>
+        {view.guestDisplay && (
+          <p class="inv-cover__note">Mohon maaf bila ada kesalahan penulisan nama</p>
+        )}
+      </div>
+
+      <a
+        id="buka-undangan"
+        class="inv-button inv-cover__open"
+        href="#konten-undangan"
+        aria-label="Buka undangan"
+        data-cover-open
+      >
+        Buka Undangan
+      </a>
+    </div>
+  </section>
+
+  <div id="konten-undangan" class="inv-content" tabindex="-1">
+    <nav class="inv-nav" aria-label="Navigasi undangan">
+      <span class="inv-nav__brand">Undangan</span>
+      <div class="inv-nav__links">
+        {view.openingText && <a href="#pembuka">Pembuka</a>}
+        <a href="#acara">Acara</a>
+        {view.greetingText && <a href="#ucapan">Ucapan</a>}
+        {galleryPhotos.length > 0 && <a href="#galeri">Galeri</a>}
+        <a href="#rsvp">RSVP</a>
+      </div>
+    </nav>
+
     {view.openingText && (
-      <section class="inv-card inv-section inv-opening">
-        <p class="inv-text inv-text--preline">{view.openingText}</p>
+      <section id="pembuka" class="inv-card inv-section inv-opening" aria-labelledby="inv-opening-title">
+        <p class="inv-label">Undangan</p>
+        <h2 id="inv-opening-title" class="inv-section__title">Pembuka</h2>
+        <div class="inv-ornament" aria-hidden="true"></div>
+        <p class="inv-text inv-text--quote inv-text--preline">{view.openingText}</p>
       </section>
     )}
 
-    <section class="inv-card inv-section inv-event" aria-labelledby="inv-event-title">
-      <h2 id="inv-event-title" class="inv-section__title">Detail Acara</h2>
+    {view.celebratedName && (
+      <section id="profil" class="inv-card inv-section inv-profile" aria-labelledby="inv-profile-title">
+        <p class="inv-label">Yang Dirayakan</p>
+        <h2 id="inv-profile-title" class="inv-section__title">{view.celebratedName}</h2>
+        <div class="inv-profile__frame">
+          <img
+            class="inv-profile__photo"
+            src={profilePhoto.src}
+            alt={profileAlt}
+            loading="lazy"
+            decoding="async"
+          />
+        </div>
+        {view.dateText && <p class="inv-profile__date">{view.dateText}</p>}
+      </section>
+    )}
+
+    <section id="acara" class="inv-card inv-section inv-event" aria-labelledby="inv-event-title">
+      <p class="inv-label">Detail Acara</p>
+      <h2 id="inv-event-title" class="inv-section__title">Waktu &amp; Tempat</h2>
       <dl class="inv-details">
         {view.dateText && (
           <div class="inv-details__row">
@@ -75,6 +126,32 @@ const galleryPhotos = view.photos.slice(1, 3);
           </div>
         )}
       </dl>
+
+      {view.eventStartIso && (
+        <div class="inv-countdown" data-countdown data-event-start={view.eventStartIso} hidden>
+          <p class="inv-countdown__label">Menuju Acara</p>
+          <div class="inv-countdown__grid" data-countdown-grid>
+            <div class="inv-countdown__unit">
+              <span class="inv-countdown__num" data-countdown-days>00</span>
+              <span class="inv-countdown__cap">Hari</span>
+            </div>
+            <div class="inv-countdown__unit">
+              <span class="inv-countdown__num" data-countdown-hours>00</span>
+              <span class="inv-countdown__cap">Jam</span>
+            </div>
+            <div class="inv-countdown__unit">
+              <span class="inv-countdown__num" data-countdown-minutes>00</span>
+              <span class="inv-countdown__cap">Menit</span>
+            </div>
+            <div class="inv-countdown__unit">
+              <span class="inv-countdown__num" data-countdown-seconds>00</span>
+              <span class="inv-countdown__cap">Detik</span>
+            </div>
+          </div>
+          <p class="inv-countdown__past" data-countdown-past hidden>Acara telah berlangsung</p>
+        </div>
+      )}
+
       {view.mapsUrl && (
         <a class="inv-button" href={view.mapsUrl} target="_blank" rel="noopener noreferrer">
           Buka Lokasi
@@ -83,32 +160,39 @@ const galleryPhotos = view.photos.slice(1, 3);
     </section>
 
     {view.greetingText && (
-      <section class="inv-card inv-section inv-greeting">
-        <h2 class="inv-section__title">Ucapan &amp; Doa</h2>
+      <section id="ucapan" class="inv-card inv-section inv-greeting" aria-labelledby="inv-greeting-title">
+        <p class="inv-label">Doa &amp; Harapan</p>
+        <h2 id="inv-greeting-title" class="inv-section__title">Ucapan &amp; Doa</h2>
+        <div class="inv-ornament" aria-hidden="true"></div>
         <p class="inv-text inv-text--quote inv-text--preline">{view.greetingText}</p>
       </section>
     )}
 
     {galleryPhotos.length > 0 && (
-      <section class="inv-card inv-section inv-gallery" aria-labelledby="inv-gallery-title">
+      <section id="galeri" class="inv-card inv-section inv-gallery" aria-labelledby="inv-gallery-title">
+        <p class="inv-label">Momen</p>
         <h2 id="inv-gallery-title" class="inv-section__title">Galeri</h2>
         <div class="inv-gallery__grid">
           {galleryPhotos.map((photo) => (
-            <figure class="inv-gallery__item">
+            <a
+              class="inv-gallery__item"
+              href={photo.src}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-lightbox
+              data-lightbox-src={photo.src}
+              data-lightbox-alt={photo.alt}
+              aria-label={`Lihat foto: ${photo.alt}`}
+            >
               <img src={photo.src} alt={photo.alt} loading="lazy" decoding="async" />
-            </figure>
+            </a>
           ))}
         </div>
       </section>
     )}
 
-    {view.closingText && (
-      <section class="inv-card inv-section inv-closing">
-        <p class="inv-text inv-text--preline">{view.closingText}</p>
-      </section>
-    )}
-
-    <section class="inv-card inv-section inv-rsvp" aria-labelledby="inv-rsvp-title">
+    <section id="rsvp" class="inv-card inv-section inv-rsvp" aria-labelledby="inv-rsvp-title">
+      <p class="inv-label">Konfirmasi Kehadiran</p>
       <h2 id="inv-rsvp-title" class="inv-section__title">RSVP &amp; Ucapan</h2>
       {view.customerSlug && (
         <RsvpForm
@@ -119,6 +203,15 @@ const galleryPhotos = view.photos.slice(1, 3);
       )}
       <RsvpList rsvps={view.rsvps} />
     </section>
+
+    {view.closingText && (
+      <section id="penutup" class="inv-card inv-section inv-closing" aria-labelledby="inv-closing-title">
+        <p class="inv-label">Penutup</p>
+        <h2 id="inv-closing-title" class="inv-section__title">Terima Kasih</h2>
+        <p class="inv-text inv-text--preline">{view.closingText}</p>
+        <div class="inv-ornament" aria-hidden="true"></div>
+      </section>
+    )}
   </div>
 
   <footer class="inv-footer">
@@ -127,4 +220,32 @@ const galleryPhotos = view.photos.slice(1, 3);
       Kunjungi Kala Moms and Baby Spa
     </a>
   </footer>
+
+  {galleryPhotos.length > 0 && (
+    <dialog
+      id="inv-lightbox"
+      class="inv-lightbox"
+      data-lightbox-dialog
+      aria-labelledby="inv-lightbox-caption"
+    >
+      <div class="inv-lightbox__inner">
+        <button type="button" class="inv-lightbox__close" data-lightbox-close aria-label="Tutup foto">
+          &times;
+        </button>
+        <img
+          class="inv-lightbox__img"
+          data-lightbox-img
+          src={galleryPhotos[0].src}
+          alt=""
+          loading="lazy"
+          decoding="async"
+        />
+        <p id="inv-lightbox-caption" class="inv-lightbox__caption" data-lightbox-caption></p>
+      </div>
+    </dialog>
+  )}
+
+  <script>
+    import '../../scripts/undangan-invitation';
+  </script>
 </article>

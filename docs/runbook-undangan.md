@@ -187,6 +187,24 @@ Semua endpoint internal dilindungi `X-Kala-Proxy-Key` (constant-time compare den
   Tidak memakai `BaseLayout`/`global.css`, tanpa Navbar/Footer situs, tanpa WA floating,
   tanpa `set:html`, tanpa script tracker/inline. Footer memuat "Undangan digital oleh Kala"
   + link CTA dari `PUBLIC_UNDANGAN_CTA_URL` (fallback `https://kalababyspa.com/`).
+- UI/UX `kala-01` (upgrade pasca-Fase 5): cover gate full-viewport (`min-height: 100svh`,
+  bukan `position:fixed` agar scroll tetap jalan tanpa JS) dengan kartu translusen
+  "Kepada Yth." dan tombol **Buka Undangan** (`href="#konten-undangan"`; JS bundled
+  `src/scripts/undangan-invitation.ts` menyembunyikan cover lalu fokus ke konten, tanpa
+  localStorage/cookie). Urutan: navigasi anchor sticky → Pembuka → Profil "Yang Dirayakan"
+  → Detail Acara + countdown WIB (elemen `data-countdown` + `data-event-start` ISO turunan
+  `view.eventStartIso`; fallback tanpa JS = tanggal/jam statis; lewat waktu → "Acara telah
+  berlangsung") → Ucapan & Doa → Galeri (sisa foto / maks 3, lightbox `<dialog>` dengan
+  fallback tautan tab baru) → RSVP (`RsvpForm`/`RsvpList` tidak berubah kontraknya) →
+  Penutup → Footer. Semua interaksi memakai modul TS bundled (CSP `script-src 'self'`),
+  teks via `textContent`, tanpa audio/video/iframe/tracker.
+- Penting (CSP & inline script): Astro meng-inline script client yang kecil (<4 KB) bila
+  bundle-nya tanpa import. Karena itu `src/scripts/undangan-invitation.ts` mengimpor helper
+  bersama (`format.ts`) agar Vite memecah chunk dan script tetap eksternal
+  `/_astro/InvitationTemplate...js`. Setelah build, pastikan file tersebut ada dan HTML SSR
+  hanya memuat `<script type="module" src="/_astro/...">` (tanpa isi `<script>` inline).
+  Uji SSR lokal: mock CMS + `npx wrangler dev --port 4323 --var PAYLOAD_URL:... --var
+  INVITATION_INTERNAL_SECRET:... --var SITE_SLUG:main` di `apps/web-kala`.
 
 ### 10.2 Header keamanan & CSP (dipasang middleware)
 
@@ -248,11 +266,15 @@ Jangan menulis nilai secret asli ke repo/`.env.example`; set lewat dashboard/sec
 
 ### 10.5 Font self-host
 
-- File di `apps/web-kala/public/fonts/`: `fredoka-latin.woff2`, `fredoka-latin-ext.woff2`,
-  `nunito-latin.woff2`, `nunito-latin-ext.woff2`, lisensi `OFL-Fredoka.txt`,
-  `OFL-Nunito.txt`, dan catatan sumber di `README.md`.
-- `@font-face` ada di `src/styles/invitation.css`; preload 2 file latin di
-  `InvitationLayout.astro`. Tidak ada permintaan ke Google Fonts.
+- File di `apps/web-kala/public/fonts/`: `cormorant-garamond-latin.woff2` (serif display,
+  weight 500–600, fallback `Georgia, serif`), `fredoka-latin.woff2`,
+  `fredoka-latin-ext.woff2`, `nunito-latin.woff2`, `nunito-latin-ext.woff2`, lisensi
+  `OFL-CormorantGaramond.txt`, `OFL-Fredoka.txt`, `OFL-Nunito.txt`, dan catatan sumber di
+  `README.md`.
+- `@font-face` ada di `src/styles/invitation.css`; preload 3 file latin (Cormorant
+  Garamond, Fredoka, Nunito) di `InvitationLayout.astro`. Tidak ada permintaan ke Google
+  Fonts. Judul/serif memakai Cormorant Garamond; body, label kecil, dan tombol tetap
+  Nunito/Fredoka.
 - Menambah/mengganti font: letakkan WOFF2 di `public/fonts/`, perbarui `@font-face` &
   daftar `preload`, sertakan file lisensi, lalu jalankan unit test + build.
 

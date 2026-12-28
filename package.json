@@ -30,7 +30,7 @@
     "audit:publish": "npm run audit:publish --workspace=cms-kala",
     "audit:media:pages": "npm run audit:media:pages --workspace=cms-kala",
     "test:htmlblock-layout": "tsx apps/web-kala/src/lib/htmlBlockLayout.test.ts",
-    "test:invitations:web": "tsx apps/web-kala/src/lib/invitations/helpers.test.ts && tsx apps/web-kala/src/lib/invitations/editor.test.ts && tsx apps/web-kala/src/lib/invitations/rsvp.test.ts && tsx apps/web-kala/src/lib/invitations/counter.test.ts",
+    "test:invitations:web": "tsx apps/web-kala/src/lib/invitations/helpers.test.ts && tsx apps/web-kala/src/lib/invitations/editor.test.ts && tsx apps/web-kala/src/lib/invitations/rsvp.test.ts && tsx apps/web-kala/src/lib/invitations/counter.test.ts && tsx apps/web-kala/src/lib/invitations/ui.test.ts",
     "test:html-safety": "npm run test:html-safety --workspace=cms-kala",
     "check:landing-css": "node scripts/check-landing-css.mjs",
     "check:landing-links": "node scripts/check-landing-links.mjs",
