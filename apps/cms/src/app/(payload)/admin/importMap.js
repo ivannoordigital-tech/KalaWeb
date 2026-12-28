@@ -43,6 +43,7 @@ import { TemplatePickerField as TemplatePickerField_ca45391334fbbe32ed108b05093a
 import { PagesListView as PagesListView_d027b32979a012c51529bfaff92efd04 } from '../../../components/admin/PagesListView'
 import { PriceCell as PriceCell_d96a76b8370ca7c1f6af323c4250ccc0 } from '../../../components/admin/PriceCell'
 import { DeployRetryButton as DeployRetryButton_fea5d0fe56758c410d3c9ee0a03ec750 } from '../../../components/admin/DeployRetryButton'
+import { AdminBackButton as AdminBackButton_dea696d88fd4755e208c6e3218225e44 } from '../../../components/admin/AdminBackButton'
 import { DashboardNavLink as DashboardNavLink_fc56cb2194b7502b86cb11a3f2f00e19 } from '../../../components/admin/DashboardNavLink'
 import { SiteSwitcher as SiteSwitcher_92948cb3fbea2ea0f3fd03e90e7a7bb5 } from '../../../components/admin/SiteSwitcher'
 import { CustomDashboard as CustomDashboard_bff5a882fa66ab8185114b0a616ede47 } from '../../../components/admin/CustomDashboard'
@@ -95,6 +96,7 @@ export const importMap = {
   "/components/admin/PagesListView#PagesListView": PagesListView_d027b32979a012c51529bfaff92efd04,
   "/components/admin/PriceCell#PriceCell": PriceCell_d96a76b8370ca7c1f6af323c4250ccc0,
   "/components/admin/DeployRetryButton#DeployRetryButton": DeployRetryButton_fea5d0fe56758c410d3c9ee0a03ec750,
+  "/components/admin/AdminBackButton#AdminBackButton": AdminBackButton_dea696d88fd4755e208c6e3218225e44,
   "/components/admin/DashboardNavLink#DashboardNavLink": DashboardNavLink_fc56cb2194b7502b86cb11a3f2f00e19,
   "/components/admin/SiteSwitcher#SiteSwitcher": SiteSwitcher_92948cb3fbea2ea0f3fd03e90e7a7bb5,
   "/components/admin/CustomDashboard#CustomDashboard": CustomDashboard_bff5a882fa66ab8185114b0a616ede47,

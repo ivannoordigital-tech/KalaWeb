@@ -115,6 +115,7 @@ export default buildConfig({
       baseDir: path.resolve(dirname),
     },
     components: {
+      header: ['/components/admin/AdminBackButton#AdminBackButton'],
       beforeNavLinks: ['/components/admin/DashboardNavLink#DashboardNavLink', '/components/admin/SiteSwitcher#SiteSwitcher'],
       views: {
         dashboard: {
