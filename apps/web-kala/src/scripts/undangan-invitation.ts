@@ -21,6 +21,7 @@ import {
 // bersama sehingga bundle template diekspor sebagai `/_astro/*.js` eksternal.
 // Script kecil tanpa import akan di-inline Astro dan diblokir CSP `script-src 'self'`.
 import { collapseWhitespace } from '../lib/invitations/format';
+import { initInvitationMotion } from './undangan-motion';
 
 function prefersReducedMotion(): boolean {
   return (
@@ -33,18 +34,37 @@ function setText(el: HTMLElement | null, text: string): void {
   if (el) el.textContent = text;
 }
 
+/** Perbarui digit countdown dengan transisi opacity/transform ringan. */
+function setCountdownText(el: HTMLElement | null, text: string): void {
+  if (!el || el.textContent === text) return;
+  const changed = Boolean(el.textContent);
+  el.textContent = text;
+  if (!changed || prefersReducedMotion() || typeof el.animate !== 'function') return;
+  el.animate(
+    [
+      { opacity: 0.25, transform: 'translate3d(0, -0.18em, 0)' },
+      { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+    ],
+    { duration: 240, easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)' }
+  );
+}
+
 function initCover(): void {
   const cover = document.querySelector<HTMLElement>('[data-cover]');
   const openButton = document.querySelector<HTMLElement>('[data-cover-open]');
   const content = document.getElementById('konten-undangan');
   if (!cover || !openButton) return;
 
+  let opening = false;
   openButton.addEventListener('click', (event) => {
     event.preventDefault();
+    if (opening) return;
+    opening = true;
     const reduced = prefersReducedMotion();
     cover.classList.add('is-opened');
 
     const focusContent = () => {
+      opening = false;
       cover.hidden = true;
       cover.classList.remove('is-opened');
       if (content) {
@@ -112,10 +132,10 @@ export function initCountdown(): void {
 
     if (grid) grid.hidden = false;
     if (past) past.hidden = true;
-    setText(days, padCountdownUnit(result.value.days));
-    setText(hours, padCountdownUnit(result.value.hours));
-    setText(minutes, padCountdownUnit(result.value.minutes));
-    setText(seconds, padCountdownUnit(result.value.seconds));
+    setCountdownText(days, padCountdownUnit(result.value.days));
+    setCountdownText(hours, padCountdownUnit(result.value.hours));
+    setCountdownText(minutes, padCountdownUnit(result.value.minutes));
+    setCountdownText(seconds, padCountdownUnit(result.value.seconds));
     return true;
   };
 
@@ -136,6 +156,8 @@ interface LightboxState {
 }
 
 let lightboxState: LightboxState | null = null;
+let lightboxClosing = false;
+let lightboxCloseTimer = 0;
 
 export function initLightbox(): void {
   const dialog = document.querySelector<HTMLDialogElement>('[data-lightbox-dialog]');
@@ -156,9 +178,22 @@ export function initLightbox(): void {
       lastTrigger: null,
     };
     lightboxState = state;
+    lightboxClosing = false;
+    window.clearTimeout(lightboxCloseTimer);
 
     const close = () => {
-      if (dialog.open) dialog.close();
+      if (!dialog.open || lightboxClosing) return;
+      if (prefersReducedMotion()) {
+        dialog.close();
+        return;
+      }
+      lightboxClosing = true;
+      dialog.classList.add('is-closing');
+      lightboxCloseTimer = window.setTimeout(() => {
+        lightboxClosing = false;
+        dialog.classList.remove('is-closing');
+        if (dialog.open) dialog.close();
+      }, 180);
     };
 
     if (closeButton) closeButton.addEventListener('click', close);
@@ -168,7 +203,17 @@ export function initLightbox(): void {
       if (event.target === dialog) close();
     });
 
+    // Tombol Escape tetap ditangani native, tetapi beri animasi tutup halus.
+    dialog.addEventListener('cancel', (event) => {
+      if (prefersReducedMotion()) return;
+      event.preventDefault();
+      close();
+    });
+
     dialog.addEventListener('close', () => {
+      lightboxClosing = false;
+      window.clearTimeout(lightboxCloseTimer);
+      dialog.classList.remove('is-closing');
       if (state.lastTrigger) {
         state.lastTrigger.focus();
         state.lastTrigger = null;
@@ -188,6 +233,11 @@ export function initLightbox(): void {
       const src = trigger.dataset.lightboxSrc || trigger.getAttribute('href') || '';
       if (!src) return;
       event.preventDefault();
+      if (lightboxClosing) {
+        lightboxClosing = false;
+        window.clearTimeout(lightboxCloseTimer);
+        state.dialog.classList.remove('is-closing');
+      }
       state.lastTrigger = trigger;
       const altText = collapseWhitespace(trigger.dataset.lightboxAlt);
       const alt = altText || 'Foto undangan';
@@ -206,6 +256,7 @@ function initInvitation(): void {
   initCover();
   initCountdown();
   initLightbox();
+  initInvitationMotion();
 }
 
 if (document.readyState === 'loading') {

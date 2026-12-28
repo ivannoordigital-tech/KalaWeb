@@ -16,6 +16,7 @@ import {
   type PreviewPayload,
 } from '../lib/invitations/preview';
 import { initCountdown, initLightbox } from './undangan-invitation';
+import { refreshInvitationMotion } from './undangan-motion';
 
 let fallbackPhotoSrc = '/images/og-kala-homecare.png';
 let fallbackPhotoAlt = 'Foto undangan';
@@ -28,6 +29,14 @@ function setText(selector: string, text: string): void {
 function setHidden(selector: string, hidden: boolean): void {
   const el = document.querySelector<HTMLElement>(selector);
   if (el) el.hidden = hidden;
+}
+
+function setAllText(selector: string, text: string): void {
+  for (const el of document.querySelectorAll<HTMLElement>(selector)) el.textContent = text;
+}
+
+function setAllHidden(selector: string, hidden: boolean): void {
+  for (const el of document.querySelectorAll<HTMLElement>(selector)) el.hidden = hidden;
 }
 
 function setNavHidden(href: string, hidden: boolean): void {
@@ -76,7 +85,7 @@ function applyPhotos(payload: PreviewPayload): void {
   grid.replaceChildren();
   if (!hasGallery) return;
 
-  galleryPhotos.forEach((photo) => {
+  galleryPhotos.forEach((photo, index) => {
     const item = document.createElement('a');
     item.className = 'inv-gallery__item';
     item.setAttribute('href', photo.src);
@@ -85,6 +94,10 @@ function applyPhotos(payload: PreviewPayload): void {
     item.setAttribute('data-lightbox', '');
     item.setAttribute('data-lightbox-src', photo.src);
     item.setAttribute('data-lightbox-alt', photo.alt);
+    item.setAttribute('data-reveal', 'zoom');
+    item.setAttribute('data-reveal-delay', String(Math.min(index, 5)));
+    item.setAttribute('data-parallax', '');
+    item.setAttribute('data-parallax-speed', '0.05');
     item.setAttribute('aria-label', `Lihat foto: ${photo.alt}`);
 
     const img = document.createElement('img');
@@ -118,6 +131,13 @@ function applyPreview(payload: PreviewPayload): void {
   setHidden('[data-inv-guest-note]', !display.guestDisplay);
   setText('[data-inv-monogram]', display.initials);
   setHidden('[data-inv-monogram]', !display.initials);
+
+  // Strip ticker editorial (semua salinan duplikat ikut diperbarui).
+  setAllText('[data-inv-ticker-item="title"]', display.title);
+  setAllText('[data-inv-ticker-item="names"]', display.celebratedName);
+  setAllHidden('[data-inv-ticker-item="names"]', !display.celebratedName);
+  setAllText('[data-inv-ticker-item="date"]', display.dateText);
+  setAllHidden('[data-inv-ticker-item="date"]', !display.dateText);
 
   // Pembuka
   const opening = document.getElementById('pembuka');
@@ -208,6 +228,9 @@ function applyPreview(payload: PreviewPayload): void {
 
   // Foto cover, profil, galeri & lightbox
   applyPhotos(payload);
+
+  // Galeri baru / section yang berubah ikut terpasang ke observer gerak.
+  refreshInvitationMotion();
 }
 
 function handleMessage(event: MessageEvent): void {

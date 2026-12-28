@@ -1155,3 +1155,24 @@ Semua template tetap mendukung: cover gate terkunci sampai **Buka Undangan** (CS
 - `npm run test:invitations:phase1 --workspace=cms-kala` — 8 template ID valid/asing ditolak, validasi & sanitasi field baru, DTO publik/editor memuat field baru, PATCH template switch, foto ke-7 ditolak, max 6.
 - `npm run test:invitations:phase3 --workspace=cms-kala` — limit upload 6 (upload ke-7 `409`), upload paralel, `PATCH photos > 6` ditolak.
 - `npm run test:invitations:phase4` / `phase5` tetap lulus (tanpa regresi).
+
+## 15. Pembaruan 2026-12-28 - Upgrade visual editorial & animasi lightweight 8 template
+
+- Cakupan: pps/web-kala saja (komponen bersama 	emplates/InvitationSections.astro, styles/invitation.css, scripts/undangan-invitation.ts, modul baru scripts/undangan-motion.ts, scripts/undangan-preview.ts) + test lib/invitations/ui.test.ts. Tidak ada dependensi baru, tidak menyentuh CMS/DB, bot/WAHA, atau WeddingPress.
+- Visual editorial (berlaku 8 template via [data-template]/.inv--kala-0X): heading serif lebih besar, label uppercase ber-letter-spacing, nomor bab 01-09, garis judul yang menggambar, kutipan editorial, drop cap (kala-04/06), grid 12 kolom untuk profil/detail/galeri di desktop (kala-04/06), bingkai foto offset (kala-04), galeri berirama (kala-05), bab bernomor sinematik (kala-08), strip ticker editorial di bawah nav.
+- Sistem gerak tanpa library (target bundle kecil; hasil build: chunk InvitationSections 7,01 kB / gzip 2,59 kB):
+  1. **Reveal/stagger** — IntersectionObserver + kelas is-visible; CSS hide hanya di bawah html.has-motion yang ditambahkan JS. Tanpa JS / prefers-reduced-motion: reduce konten tetap terlihat.
+  2. **Parallax ringan** — satu listener scroll/resize pasif + equestAnimationFrame, rect di-cache saat init/resize, hanya elemen dalam viewport, --inv-parallax via properti 	ranslate (terpisah dari 	ransform), berhenti saat document.hidden.
+  3. **Cover gate** — transisi opacity/scale/translate + inner fade (total ~360 ms, JS fallback instan untuk reduced-motion); fallback no-JS :target tetap utuh; scroll tetap terkunci sampai Buka Undangan.
+  4. **Sticky nav** — progress bar tipis (--inv-progress) + highlight link aktif via IntersectionObserver.
+  5. **Ticker editorial** — CSS @keyframes inv-marquee translate3d; seluruh strip ria-hidden (duplikat dekoratif), teks dari field yang ada; dijeda/dimatikan saat reduced-motion.
+  6. **Micro-interactions** — arrow/hover tombol, zoom galeri 1.03 + overlay, underline nav, lightbox buka/tutup (`<dialog>` + animasi scale/fade), transisi digit countdown via Web Animations API ringan, ornamen ambient per tema (float daun/heart/drift cover background).
+  7. **Aksesibilitas/performa** — fokus terlihat, tanpa innerHTML/set:html/inline style/script, CSP tetap ketat (script-src 'self'), animasi hanya transform/opacity, will-change dilepas setelah reveal.
+- Pratinjau live (/undangan/edit/pratinjau/): animasi tampil tanpa cover lock; update postMessage memperbarui ticker (semua salinan), galeri baru dipasangi data-reveal/data-parallax, lalu efreshInvitationMotion() memindai elemen baru tanpa listener ganda.
+- Verifikasi lokal (bukti nyata): 
+pm run test:invitations:web (61 assertion UI termasuk 11 assertion motion baru, total semua suite lulus), 
+pm run test:htmlblock-layout 13 lulus, 
+pm run build --workspace=web-kala sukses (script undangan eksternal /_astro/*.js, tanpa script inline; CSS memuat aturan motion + reduced-motion), 
+pm run test:invitations:phase5 --workspace=cms-kala 122 lulus (DB skip), 
+pm run test:role --workspace=cms-kala lulus, wrangler dev --local: /undangan/edit/pratinjau/ 200 dengan CSP ketat, HTML memuat data-reveal/data-parallax/ticker/progress, dua script module eksternal, tanpa inline script/style. Halaman publik lokal /undangan/tes-undangan/budi-santoso/ mengembalikan 503 karena CMS tidak tersedia di lingkungan lokal (bukan regresi kode); verifikasi live dilakukan setelah push.
+- Batas yang belum teruji: interaksi visual nyata di HP kelas menengah/in-app browser WhatsApp, rasio scroll nyata parallax, dan uji visual 8 template secara manual.

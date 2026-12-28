@@ -155,19 +155,26 @@ body:has(#konten-undangan:target) .inv-cover {
   isolation: isolate;
   color: var(--kala-white);
   background: linear-gradient(160deg, var(--kala-sage-dark) 0%, var(--kala-ink) 58%, #2b1912 100%);
-  transition: opacity 0.36s ease, transform 0.36s ease;
+  transition: opacity 0.36s ease, transform 0.4s cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
 .inv-cover.is-opened {
   opacity: 0;
-  transform: scale(1.015);
+  transform: scale(1.03) translate3d(0, -10px, 0);
+  pointer-events: none;
+}
+
+.inv-cover__media {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
   pointer-events: none;
 }
 
 .inv-cover__bg {
   position: absolute;
   inset: 0;
-  z-index: -2;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -177,7 +184,6 @@ body:has(#konten-undangan:target) .inv-cover {
 .inv-cover__scrim {
   position: absolute;
   inset: 0;
-  z-index: -1;
   background: linear-gradient(
       to top,
       rgba(24, 15, 11, 0.92) 0%,
@@ -2068,4 +2074,866 @@ body:has(.inv-cover--preview) {
   text-align: center;
   color: var(--kala-muted);
   font-style: italic;
+}
+
+/* ==========================================================================
+   Upgrade editorial + sistem gerak lightweight (tanpa library eksternal)
+   - Semua animasi memakai transform/opacity/translate (GPU-friendly).
+   - Aturan penyembunyian `[data-reveal]` hanya aktif di bawah `.has-motion`
+     (ditambahkan JS setelah IntersectionObserver siap) sehingga tanpa JS /
+     reduced-motion konten tetap terlihat.
+   ========================================================================== */
+
+/* ---------- Ritme & tipografi editorial ---------- */
+
+.inv-content {
+  --inv-gutter: 16px;
+  gap: 20px;
+  padding-left: var(--inv-gutter);
+  padding-right: var(--inv-gutter);
+}
+
+.inv-nav,
+.inv-ticker {
+  margin-left: calc(var(--inv-gutter) * -1);
+  margin-right: calc(var(--inv-gutter) * -1);
+}
+
+@media (min-width: 520px) {
+  .inv-content {
+    --inv-gutter: 22px;
+  }
+}
+
+.inv-section {
+  position: relative;
+  padding: 34px 24px;
+}
+
+@media (min-width: 520px) {
+  .inv-section {
+    padding: 38px 30px;
+  }
+}
+
+.inv-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.26em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: var(--kala-sage);
+}
+
+.inv-chapter-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--kala-serif);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  color: var(--kala-accent);
+  opacity: 0.9;
+}
+
+.inv-chapter-num::after {
+  content: '';
+  width: 14px;
+  height: 1px;
+  margin-left: 6px;
+  background: currentColor;
+  opacity: 0.55;
+}
+
+.inv-section__title {
+  font-size: clamp(30px, 8vw, 38px);
+  line-height: 1.06;
+  letter-spacing: 0.005em;
+}
+
+.inv-section__title::after {
+  width: 48px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--kala-peach), transparent);
+}
+
+.inv-quote__figure {
+  position: relative;
+}
+
+.inv-quote__figure::before {
+  content: '\201C';
+  display: block;
+  height: 28px;
+  font-family: var(--kala-serif);
+  font-size: 68px;
+  font-weight: 600;
+  line-height: 0.9;
+  color: var(--kala-peach);
+  opacity: 0.85;
+}
+
+.inv-quote__block {
+  font-size: clamp(21px, 6vw, 27px);
+  line-height: 1.45;
+}
+
+.inv-cover__inner {
+  gap: 10px;
+  transition: opacity 0.28s ease, transform 0.36s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.inv-cover.is-opened .inv-cover__inner {
+  opacity: 0;
+  transform: translate3d(0, -14px, 0);
+}
+
+.inv-cover__title {
+  font-size: clamp(40px, 12.5vw, 56px);
+}
+
+.inv-cover__eyebrow::before,
+.inv-cover__eyebrow::after {
+  content: '';
+  display: inline-block;
+  width: 26px;
+  height: 1px;
+  margin: 0 10px 3px;
+  background: currentColor;
+  opacity: 0.6;
+  vertical-align: middle;
+}
+
+.inv-cover__open {
+  min-width: 220px;
+}
+
+/* ---------- Kartu, tombol & galeri (micro-interactions) ---------- */
+
+.inv-card {
+  box-shadow: 0 12px 30px rgba(75, 46, 34, 0.07);
+}
+
+.inv-button {
+  position: relative;
+  gap: 8px;
+  transition: background-color 0.22s ease, transform 0.22s ease, box-shadow 0.22s ease;
+}
+
+.inv-button::after {
+  content: '\2192';
+  font-size: 1.05em;
+  line-height: 1;
+  transition: transform 0.25s ease;
+}
+
+.inv-button:hover,
+.inv-button:focus-visible {
+  transform: translateY(-2px);
+}
+
+.inv-button:hover::after,
+.inv-button:focus-visible::after {
+  transform: translateX(4px);
+}
+
+.inv-gallery__grid {
+  gap: 12px;
+}
+
+.inv-gallery__item {
+  position: relative;
+  transition: box-shadow 0.3s ease;
+}
+
+.inv-gallery__item::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(20, 12, 8, 0.34), transparent 58%);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+}
+
+.inv-gallery__item:hover::after,
+.inv-gallery__item:focus-visible::after {
+  opacity: 1;
+}
+
+.inv-gallery__item img {
+  transition: transform 0.55s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.inv-gallery__item:hover img,
+.inv-gallery__item:focus-visible img {
+  transform: scale(1.03);
+}
+
+.inv-countdown__num {
+  display: inline-block;
+  min-width: 1.6ch;
+  text-align: center;
+}
+
+/* ---------- Sticky nav: progress & active section ---------- */
+
+.inv-nav__progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--kala-accent);
+  transform-origin: 0 50%;
+  transform: scaleX(var(--inv-progress, 0));
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.inv-nav__links a {
+  position: relative;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.inv-nav__links a::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 2px;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.25s ease;
+  pointer-events: none;
+}
+
+.inv-nav__links a:hover::after,
+.inv-nav__links a:focus-visible::after,
+.inv-nav__links a.is-active::after {
+  transform: scaleX(1);
+}
+
+.inv-nav__links a.is-active {
+  color: var(--kala-accent);
+  background: var(--kala-peach-3);
+  border-color: var(--kala-line);
+}
+
+/* ---------- Ticker editorial ---------- */
+
+.inv-ticker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 42px;
+  overflow: hidden;
+  border-top: 1px solid var(--kala-line);
+  border-bottom: 1px solid var(--kala-line);
+  background: var(--kala-peach-3);
+  flex: 0 0 auto;
+}
+
+.inv-ticker__track {
+  display: flex;
+  width: max-content;
+  animation: inv-marquee 28s linear infinite;
+  will-change: transform;
+}
+
+.inv-ticker:hover .inv-ticker__track {
+  animation-play-state: paused;
+}
+
+.inv-ticker__group {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.inv-ticker__item {
+  position: relative;
+  display: inline-block;
+  padding: 0 22px;
+  white-space: nowrap;
+  font-family: var(--kala-serif);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--kala-ink);
+}
+
+.inv-ticker__item::after {
+  content: '\2726';
+  position: absolute;
+  right: -3px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 8px;
+  color: var(--kala-accent);
+  opacity: 0.8;
+}
+
+.inv-ticker__item--script {
+  font-style: italic;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  color: var(--kala-accent);
+}
+
+@keyframes inv-marquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+/* ---------- Scroll reveal / stagger ---------- */
+
+.has-motion [data-reveal] {
+  opacity: 0;
+  transition: opacity 0.65s cubic-bezier(0.22, 0.61, 0.36, 1),
+    transform 0.7s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.has-motion [data-reveal]:not(.is-visible) {
+  will-change: opacity, transform;
+}
+
+.has-motion [data-reveal='fade-up'] {
+  transform: translate3d(0, 26px, 0);
+}
+
+.has-motion [data-reveal='fade'] {
+  transform: translate3d(0, 8px, 0);
+}
+
+.has-motion [data-reveal='zoom'] {
+  transform: scale(0.94);
+}
+
+.has-motion [data-reveal='line'] {
+  transform: scaleX(0);
+  transform-origin: center center;
+}
+
+.has-motion [data-reveal].is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+.has-motion [data-reveal-delay='1'] {
+  transition-delay: 90ms;
+}
+
+.has-motion [data-reveal-delay='2'] {
+  transition-delay: 180ms;
+}
+
+.has-motion [data-reveal-delay='3'] {
+  transition-delay: 270ms;
+}
+
+.has-motion [data-reveal-delay='4'] {
+  transition-delay: 360ms;
+}
+
+.has-motion [data-reveal-delay='5'] {
+  transition-delay: 450ms;
+}
+
+/* Garis judul section "menggambar" saat section ter-reveal. */
+.has-motion .inv-section .inv-section__title::after {
+  transform: scaleX(0);
+  transition: transform 0.8s cubic-bezier(0.22, 0.61, 0.36, 1) 0.18s;
+}
+
+.has-motion .inv-section.is-visible .inv-section__title::after {
+  transform: scaleX(1);
+}
+
+.inv--kala-04 .inv-section__title::after,
+.inv--kala-06 .inv-section__title::after,
+.inv--kala-08 .inv-section__title::after {
+  transform-origin: left center;
+}
+
+/* ---------- Parallax ringan (properti translate terpisah dari transform) ---------- */
+
+.inv [data-parallax] {
+  translate: 0 var(--inv-parallax, 0px);
+}
+
+/* ---------- Ornamen ambient per tema ---------- */
+
+@keyframes inv-cover-drift {
+  from {
+    transform: scale(1.04) translate3d(0, -0.8%, 0);
+  }
+  to {
+    transform: scale(1.08) translate3d(0, 0.8%, 0);
+  }
+}
+
+.inv-cover__bg {
+  animation: inv-cover-drift 20s ease-in-out infinite alternate;
+}
+
+.inv-cover--preview .inv-cover__bg {
+  animation: none;
+}
+
+@keyframes inv-ornament-float {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(0, -5px, 0);
+  }
+}
+
+.inv--kala-01 .inv-ornament {
+  animation: inv-ornament-float 7s ease-in-out infinite alternate;
+}
+
+@keyframes inv-leaf-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(-2deg);
+  }
+  50% {
+    transform: translate3d(3px, -6px, 0) rotate(3deg);
+  }
+}
+
+.inv--kala-05 .inv-ornament--leaf {
+  animation: inv-leaf-float 6.5s ease-in-out infinite;
+}
+
+@keyframes inv-heart-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -4px, 0) scale(1.06);
+  }
+}
+
+.inv--kala-07 .inv-ornament--romantic {
+  animation: inv-heart-float 4.8s ease-in-out infinite;
+}
+
+@keyframes inv-gold-breathe {
+  from {
+    opacity: 0.6;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.inv--kala-02 .inv-cover__eyebrow {
+  animation: inv-gold-breathe 4.5s ease-in-out infinite alternate;
+}
+
+/* ---------- Lightbox: buka/tutup halus ---------- */
+
+@keyframes inv-lightbox-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes inv-lightbox-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96) translate3d(0, 6px, 0);
+  }
+}
+
+@keyframes inv-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.inv-lightbox[open] {
+  animation: inv-lightbox-in 0.28s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+.inv-lightbox[open]::backdrop {
+  animation: inv-backdrop-in 0.28s ease both;
+}
+
+.inv-lightbox.is-closing {
+  animation: inv-lightbox-out 0.18s ease both;
+}
+
+/* ---------- Identitas visual & gerak per template ---------- */
+
+/* kala-01 Kala Lembut: hangat, lembut, tetap centered */
+.inv--kala-01 .inv-cover__card {
+  border-radius: 26px;
+}
+
+.inv--kala-01 .inv-profile__frame {
+  box-shadow: 0 14px 30px rgba(75, 46, 34, 0.1);
+}
+
+/* kala-02 Kala Malam: gelap sinematik, parallax/drift lebih terasa */
+.inv--kala-02 {
+  background-image: radial-gradient(circle at 50% -10%, rgba(201, 163, 92, 0.1), transparent 44%);
+}
+
+.inv--kala-02 .inv-cover__bg {
+  animation-duration: 14s;
+}
+
+.inv--kala-02 .inv-card {
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.3);
+}
+
+.inv--kala-02 .inv-section__title {
+  font-size: clamp(32px, 8.5vw, 40px);
+}
+
+/* kala-03 Kala Klasik: formal simetris, ornamen klasik */
+.inv--kala-03 .inv-section__title {
+  font-size: 25px;
+}
+
+.inv--kala-03 .inv-chapter-num {
+  color: #8a6d3f;
+}
+
+/* kala-04 Kala Editorial: split asimetris, grid 12 kolom, drop cap */
+.inv--kala-04 .inv-label {
+  justify-content: flex-start;
+}
+
+.inv--kala-04 .inv-chapter-num {
+  font-size: 20px;
+  color: #c98a4b;
+}
+
+.inv--kala-04 .inv-chapter-num::after {
+  width: 22px;
+}
+
+.inv--kala-04 .inv-section::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 36px;
+  height: 3px;
+  background: #1c2430;
+}
+
+.inv--kala-04 .inv-section {
+  padding: 36px 24px;
+}
+
+.inv--kala-04 .inv-quote__figure::before {
+  font-size: 78px;
+  color: #c98a4b;
+}
+
+.inv--kala-04 .inv-opening .inv-text::first-letter,
+.inv--kala-06 .inv-opening .inv-text::first-letter {
+  float: left;
+  padding: 4px 10px 0 0;
+  font-family: var(--kala-serif);
+  font-weight: 600;
+  font-size: 3.2em;
+  line-height: 0.82;
+  color: var(--kala-accent);
+}
+
+.inv--kala-04 .inv-profile__frame {
+  position: relative;
+}
+
+.inv--kala-04 .inv-profile__frame::before {
+  content: '';
+  position: absolute;
+  inset: 10px -10px -10px 10px;
+  border: 1px solid #c98a4b;
+  pointer-events: none;
+}
+
+@media (min-width: 720px) {
+  .inv--kala-04 {
+    max-width: 760px;
+  }
+
+  .inv--kala-04 .inv-content {
+    --inv-gutter: 30px;
+  }
+
+  .inv--kala-04 .inv-section {
+    padding: 44px 40px;
+  }
+
+  .inv--kala-04 .inv-profile {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: 28px;
+    align-items: center;
+    text-align: left;
+  }
+
+  .inv--kala-04 .inv-profile .inv-label {
+    grid-column: 1 / -1;
+  }
+
+  .inv--kala-04 .inv-profile__frame {
+    grid-column: 1 / 5;
+    grid-row: 2 / span 2;
+    width: 100%;
+    max-width: 200px;
+    height: auto;
+    aspect-ratio: 1;
+    margin: 0;
+  }
+
+  .inv--kala-04 .inv-profile .inv-section__title {
+    grid-column: 5 / -1;
+    margin: 0 0 8px;
+    text-align: left;
+  }
+
+  .inv--kala-04 .inv-profile .inv-section__title::after {
+    margin-left: 0;
+  }
+
+  .inv--kala-04 .inv-profile__date {
+    grid-column: 5 / -1;
+    text-align: left;
+  }
+
+  .inv--kala-04 .inv-details {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+
+  .inv--kala-04 .inv-gallery__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .inv--kala-04 .inv-gallery__item {
+    aspect-ratio: 4 / 5;
+  }
+
+  .inv--kala-04 .inv-gallery__item:first-child:not(:only-child) {
+    grid-column: span 2;
+    grid-row: span 2;
+    aspect-ratio: 4 / 5;
+  }
+
+  .inv--kala-04 .inv-gallery__item:only-child {
+    aspect-ratio: 16 / 10;
+  }
+}
+
+/* kala-05 Kala Botanikal: daun mengambang halus, galeri berirama */
+.inv--kala-05 .inv-gallery__grid {
+  gap: 14px 10px;
+}
+
+.inv--kala-05 .inv-gallery__item:nth-child(2n) {
+  margin-top: 16px;
+}
+
+.inv--kala-05 .inv-section {
+  border-radius: 22px;
+}
+
+/* kala-06 Kala Atelier: album majalah, nomor bab besar, drop cap */
+.inv--kala-06 .inv-label {
+  justify-content: flex-start;
+}
+
+.inv--kala-06 .inv-chapter-num {
+  font-size: 18px;
+  color: #b08a62;
+}
+
+.inv--kala-06 .inv-quote__figure::before {
+  color: #b08a62;
+}
+
+.inv--kala-06 .inv-section {
+  padding: 36px 24px;
+}
+
+@media (min-width: 720px) {
+  .inv--kala-06 {
+    max-width: 680px;
+  }
+
+  .inv--kala-06 .inv-content {
+    --inv-gutter: 26px;
+  }
+
+  .inv--kala-06 .inv-section {
+    padding: 42px 36px;
+  }
+
+  .inv--kala-06 .inv-profile {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: 24px;
+    align-items: center;
+  }
+
+  .inv--kala-06 .inv-profile .inv-label {
+    grid-column: 1 / -1;
+  }
+
+  .inv--kala-06 .inv-profile__frame {
+    grid-column: 1 / 5;
+    grid-row: 2 / span 2;
+    width: 100%;
+    max-width: 190px;
+    height: auto;
+    aspect-ratio: 1;
+    margin: 0;
+  }
+
+  .inv--kala-06 .inv-profile .inv-section__title {
+    grid-column: 5 / -1;
+    margin: 0 0 4px;
+  }
+
+  .inv--kala-06 .inv-profile .inv-section__title::after {
+    margin-left: 0;
+  }
+
+  .inv--kala-06 .inv-profile__date {
+    grid-column: 5 / -1;
+  }
+
+  .inv--kala-06 .inv-details {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  }
+}
+
+/* kala-07 Kala Romantis: hati berdenyut lembut, script */
+.inv--kala-07 .inv-quote__figure::before {
+  content: '\2665';
+  height: auto;
+  margin-bottom: 8px;
+  font-size: 24px;
+  color: #e7b6bc;
+}
+
+/* kala-08 Kala Sinematik: bab bernomor, kartu sinematik */
+.inv--kala-08 .inv-label {
+  justify-content: flex-start;
+  gap: 10px;
+  letter-spacing: 0.24em;
+}
+
+.inv--kala-08 .inv-chapter-num {
+  min-width: 30px;
+  min-height: 22px;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+.inv--kala-08 .inv-chapter-num::after {
+  display: none;
+}
+
+.inv--kala-08 .inv-section__title {
+  font-size: clamp(30px, 8vw, 38px);
+}
+
+.inv--kala-08 .inv-gallery__item {
+  border-radius: 4px;
+}
+
+/* ---------- Hormati prefers-reduced-motion (menang atas semua aturan) ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .has-motion [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+    translate: none !important;
+    transition: none !important;
+    will-change: auto !important;
+  }
+
+  .has-motion .inv-section .inv-section__title::after {
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .inv [data-parallax] {
+    translate: none !important;
+  }
+
+  .inv-ticker__track,
+  .inv-cover__bg,
+  .inv--kala-01 .inv-ornament,
+  .inv--kala-05 .inv-ornament--leaf,
+  .inv--kala-07 .inv-ornament--romantic,
+  .inv--kala-02 .inv-cover__eyebrow,
+  .inv-lightbox[open],
+  .inv-lightbox[open]::backdrop,
+  .inv--kala-06 .inv-gallery__item,
+  .inv--kala-05 .inv-gallery__item {
+    animation: none !important;
+  }
+
+  .inv-cover,
+  .inv-cover__inner,
+  .inv-button,
+  .inv-button::after,
+  .inv-gallery__item img,
+  .inv-gallery__item::after,
+  .inv-nav__links a::after,
+  .inv-nav__progress,
+  .inv-lightbox__close {
+    transition: none !important;
+  }
+
+  .inv-button:hover,
+  .inv-button:focus-visible,
+  .inv-gallery__item:hover img,
+  .inv-gallery__item:focus-visible img {
+    transform: none !important;
+  }
+
+  .inv-nav__progress {
+    transform: scaleX(var(--inv-progress, 0));
+  }
 }

@@ -318,5 +318,97 @@ function fileExists(rel: string): boolean {
   );
 }
 
+// ---------------------------------------------------------------------------
+// 4. Upgrade editorial & sistem animasi lightweight (tanpa library)
+// ---------------------------------------------------------------------------
+{
+  const motionPath = 'apps/web-kala/src/scripts/undangan-motion.ts';
+  const motionSrc = fileExists(motionPath) ? readRepo(motionPath) : '';
+  const sectionsSrc = readRepo('apps/web-kala/src/components/invitations/templates/InvitationSections.astro');
+  const cssSrc = readRepo('apps/web-kala/src/styles/invitation.css');
+  const scriptSrc = readRepo('apps/web-kala/src/scripts/undangan-invitation.ts');
+  const previewSrc = readRepo('apps/web-kala/src/scripts/undangan-preview.ts');
+
+  assert('motion: modul mandiri ada tanpa library animasi eksternal', fileExists(motionPath) && !/\b(gsap|lenis|lottie|jquery|scrolltrigger|anime\.js)\b/i.test(motionSrc));
+  assert(
+    'motion: reveal/stagger via IntersectionObserver + kelas is-visible',
+    motionSrc.includes('IntersectionObserver') &&
+      motionSrc.includes("'is-visible'") &&
+      motionSrc.includes('data-reveal') &&
+      motionSrc.includes('data-reveal-delay')
+  );
+  assert(
+    'motion: hiding hanya lewat .has-motion (tanpa JS/reduced-motion konten terlihat)',
+    cssSrc.includes('.has-motion [data-reveal]') &&
+      !/(^|\n)\s*\[data-reveal\]\s*\{[^}]*opacity:\s*0/s.test(cssSrc)
+  );
+  assert(
+    'motion: parallax rAF + scroll/resize pasif + cache layout + berhenti saat hidden',
+    motionSrc.includes('requestAnimationFrame') &&
+      motionSrc.includes('passive: true') &&
+      motionSrc.includes('getBoundingClientRect') &&
+      motionSrc.includes('document.hidden') &&
+      motionSrc.includes('--inv-parallax') &&
+      motionSrc.includes('visibilitychange')
+  );
+  assert(
+    'motion: hormati prefers-reduced-motion di JS & CSS (parallax/ticker/ornamen)',
+    motionSrc.includes('prefers-reduced-motion') &&
+      cssSrc.includes('@media (prefers-reduced-motion: reduce)') &&
+      cssSrc.includes('animation: none !important') &&
+      cssSrc.includes('translate: none !important')
+  );
+  assert(
+    'motion: tanpa innerHTML/set:html/eval/fetch/storage/iframe',
+    !/innerHTML|set:html|insertAdjacentHTML|document\.write|eval\(|fetch\(|XMLHttpRequest|localStorage|sessionStorage|document\.cookie|<iframe/i.test(motionSrc)
+  );
+  assert(
+    'sections: data-reveal/data-parallax, ticker aria-hidden, progress nav, tanpa inline style',
+    sectionsSrc.includes('data-reveal') &&
+      sectionsSrc.includes('data-reveal-delay') &&
+      sectionsSrc.includes('data-parallax') &&
+      sectionsSrc.includes('inv-ticker') &&
+      sectionsSrc.includes('data-inv-ticker-item') &&
+      sectionsSrc.includes('inv-nav__progress') &&
+      !/style=/.test(sectionsSrc) &&
+      !sectionsSrc.includes('is:inline') &&
+      !/<audio|<video|<iframe/i.test(sectionsSrc)
+  );
+  assert(
+    'CSS: tipografi editorial + ticker + reveal + lightbox + reduced-motion',
+    cssSrc.includes('@keyframes inv-marquee') &&
+      cssSrc.includes('@keyframes inv-lightbox-in') &&
+      cssSrc.includes('.inv-ticker') &&
+      cssSrc.includes('scaleX(var(--inv-progress') &&
+      cssSrc.includes('translate3d') &&
+      cssSrc.includes('will-change') &&
+      cssSrc.includes('.inv--kala-04 .inv-section::before') &&
+      cssSrc.includes('::first-letter')
+  );
+  assert(
+    'script undangan: init motion + transisi countdown/lightbox tetap aman',
+    scriptSrc.includes("from './undangan-motion'") &&
+      scriptSrc.includes('initInvitationMotion') &&
+      scriptSrc.includes('setCountdownText') &&
+      scriptSrc.includes('el.animate(') &&
+      scriptSrc.includes('is-closing') &&
+      !scriptSrc.includes('innerHTML')
+  );
+  assert(
+    'preview live: update ticker/kelas gerak galeri + refresh motion (tanpa merusak postMessage)',
+    previewSrc.includes('refreshInvitationMotion') &&
+      previewSrc.includes('data-inv-ticker-item') &&
+      previewSrc.includes('setAllText') &&
+      previewSrc.includes("setAttribute('data-reveal'") &&
+      previewSrc.includes("setAttribute('data-parallax'") &&
+      previewSrc.includes('event.origin !== window.location.origin')
+  );
+  assert(
+    'layout & build: tidak ada script inline tambahan / dependensi animasi baru',
+    !readRepo('apps/web-kala/src/layouts/InvitationLayout.astro').includes('<script') &&
+      !/"gsap"|"lenis"|"lottie"|"jquery"/.test(readRepo('apps/web-kala/package.json'))
+  );
+}
+
 console.log(`\nHasil UI undangan: ${passed} lulus, ${failed} gagal`);
 if (failed > 0) process.exit(1);

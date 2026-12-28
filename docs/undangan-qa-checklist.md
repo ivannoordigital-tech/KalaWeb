@@ -199,3 +199,13 @@ npx tsc --noEmit -p apps/cms/tsconfig.json
 | Field opsional `tagline`/`quote_text`/`quote_source`/`dress_code` + migrasi `20261228_120000_add_invitation_fields.ts` | ✅ unit/mock / ⏳ migrasi DB | `test-invitations:phase1` (validasi/sanitasi/DTO/PATCH), `tsc --noEmit`, `generate:types`; `npx payload migrate` naik/turun di DB lokal/staging ⏳ (PostgreSQL lokal tidak aktif). |
 | Foto maks 6 (sebelumnya 3) di CMS, endpoint media, editor, DTO, template, test | ✅ unit/mock | `test-invitations:phase1` (hook 6/7 foto), `phase3` (upload ke-7 409, paralel, `PATCH photos > 6`), `test:invitations:web` (normalize/view max 6, label editor). |
 | Ganti template via PATCH tanpa reset isian form + status simpan/error; invalidasi cache published lewat PATCH | ✅ unit/mock | `editor.test.ts`, `test-invitations:phase1` (PATCH `template_id`), script `undangan-editor.ts` (`syncForm: false`). Browser nyata ⏳. |
+
+## 19. Pembaruan 2026-12-28 - Upgrade visual editorial & animasi lightweight 8 template
+
+| Item | Status lokal | Bukti / catatan |
+|---|---|---|
+| 8 template: visual editorial (tipografi, nomor bab, grid 12 kolom desktop, ticker, ornamen per tema) | OK statis/build/wrangler lokal | InvitationSections.astro, invitation.css, wrangler dev --local /undangan/edit/pratinjau/ 200; uji visual manual 8 template di HP nyata belum. |
+| Modul gerak lightweight undangan-motion.ts (reveal IO, parallax rAF pasif, progress nav, active section; tanpa library) | OK unit/statis/build | 	est:invitations:web (11 assertion motion baru), chunk InvitationSections 7,01 kB / gzip 2,59 kB, tanpa script inline; CSP script-src 'self' tetap. |
+| Cover gate, countdown WIB, lightbox, ticker, reduced-motion, fallback tanpa JS | OK statis/unit; perilaku interaksi nyata sebagian | CSS hide hanya di .has-motion (JS), @media (prefers-reduced-motion: reduce) mematikan parallax/float/ticker/transisi; cover gate lock + #konten-undangan:target tetap; uji keyboard/HP/WhatsApp nyata belum. |
+| Pratinjau live: update ticker/galeri beranimasi + refresh motion | OK statis/wrangler lokal | undangan-preview.ts update data-inv-ticker-item, set data-reveal/data-parallax item galeri, panggil efreshInvitationMotion(); postMessage/validasi origin tetap; uji interaksi iframe nyata di browser belum. |
+| Regresi keamanan/test existing | OK | 	est:invitations:web, 	est:htmlblock-layout, 	est:invitations:phase5 (122 lulus, DB skip), 	est:role, build web-kala; tanpa dependensi baru; CMS/DB/bot/WeddingPress tidak disentuh. |
