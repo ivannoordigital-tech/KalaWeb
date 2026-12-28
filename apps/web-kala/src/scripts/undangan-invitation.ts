@@ -21,7 +21,7 @@ import {
 // bersama sehingga bundle template diekspor sebagai `/_astro/*.js` eksternal.
 // Script kecil tanpa import akan di-inline Astro dan diblokir CSP `script-src 'self'`.
 import { collapseWhitespace } from '../lib/invitations/format';
-import { initInvitationMotion } from './undangan-motion';
+import { initInvitationMotion, runCoverExit } from './undangan-motion';
 
 function prefersReducedMotion(): boolean {
   return (
@@ -67,6 +67,7 @@ function initCover(): void {
       opening = false;
       cover.hidden = true;
       cover.classList.remove('is-opened');
+      cover.classList.remove('is-gsap-opening');
       if (content) {
         content.scrollIntoView({ behavior: 'auto', block: 'start' });
         content.focus({ preventScroll: true });
@@ -79,7 +80,11 @@ function initCover(): void {
     }
 
     if (content) content.scrollIntoView({ behavior: 'auto', block: 'start' });
-    window.setTimeout(focusContent, 360);
+    // Enhancement pro (bila sudah termuat) mengambil alih timeline keluar;
+    // fallback transisi CSS tetap ~360 ms bila belum/tidak tersedia.
+    if (!runCoverExit(cover, focusContent)) {
+      window.setTimeout(focusContent, 360);
+    }
   });
 }
 
@@ -252,11 +257,64 @@ export function initLightbox(): void {
   }
 }
 
+function connectionIsConstrained(): boolean {
+  const nav = navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string };
+  };
+  const connection = nav.connection;
+  if (!connection) return false;
+  if (connection.saveData) return true;
+  return /(^|-)2g$/i.test(String(connection.effectiveType || ''));
+}
+
+/**
+ * Muat enhancement gerak pro secara lazy setelah first paint/idle.
+ * - Tidak pernah dimuat saat prefers-reduced-motion atau koneksi hemat/2G.
+ * - Kegagalan import diabaikan; baseline tetap berjalan tanpa error.
+ */
+function motionProDisabled(): boolean {
+  if (document.documentElement.getAttribute('data-inv-motion') === 'off') return true;
+  const root = document.querySelector<HTMLElement>('[data-inv]');
+  return root?.getAttribute('data-inv-motion') === 'off';
+}
+
+function scheduleMotionPro(): void {
+  if (typeof window === 'undefined') return;
+  if (prefersReducedMotion() || connectionIsConstrained() || motionProDisabled()) return;
+
+  const run = (): void => {
+    if (prefersReducedMotion() || connectionIsConstrained() || motionProDisabled()) return;
+    const start = (): void => {
+      import('./undangan-motion-pro')
+        .then((mod) => {
+          try {
+            const root = document.querySelector<HTMLElement>('[data-inv]');
+            mod.initMotionPro(root || document.documentElement);
+          } catch {
+            // Biarkan baseline tetap berjalan.
+          }
+        })
+        .catch(() => {
+          // Chunk gagal dimuat (offline/CSP): baseline tetap utuh.
+        });
+    };
+    if ('requestIdleCallback' in window) {
+      window.requestIdleCallback(start, { timeout: 1200 });
+    } else {
+      window.setTimeout(start, 180);
+    }
+  };
+
+  if (document.readyState === 'complete') run();
+  else window.addEventListener('load', run, { once: true });
+}
+
 function initInvitation(): void {
   initCover();
   initCountdown();
   initLightbox();
   initInvitationMotion();
+  scheduleMotionPro();
 }
 
 if (document.readyState === 'loading') {

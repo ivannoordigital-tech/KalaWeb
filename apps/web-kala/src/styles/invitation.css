@@ -2937,3 +2937,138 @@ body:has(.inv-cover--preview) {
     transform: scaleX(var(--inv-progress, 0));
   }
 }
+/* ==========================================================================
+   GSAP progressive enhancement (hanya aktif setelah html.has-gsap ditambahkan
+   modul lazy `undangan-motion-pro.ts`; tanpa JS/GSAP/reduced-motion aturan
+   di bawah tidak aktif dan baseline tetap utuh).
+   ========================================================================== */
+
+/* GSAP mengambil alih transform cover background/ornamen. */
+.has-gsap .inv-cover__bg,
+.has-gsap .inv-ornament,
+.has-gsap .inv--kala-05 .inv-ornament--leaf,
+.has-gsap .inv--kala-07 .inv-ornament--romantic,
+.has-gsap .inv--kala-02 .inv-cover__eyebrow {
+  animation: none;
+}
+
+/* Elemen yang diatur GSAP tidak memakai transisi/reveal CSS baseline. */
+.has-gsap [data-intro-item],
+.has-gsap [data-cover-intro] > *,
+.has-gsap [data-split-heading],
+.has-gsap [data-split-heading] *,
+.has-gsap [data-mask-reveal],
+.has-gsap [data-mask-reveal] img,
+.has-gsap [data-gallery-card],
+.has-gsap [data-gallery-card] img,
+.has-gsap [data-chapter-num],
+.has-gsap [data-divider],
+.has-gsap [data-gsap-parallax],
+.has-gsap [data-gsap-tilt],
+.has-gsap [data-gsap-ticker],
+.has-gsap .inv-cover__bg,
+.has-gsap .inv-cover__media,
+.has-gsap .inv-cover__scrim,
+.has-gsap .inv-cover [data-reveal],
+.has-gsap .inv-gallery [data-reveal] {
+  transition: none;
+}
+
+/* Timeline keluar cover (GSAP): matikan transisi CSS dan jaga state awal
+   terlihat sampai timeline mengambil alih; unlock scroll tetap via .is-opened. */
+.inv-cover.is-opened.is-gsap-opening {
+  opacity: 1;
+  transform: none;
+}
+
+.inv-cover.is-opened.is-gsap-opening .inv-cover__inner {
+  opacity: 1;
+  transform: none;
+}
+
+.inv-cover.is-gsap-opening,
+.inv-cover.is-gsap-opening .inv-cover__inner {
+  transition: none !important;
+}
+
+/* Partikel/ornamen ambient dekoratif (aria-hidden, pointer-events: none). */
+.inv-ambient {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.inv-ambient__dot {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--kala-peach-2);
+  opacity: 0.32;
+  pointer-events: none;
+}
+
+.inv-ambient__dot:nth-child(even) {
+  border-radius: 0 50% 0 50%;
+}
+
+.inv-ambient__dot:nth-child(1) {
+  left: 9%;
+  top: 15%;
+  width: 5px;
+  height: 5px;
+}
+
+.inv-ambient__dot:nth-child(2) {
+  left: 87%;
+  top: 12%;
+}
+
+.inv-ambient__dot:nth-child(3) {
+  left: 16%;
+  top: 43%;
+  width: 3px;
+  height: 3px;
+}
+
+.inv-ambient__dot:nth-child(4) {
+  left: 82%;
+  top: 47%;
+  width: 5px;
+  height: 5px;
+}
+
+.inv-ambient__dot:nth-child(5) {
+  left: 50%;
+  top: 7%;
+}
+
+.inv-ambient__dot:nth-child(6) {
+  left: 23%;
+  top: 27%;
+  width: 3px;
+  height: 3px;
+}
+
+.inv-ambient__dot:nth-child(7) {
+  left: 73%;
+  top: 29%;
+}
+
+.inv-ambient__dot:nth-child(8) {
+  left: 90%;
+  top: 71%;
+  width: 3px;
+  height: 3px;
+}
+
+/* Pointer tilt & pinned gallery: jaga komposisi 3D tetap halus. */
+.has-gsap [data-gsap-tilt] {
+  transform-style: preserve-3d;
+}
+
+.has-gsap [data-gsap-ticker] {
+  transform-origin: center;
+}

@@ -1,4 +1,4 @@
-# Runbook — Undangan Digital Kala (Fase 1, 2, 3, 4 & 5)
+﻿# Runbook — Undangan Digital Kala (Fase 1, 2, 3, 4 & 5)
 
 > **Status:** Fase 1 (fondasi data, akses, token & admin), **Fase 2** (halaman publik SSR
 > `/undangan/<slug>[/<nama-tamu>]`, header keamanan & CSP — lihat §10), **Fase 3**
@@ -1176,3 +1176,46 @@ pm run build --workspace=web-kala sukses (script undangan eksternal /_astro/*.js
 pm run test:invitations:phase5 --workspace=cms-kala 122 lulus (DB skip), 
 pm run test:role --workspace=cms-kala lulus, wrangler dev --local: /undangan/edit/pratinjau/ 200 dengan CSP ketat, HTML memuat data-reveal/data-parallax/ticker/progress, dua script module eksternal, tanpa inline script/style. Halaman publik lokal /undangan/tes-undangan/budi-santoso/ mengembalikan 503 karena CMS tidak tersedia di lingkungan lokal (bukan regresi kode); verifikasi live dilakukan setelah push.
 - Batas yang belum teruji: interaksi visual nyata di HP kelas menengah/in-app browser WhatsApp, rasio scroll nyata parallax, dan uji visual 8 template secara manual.
+
+## 16. Pembaruan 2026-12-28 - Efek GSAP selektif (hybrid progressive enhancement)
+
+- Cakupan: `apps/web-kala` saja (`templates/InvitationSections.astro`, `styles/invitation.css`, `scripts/undangan-invitation.ts`, `scripts/undangan-motion.ts`, `scripts/undangan-motion-pro.ts` baru, `scripts/undangan-preview.ts`, `package.json` + `package-lock.json` root) + test `ui.test.ts`. Tidak menyentuh CMS/DB, `tes-undangan`, `wa-clinic-bot`/WAHA, atau WeddingPress.
+- Dependensi baru: `gsap@^3.15.1` (lisensi standar GreenSock no-charge) di workspace `web-kala`. Plugin yang dipakai: `ScrollTrigger` dan `SplitText`. Tidak memakai Lenis/ScrollSmoother/scroll-jacking, tanpa CDN, tanpa audio/video/iframe/tracker.
+
+### 16.1 Arsitektur hybrid (baseline + enhancement lazy)
+
+1. **Baseline tetap `undangan-motion.ts` (tanpa library)**: reveal IntersectionObserver, parallax rAF pasif, nav progress, ticker CSS, countdown/lightbox/RSVP, cover gate. Tanpa JS/GSAP/reduced-motion semua konten terlihat dan interaksi wajib tetap jalan.
+2. **Enhancement `undangan-motion-pro.ts` (dynamic chunk `/_astro/undangan-motion-pro.*.js`)**: diimpor dinamis oleh `undangan-invitation.ts` hanya setelah `load` + `requestIdleCallback` (fallback `setTimeout` 180 ms), tidak memblokir first paint. Entry tidak pernah static-import `gsap`.
+3. **Syarat skip (tidak memuat/menginisialisasi GSAP)**:
+   - `prefers-reduced-motion: reduce` (dicek sebelum load, sebelum `initMotionPro`, dan saat media query berubah → teardown + hapus `has-gsap`);
+   - `navigator.connection.saveData === true` atau `effectiveType` 2g (`2g`/`slow-2g`);
+   - atribut opt-out `data-inv-motion="off"` pada `<html>` atau `<article class="inv">` (mis. disetel sebelum halaman dimuat);
+   - import chunk gagal/offline/CSP → `.catch()` diabaikan, baseline tetap berjalan tanpa error.
+4. **Fallback visible & cleanup**: kelas `html.has-gsap` baru ditambahkan setelah modul siap; hanya di bawah kelas itu CSS baseline menyerahkan transform/transisi ke GSAP. Bila inisialisasi error, `pagehide`, atau reduced-motion diaktifkan, `teardownMotionPro()` me-revert SplitText, mematikan ScrollTrigger, menghapus seluruh inline style yang dikelola, dan menghapus `has-gsap`. Elemen dekoratif `aria-hidden`, pointer tilt hanya pointer fine, `will-change` tidak dipasang massal, animasi hanya transform/opacity/clip-path.
+5. **CSP & keamanan**: semua script tetap bundled `/_astro/*.js` eksternal (`script-src 'self'`), tanpa inline script/style, tanpa `'unsafe-inline'`/`eval`, tanpa `innerHTML`/`set:html` untuk data pengguna, tanpa CDN.
+
+### 16.2 Efek & atribut deklaratif (berlaku 8 template via komponen bersama)
+
+| Efek | Atribut / selector | Catatan |
+|---|---|---|
+| 1. Cover intro timeline | `[data-scene="cover"]`, `[data-cover-intro]`, `[data-intro-item="eyebrow\|title\|names\|date\|card\|cta"]` | Zoom bg 1.12→1 + drift, ornamen, eyebrow, judul (SplitText lines/words mask di publik), nama/tanggal, kartu tamu, tombol Buka Undangan berurutan; total ±1.6 dtk; tombol hanya opacity/transform sehingga tetap bisa diklik; `aria: 'auto'` menjaga teks screen reader. |
+| 2. Split heading scroll reveal | `[data-split-heading]` (h2 section + blockquote) | `ScrollTrigger.batch`, `start: 'top 82%'`, sekali; line mask + naik/rotateX; fallback terlihat; dilewati di preview. |
+| 3. Sticky scene galeri (efek utama) | `#galeri[data-scene="gallery"]`, `[data-gallery-card]` | Hanya desktop `(min-width: 768px) and (pointer: fine)`, bukan preview: `pin: true`, `pinSpacing: true`, `end: () => '+=' + Math.round(innerHeight * 0.75)`, `scrub: 0.6`, `anticipatePin: 1`, kartu stack/offset/rotate kecil + `clip-path` + scale + parallax internal gambar. Mobile/preview/reduced-motion = grid normal tanpa pin. |
+| 4. Layered parallax | Preview cover: `.inv-cover__media`, `.inv-cover__scrim`, `[data-gsap-parallax]`, `[data-intro-item="card"]`; konten: scrub per section | Cover publik fixed/terkunci sehingga layer parallax cover aktif di pratinjau (relatif scroll); publik mendapat kedalaman dari intro cover + scrub chapter/divider + parallax internal galeri. Tidak menabrak `--inv-parallax` baseline (wrapper/anak berbeda; baseline memakai properti `translate`, GSAP memakai `transform`). |
+| 5. Image mask reveal | `[data-mask-reveal]` (frame profil + item galeri non-pin) | `clip-path: inset(... round radius)` → 0 + gambar scale 1.12→1 saat masuk viewport (sekali); dilewati untuk kartu galeri yang di-pin/di preview; tanpa layout shift. |
+| 6. Chapter number & divider scrub | `[data-chapter-num]`, `[data-divider]` | Satu ScrollTrigger scrub per section: angka bab bergeser/rotate halus, garis divider `scaleX` menggambar; dekoratif `aria-hidden`. |
+| 7. Pointer tilt 3D | `[data-gsap-tilt]` (frame profil + kartu galeri) | Hanya `(pointer: fine)`, bukan preview/touch; `gsap.quickTo` rotateX/rotateY ±3° + `transformPerspective`, kembali 0 saat pointer leave. |
+| 8. Ticker scroll-aware | `[data-gsap-ticker]` | Parent `.inv-ticker` diberi skew halus (±2.2°) dari `ScrollTrigger` velocity scroll; animasi marquee CSS baseline tidak berubah/dirusak. |
+| 9. Ambient particles | `[data-ambient]` + 8× `[data-ambient-dot]` | 8 titik/daun dekoratif per tema, float/rotate sangat halus via GSAP, `aria-hidden`, `pointer-events: none`. |
+| 10. Cover gate exit | `[data-cover-open]` → bridge `setCoverExitAnimator` / `runCoverExit` di `undangan-motion.ts` | Timeline GSAP cover opacity/scale/blur ringan/clip + stagger judul/kartu/isi keluar, total ≤ ~500 ms; `.is-opened` tetap meng-unlock scroll seketika; fokus ke `#konten-undangan` tetap; fallback transisi CSS 360 ms bila pro belum termuat; tidak ada listener klik ganda. |
+
+### 16.3 Pratinjau live (`/undangan/edit/pratinjau/`)
+
+- Mode `inv--preview`/`data-preview` melewati **SplitText, pin galeri, pointer tilt**, dan mask galeri dinamis; cover tetap relatif tanpa kunci scroll.
+- Setiap `postMessage` tetap memanggil `refreshInvitationMotion()` lalu `undangan-preview.ts` memanggil `refreshMotionProIfActive()`: hanya bila `html.has-gsap` aktif, modul pro diimpor dinamis dan `refreshMotionPro()` me-revert SplitText publik (bila ada), mengikat elemen mask baru tanpa duplikasi, lalu `ScrollTrigger.refresh()`. Field live tidak pernah dipecah SplitText.
+
+### 16.4 Ukuran chunk & verifikasi
+
+- Hasil build `npm run build --workspace=web-kala`: entry `InvitationSections.astro_*.js` **9.25 kB (gzip 3.51 kB)**; chunk GSAP terpisah `undangan-motion-pro.*.js` **135.37 kB (gzip 52.53 kB)** (core + ScrollTrigger + SplitText, dynamic chunk); tidak ada `SplitText`/`ScrollTrigger`/`registerPlugin` di chunk entry; tidak ada script inline di HTML.
+- Verifikasi lokal: `test:invitations:web` lulus (73 assertion UI termasuk 13 assertion GSAP lazy), `test:htmlblock-layout`, build web-kala, `test:invitations:phase5` (122 lulus, DB skip), `test:role`, wrangler lokal halaman pratinjau 200 + CSP ketat + script eksternal.
+- Risiko/catatan: pinning ScrollTrigger di dalam kolom `.inv-content` (flex column, max-width 480px) perlu diuji visual di Safari iOS/desktop nyata; SplitText dihitung setelah load/idle (font self-host preload) sehingga perubahan font sangat lambat bisa menggeser pemenggalan baris; animasi ambient/ticker/pin tetap berjalan di perangkat menengah dan perlu diuji performa nyata di HP/in-app browser WhatsApp; teardown `pagehide` mengembalikan baseline untuk back-forward cache; perilaku pointer tilt dan sticky galeri belum diuji di perangkat sentuh/desktop nyata.

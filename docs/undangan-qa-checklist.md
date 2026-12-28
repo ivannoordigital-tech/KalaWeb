@@ -1,4 +1,4 @@
-# Checklist QA Adversarial — Undangan Digital Kala (PRD §15)
+﻿# Checklist QA Adversarial — Undangan Digital Kala (PRD §15)
 
 | Item | Nilai |
 |---|---|
@@ -209,3 +209,14 @@ npx tsc --noEmit -p apps/cms/tsconfig.json
 | Cover gate, countdown WIB, lightbox, ticker, reduced-motion, fallback tanpa JS | OK statis/unit; perilaku interaksi nyata sebagian | CSS hide hanya di .has-motion (JS), @media (prefers-reduced-motion: reduce) mematikan parallax/float/ticker/transisi; cover gate lock + #konten-undangan:target tetap; uji keyboard/HP/WhatsApp nyata belum. |
 | Pratinjau live: update ticker/galeri beranimasi + refresh motion | OK statis/wrangler lokal | undangan-preview.ts update data-inv-ticker-item, set data-reveal/data-parallax item galeri, panggil efreshInvitationMotion(); postMessage/validasi origin tetap; uji interaksi iframe nyata di browser belum. |
 | Regresi keamanan/test existing | OK | 	est:invitations:web, 	est:htmlblock-layout, 	est:invitations:phase5 (122 lulus, DB skip), 	est:role, build web-kala; tanpa dependensi baru; CMS/DB/bot/WeddingPress tidak disentuh. |
+
+## 20. Pembaruan 2026-12-28 - Efek GSAP selektif (hybrid progressive enhancement)
+
+| Item | Status lokal | Bukti / catatan |
+|---|---|---|
+| Dependensi `gsap@^3.15.1` + modul lazy `undangan-motion-pro.ts` (ScrollTrigger + SplitText) | OK unit/statis/build | `apps/web-kala/package.json`, `package-lock.json`; entry `InvitationSections` 9.25 kB (gzip 3.51 kB) tanpa SplitText/ScrollTrigger; chunk pro terpisah 135.37 kB (gzip 52.53 kB); loader dynamic import setelah load + requestIdleCallback. |
+| Loader skip reduced-motion / saveData / 2g / `data-inv-motion="off"`; fallback error & teardown | OK unit/statis | `undangan-invitation.ts` (`connectionIsConstrained`, `motionProDisabled`, `.catch()`), `undangan-motion-pro.ts` (`teardownMotionPro`, `pagehide`, reduce change, hapus inline style + `has-gsap`); `test:invitations:web` 13 assertion GSAP lazy. |
+| 10 efek deklaratif via `data-*` (intro cover, split heading, pin galeri, layered parallax, mask reveal, chapter/divider scrub, tilt, ticker, ambient, exit cover) | OK statis/build; perilaku visual nyata sebagian | `InvitationSections.astro` (data-scene cover/gallery, data-cover-intro, data-intro-item, data-split-heading, data-gallery-card, data-mask-reveal, data-gsap-tilt, data-chapter-num, data-divider, data-gsap-parallax, data-gsap-ticker, data-ambient-dot), `invitation.css` aturan `.has-gsap` + `.inv-ambient` + `.is-gsap-opening`; uji pin/tilt/scroll di perangkat nyata belum. |
+| Preview aman: tanpa SplitText/pin/tilt; `refreshMotionPro()` via postMessage hanya bila `has-gsap` | OK statis/build/wrangler lokal | `undangan-preview.ts` (`refreshMotionProIfActive`), `refreshMotionPro()` revert SplitText/refresh ScrollTrigger; field live tidak dipecah; uji interaksi iframe di browser nyata belum. |
+| Fallback tanpa JS/GSAP/reduced-motion/preview/mobile: konten terlihat, baseline utuh, CSP ketat | OK unit/statis/lokal | CSS hide GSAP hanya di `.has-gsap`; baseline `has-motion` + IO tetap; cover gate `:target` tetap; tanpa inline script/style/CDN; `test:invitations:web`, `test:htmlblock-layout`, `test:invitations:phase5`, `test:role`, build web-kala lulus; verifikasi live setelah push. |
+| Batas belum teruji | - | Performa pin/ScrollTrigger di HP kelas menengah & in-app browser WhatsApp, geser baris SplitText setelah font lambat, pointer tilt nyata, bfcache `pagehide`, dan uji visual manual 8 template di perangkat nyata. |

@@ -404,9 +404,154 @@ function fileExists(rel: string): boolean {
       previewSrc.includes('event.origin !== window.location.origin')
   );
   assert(
-    'layout & build: tidak ada script inline tambahan / dependensi animasi baru',
+    'layout & build: tanpa script inline; dependensi animasi hanya GSAP lazy (tanpa Lenis/Lottie/jQuery/ScrollSmoother)',
     !readRepo('apps/web-kala/src/layouts/InvitationLayout.astro').includes('<script') &&
-      !/"gsap"|"lenis"|"lottie"|"jquery"/.test(readRepo('apps/web-kala/package.json'))
+      /"gsap"\s*:\s*"\^3\.15\.1"/.test(readRepo('apps/web-kala/package.json')) &&
+      !/"lenis"|"lottie"|"jquery"|"scrollsmoother"/i.test(readRepo('apps/web-kala/package.json'))
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 5. Enhancement GSAP + ScrollTrigger + SplitText (lazy, progressive)
+// ---------------------------------------------------------------------------
+{
+  const proPath = 'apps/web-kala/src/scripts/undangan-motion-pro.ts';
+  const proSrc = fileExists(proPath) ? readRepo(proPath) : '';
+  const invitationSrc = readRepo('apps/web-kala/src/scripts/undangan-invitation.ts');
+  const motionSrc = readRepo('apps/web-kala/src/scripts/undangan-motion.ts');
+  const sectionsSrc = readRepo('apps/web-kala/src/components/invitations/templates/InvitationSections.astro');
+  const cssSrc = readRepo('apps/web-kala/src/styles/invitation.css');
+  const previewSrc = readRepo('apps/web-kala/src/scripts/undangan-preview.ts');
+  const pkgSrc = readRepo('apps/web-kala/package.json');
+
+  assert(
+    'gsap: dependency workspace web-kala ^3.15.1 (lisensi standar no-charge)',
+    /"gsap"\s*:\s*"\^3\.15\.1"/.test(pkgSrc)
+  );
+  assert(
+    'pro module ada & memakai gsap/ScrollTrigger/SplitText + registerPlugin + API init/refresh',
+    fileExists(proPath) &&
+      /from ['"]gsap['"]/.test(proSrc) &&
+      proSrc.includes("from 'gsap/ScrollTrigger'") &&
+      proSrc.includes("from 'gsap/SplitText'") &&
+      proSrc.includes('registerPlugin') &&
+      proSrc.includes('export function initMotionPro') &&
+      proSrc.includes('export function refreshMotionPro') &&
+      proSrc.includes("aria: 'auto'")
+  );
+  assert(
+    'entry baseline: tanpa static import gsap; hanya dynamic import modul pro setelah load/idle',
+    !/from ['"]gsap|from ['"]\.\/undangan-motion-pro['"]/i.test(invitationSrc) &&
+      invitationSrc.includes("import('./undangan-motion-pro')") &&
+      invitationSrc.includes('initMotionPro') &&
+      invitationSrc.includes('requestIdleCallback') &&
+      invitationSrc.includes('prefersReducedMotion') &&
+      invitationSrc.includes("addEventListener('load'")
+  );
+  assert(
+    'loader menghormati reduced-motion + saveData/2G dan aman bila import gagal',
+    invitationSrc.includes('connectionIsConstrained') &&
+      invitationSrc.includes('saveData') &&
+      invitationSrc.includes('effectiveType') &&
+      invitationSrc.includes('2g$/i') &&
+      invitationSrc.includes('if (prefersReducedMotion() || connectionIsConstrained() || motionProDisabled()) return') &&
+      invitationSrc.includes("getAttribute('data-inv-motion') === 'off'") &&
+      invitationSrc.includes('.catch(') &&
+      !invitationSrc.includes("import('../scripts/undangan-motion-pro')")
+  );
+  assert(
+    'pro: efek wajib tersedia (intro cover, split heading, pin galeri, layered parallax, mask, chapter scrub, tilt, ticker, ambient, exit cover)',
+    proSrc.includes('setupCoverIntro') &&
+      proSrc.includes('setupSplitHeadings') &&
+      proSrc.includes('setupGalleryScene') &&
+      proSrc.includes('window.innerHeight * 0.75') &&
+      proSrc.includes('pin: true') &&
+      proSrc.includes('pinSpacing: true') &&
+      proSrc.includes('setupCoverParallax') &&
+      proSrc.includes('setupMaskReveals') &&
+      proSrc.includes('setupSectionScrub') &&
+      proSrc.includes('setupPointerTilt') &&
+      proSrc.includes('setupTicker') &&
+      proSrc.includes('setupAmbient') &&
+      proSrc.includes('animateCoverExit') &&
+      proSrc.includes('quickTo') &&
+      proSrc.includes("start: 'top 82%'") &&
+      proSrc.includes('ScrollTrigger.batch') &&
+      proSrc.includes('ignoreMobileResize: true')
+  );
+  assert(
+    'pro: preview skip SplitText/pin/tilt + refresh aman tanpa duplikasi',
+    proSrc.includes('previewMode') &&
+      proSrc.includes('if (preview) {') &&
+      proSrc.includes('!preview &&') &&
+      proSrc.includes('if (previewMode) return;') &&
+      proSrc.includes('revertSplits()') &&
+      proSrc.includes('ScrollTrigger.refresh()') &&
+      proSrc.includes('data-pro-mask') &&
+      proSrc.includes('setupMaskReveals(activeRoot, previewMode, pinActive)')
+  );
+  assert(
+    'pro: fallback & cleanup (has-gsap hanya setelah siap, teardown pulihkan visible, pagehide, reduced-motion change)',
+    proSrc.includes("classList.add('has-gsap')") &&
+      proSrc.includes("classList.remove('has-gsap')") &&
+      proSrc.includes('teardownMotionPro') &&
+      proSrc.includes("removeAttribute('style')") &&
+      proSrc.includes("addEventListener('pagehide'") &&
+      proSrc.includes("addEventListener('change'") &&
+      proSrc.includes('if (prefersReducedMotion()) return') &&
+      proSrc.includes('try {') &&
+      proSrc.includes('} catch {') &&
+      proSrc.includes('clearProps')
+  );
+  assert(
+    'template: atribut data-* deklaratif efek ada (berlaku 8 template via komponen bersama)',
+    sectionsSrc.includes('data-scene="cover"') &&
+      sectionsSrc.includes('data-cover-intro') &&
+      sectionsSrc.includes('data-intro-item="eyebrow"') &&
+      sectionsSrc.includes('data-intro-item="title"') &&
+      sectionsSrc.includes('data-intro-item="card"') &&
+      sectionsSrc.includes('data-intro-item="cta"') &&
+      sectionsSrc.includes('data-split-heading') &&
+      sectionsSrc.includes('data-scene="gallery"') &&
+      sectionsSrc.includes('data-gallery-card') &&
+      sectionsSrc.includes('data-mask-reveal') &&
+      sectionsSrc.includes('data-gsap-tilt') &&
+      sectionsSrc.includes('data-chapter-num') &&
+      sectionsSrc.includes('data-divider') &&
+      sectionsSrc.includes('data-gsap-parallax') &&
+      sectionsSrc.includes('data-gsap-ticker') &&
+      sectionsSrc.includes('data-ambient-dot') &&
+      sectionsSrc.includes('data-ambient')
+  );
+  assert(
+    'pro: keamanan — tanpa innerHTML/set:html/eval/fetch/storage/CDN/audio/video/iframe/scroll-jacking',
+    !/innerHTML|set:html|insertAdjacentHTML|document\.write|eval\(|fetch\(|XMLHttpRequest|localStorage|sessionStorage|document\.cookie|<iframe|<audio|<video|https?:\/\/|ScrollSmoother|Lenis/i.test(proSrc)
+  );
+  assert(
+    'CSS: enhancement has-gsap, cover exit, ambient, fallback/reduced-motion tetap utuh',
+    cssSrc.includes('.has-gsap') &&
+      cssSrc.includes('.inv-cover.is-opened.is-gsap-opening') &&
+      cssSrc.includes('.inv-ambient__dot') &&
+      cssSrc.includes('.has-gsap .inv-cover__bg') &&
+      cssSrc.includes('.has-gsap [data-split-heading]') &&
+      cssSrc.includes('@media (prefers-reduced-motion: reduce)') &&
+      cssSrc.includes('animation: none')
+  );
+  assert(
+    'preview live: refresh pro hanya bila has-gsap aktif (tidak memaksa load saat reduced/saveData)',
+    previewSrc.includes('refreshMotionProIfActive') &&
+      previewSrc.includes("classList.contains('has-gsap')") &&
+      previewSrc.includes("import('./undangan-motion-pro')") &&
+      previewSrc.includes('refreshInvitationMotion')
+  );
+  assert(
+    'cover exit bridge: tanpa listener ganda & fallback 360 ms tetap ada',
+    motionSrc.includes('setCoverExitAnimator') &&
+      motionSrc.includes('runCoverExit') &&
+      invitationSrc.includes('if (!runCoverExit(cover, focusContent))') &&
+      invitationSrc.includes('window.setTimeout(focusContent, 360)') &&
+      (invitationSrc.match(/openButton\.addEventListener\('click'/g) || []).length === 1 &&
+      !proSrc.includes("data-cover-open")
   );
 }
 

@@ -253,6 +253,31 @@ export function initInvitationMotion(): void {
 }
 
 /**
+ * Jembatan opsional untuk animasi keluar cover yang disediakan modul
+ * enhancement pro (dimuat lazy). Entry baseline tidak mengimpor modul pro;
+ * bila animator belum terdaftar, pemanggil memakai fallback CSS/transisi waktu.
+ */
+export type CoverExitAnimator = (
+  cover: HTMLElement,
+  done: () => void
+) => boolean;
+
+let coverExitAnimator: CoverExitAnimator | null = null;
+
+export function setCoverExitAnimator(animator: CoverExitAnimator | null): void {
+  coverExitAnimator = animator;
+}
+
+export function runCoverExit(cover: HTMLElement, done: () => void): boolean {
+  if (!coverExitAnimator) return false;
+  try {
+    return coverExitAnimator(cover, done) === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Pindai ulang elemen baru (mis. galeri hasil update pratinjau live) tanpa
  * menggandakan observer/listener.
  */

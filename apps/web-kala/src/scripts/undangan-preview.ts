@@ -112,6 +112,23 @@ function applyPhotos(payload: PreviewPayload): void {
   initLightbox();
 }
 
+function refreshMotionProIfActive(): void {
+  // Hanya muat/panggil modul pro bila enhancement memang sudah aktif
+  // (menghormati reduced-motion/saveData karena kelas has-gsap tidak dipasang).
+  if (!document.documentElement.classList.contains('has-gsap')) return;
+  import('./undangan-motion-pro')
+    .then((mod) => {
+      try {
+        mod.refreshMotionPro();
+      } catch {
+        // abaikan
+      }
+    })
+    .catch(() => {
+      // abaikan
+    });
+}
+
 function applyPreview(payload: PreviewPayload): void {
   const display = derivePreviewDisplay(payload);
 
@@ -231,6 +248,8 @@ function applyPreview(payload: PreviewPayload): void {
 
   // Galeri baru / section yang berubah ikut terpasang ke observer gerak.
   refreshInvitationMotion();
+  // Enhancement pro (bila aktif): refresh ScrollTrigger tanpa SplitText/pin.
+  refreshMotionProIfActive();
 }
 
 function handleMessage(event: MessageEvent): void {

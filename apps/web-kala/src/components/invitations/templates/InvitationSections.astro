@@ -57,6 +57,7 @@ const hasDressCode = Boolean(view.dressCode && view.dressCode.trim());
     class:list={['inv-cover', preview && 'inv-cover--preview']}
     id="sampul"
     data-cover
+    data-scene="cover"
     aria-labelledby="inv-title"
   >
     <div class="inv-cover__media">
@@ -73,28 +74,33 @@ const hasDressCode = Boolean(view.dressCode && view.dressCode.trim());
       />
       <div class="inv-cover__scrim" aria-hidden="true"></div>
     </div>
-    <div class="inv-cover__inner">
-      {(isClassic || preview) && <div class="inv-ornament inv-ornament--classic" data-reveal="fade" aria-hidden="true"></div>}
-      {(isBotanical || preview) && <div class="inv-ornament inv-ornament--leaf" data-reveal="zoom" aria-hidden="true"></div>}
-      {(isRomantic || preview) && <div class="inv-ornament inv-ornament--romantic" data-reveal="zoom" aria-hidden="true"></div>}
+    <div class="inv-ambient" data-ambient aria-hidden="true">
+      {Array.from({ length: 8 }, (_, index) => (
+        <span class="inv-ambient__dot" data-ambient-dot={String(index + 1)}></span>
+      ))}
+    </div>
+    <div class="inv-cover__inner" data-cover-intro>
+      {(isClassic || preview) && <div class="inv-ornament inv-ornament--classic" data-reveal="fade" data-gsap-parallax="ornament" aria-hidden="true"></div>}
+      {(isBotanical || preview) && <div class="inv-ornament inv-ornament--leaf" data-reveal="zoom" data-gsap-parallax="ornament" aria-hidden="true"></div>}
+      {(isRomantic || preview) && <div class="inv-ornament inv-ornament--romantic" data-reveal="zoom" data-gsap-parallax="ornament" aria-hidden="true"></div>}
       {(isEditorial || preview) && initials && (
-        <p class="inv-monogram" data-inv-monogram data-reveal="zoom" aria-hidden="true">{initials}</p>
+        <p class="inv-monogram" data-inv-monogram data-reveal="zoom" data-gsap-parallax="monogram" aria-hidden="true">{initials}</p>
       )}
       {(isCinematic || preview) && (
-        <p class="inv-chapter-mark" aria-hidden="true">Bab Pembuka</p>
+        <p class="inv-chapter-mark" data-gsap-parallax="chapter-mark" aria-hidden="true">Bab Pembuka</p>
       )}
-      <p class="inv-cover__eyebrow" data-inv-eyebrow data-reveal="fade">{eyebrow}</p>
-      <h1 id="inv-title" class="inv-cover__title" data-inv-title data-reveal="fade-up" data-reveal-delay="1">{view.title}</h1>
+      <p class="inv-cover__eyebrow" data-inv-eyebrow data-intro-item="eyebrow" data-reveal="fade">{eyebrow}</p>
+      <h1 id="inv-title" class="inv-cover__title" data-inv-title data-intro-item="title" data-reveal="fade-up" data-reveal-delay="1">{view.title}</h1>
       {(view.celebratedName || preview) && (
-        <p class="inv-cover__names" data-inv-names data-reveal="fade-up" data-reveal-delay="2" hidden={!view.celebratedName}>
+        <p class="inv-cover__names" data-inv-names data-intro-item="names" data-reveal="fade-up" data-reveal-delay="2" hidden={!view.celebratedName}>
           {view.celebratedName}
         </p>
       )}
       {(view.dateText || preview) && (
-        <p class="inv-cover__date" data-inv-cover-date data-reveal="fade" data-reveal-delay="3" hidden={!view.dateText}>{view.dateText}</p>
+        <p class="inv-cover__date" data-inv-cover-date data-intro-item="date" data-reveal="fade" data-reveal-delay="3" hidden={!view.dateText}>{view.dateText}</p>
       )}
 
-      <div class="inv-cover__card" data-reveal="fade-up" data-reveal-delay="3">
+      <div class="inv-cover__card" data-intro-item="card" data-reveal="fade-up" data-reveal-delay="3">
         <p class="inv-cover__to">Kepada Yth.</p>
         <p class="inv-cover__guest" data-inv-guest>{guestName}</p>
         {(view.guestDisplay || preview) && (
@@ -105,7 +111,7 @@ const hasDressCode = Boolean(view.dressCode && view.dressCode.trim());
       </div>
 
       {preview ? (
-        <span class="inv-cover__badge" data-reveal="fade" data-reveal-delay="4" aria-hidden="true">Pratinjau Langsung</span>
+        <span class="inv-cover__badge" data-intro-item="cta" data-reveal="fade" data-reveal-delay="4" aria-hidden="true">Pratinjau Langsung</span>
       ) : (
         <a
           id="buka-undangan"
@@ -113,6 +119,7 @@ const hasDressCode = Boolean(view.dressCode && view.dressCode.trim());
           href="#konten-undangan"
           aria-label="Buka undangan"
           data-cover-open
+          data-intro-item="cta"
           data-reveal="fade-up"
           data-reveal-delay="4"
         >
@@ -143,7 +150,7 @@ const hasDressCode = Boolean(view.dressCode && view.dressCode.trim());
       <span class="inv-nav__progress" aria-hidden="true"></span>
     </nav>
 
-    <div class="inv-ticker" aria-hidden="true" data-reveal="fade">
+    <div class="inv-ticker" aria-hidden="true" data-reveal="fade" data-gsap-ticker>
       <div class="inv-ticker__track">
         {[0, 1].map(() => (
           <div class="inv-ticker__group">
@@ -175,10 +182,10 @@ const hasDressCode = Boolean(view.dressCode && view.dressCode.trim());
         data-reveal="fade-up"
         hidden={preview && !view.openingText}
       >
-        <p class="inv-label" data-reveal="fade" data-reveal-delay="1"><span class="inv-chapter-num" aria-hidden="true">01</span>Undangan</p>
-        <h2 id="inv-opening-title" class="inv-section__title" data-reveal="fade-up" data-reveal-delay="1">Pembuka</h2>
-        {(isClassic || preview) && <div class="inv-ornament inv-ornament--classic" data-reveal="line" data-reveal-delay="2" aria-hidden="true"></div>}
-        <div class="inv-ornament" data-reveal="line" data-reveal-delay="2" aria-hidden="true"></div>
+        <p class="inv-label" data-reveal="fade" data-reveal-delay="1"><span class="inv-chapter-num" data-chapter-num aria-hidden="true">01</span>Undangan</p>
+        <h2 id="inv-opening-title" class="inv-section__title" data-split-heading data-reveal="fade-up" data-reveal-delay="1">Pembuka</h2>
+        {(isClassic || preview) && <div class="inv-ornament inv-ornament--classic" data-divider data-reveal="line" data-reveal-delay="2" aria-hidden="true"></div>}
+        <div class="inv-ornament" data-divider data-reveal="line" data-reveal-delay="2" aria-hidden="true"></div>
         <p class="inv-text inv-text--quote inv-text--preline" data-inv-opening-text data-reveal="fade-up" data-reveal-delay="2">{view.openingText}</p>
       </section>
     )}
@@ -191,11 +198,11 @@ const hasDressCode = Boolean(view.dressCode && view.dressCode.trim());
         data-reveal="fade-up"
         hidden={preview && !hasQuote}
       >
-        <p class="inv-label" data-reveal="fade" data-reveal-delay="1"><span class="inv-chapter-num" aria-hidden="true">02</span>Kutipan</p>
+        <p class="inv-label" data-reveal="fade" data-reveal-delay="1"><span class="inv-chapter-num" data-chapter-num aria-hidden="true">02</span>Kutipan</p>
         <h2 id="inv-quote-title" class="visually-hidden">Kutipan</h2>
-        {(isRomantic || preview) && <div class="inv-ornament inv-ornament--romantic" data-reveal="zoom" data-reveal-delay="2" aria-hidden="true"></div>}
+        {(isRomantic || preview) && <div class="inv-ornament inv-ornament--romantic" data-divider data-reveal="zoom" data-reveal-delay="2" aria-hidden="true"></div>}
         <figure class="inv-quote__figure" data-reveal="fade-up" data-reveal-delay="2">
-          <blockquote class="inv-text inv-text--preline inv-quote__block" data-inv-quote-text>{view.quoteText}</blockquote>
+          <blockquote class="inv-text inv-text--preline inv-quote__block" data-inv-quote-text data-split-heading>{view.quoteText}</blockquote>
           {(view.quoteSource || preview) && (
             <figcaption class="inv-quote__source" data-inv-quote-source hidden={!view.quoteSource}>
               — {view.quoteSource}
@@ -213,9 +220,17 @@ const hasDressCode = Boolean(view.dressCode && view.dressCode.trim());
         data-reveal="fade-up"
         hidden={preview && !view.celebratedName}
       >
-        <p class="inv-label" data-reveal="fade" data-reveal-delay="1"><span class="inv-chapter-num" aria-hidden="true">03</span>Yang Dirayakan</p>
-        <h2 id="inv-profile-title" class="inv-section__title" data-inv-profile-title data-reveal="fade-up" data-reveal-delay="1">{view.celebratedName}</h2>
-        <div class="inv-profile__frame" data-reveal="zoom" data-reveal-delay="2" data-parallax data-parallax-speed="0.07">
+        <p class="inv-label" data-reveal="fade" data-reveal-delay="1"><span class="inv-chapter-num" data-chapter-num aria-hidden="true">03</span>Yang Dirayakan</p>
+        <h2 id="inv-profile-title" class="inv-section__title" data-inv-profile-title data-split-heading data-reveal="fade-up" data-reveal-delay="1">{view.celebratedName}</h2>
+        <div
+          class="inv-profile__frame"
+          data-mask-reveal
+          data-gsap-tilt
+          data-reveal="zoom"
+          data-reveal-delay="2"
+          data-parallax
+          data-parallax-speed="0.07"
+        >
           <img
             class="inv-profile__photo"
             data-inv-profile-photo
@@ -230,8 +245,8 @@ const hasDressCode = Boolean(view.dressCode && view.dressCode.trim());
     )}
 
     <section id="acara" class="inv-card inv-section inv-event" aria-labelledby="inv-event-title" data-reveal="fade-up">
-      <p class="inv-label" data-reveal="fade" data-reveal-delay="1"><span class="inv-chapter-num" aria-hidden="true">04</span>Detail Acara</p>
-      <h2 id="inv-event-title" class="inv-section__title" data-reveal="fade-up" data-reveal-delay="1">Waktu &amp; Tempat</h2>
+      <p class="inv-label" data-reveal="fade" data-reveal-delay="1"><span class="inv-chapter-num" data-chapter-num aria-hidden="true">04</span>Detail Acara</p>
+      <h2 id="inv-event-title" class="inv-section__title" data-split-heading data-reveal="fade-up" data-reveal-delay="1">Waktu &amp; Tempat</h2>
       <dl class="inv-details">
         {view.dateText && (
           <div class="inv-details__row" data-inv-row="date" data-reveal="fade-up" data-reveal-delay="1">
@@ -302,8 +317,8 @@ const hasDressCode = Boolean(view.dressCode && view.dressCode.trim());
         data-reveal="fade-up"
         hidden={preview && !hasDressCode}
       >
-        <p class="inv-label" data-reveal="fade" data-reveal-delay="1"><span class="inv-chapter-num" aria-hidden="true">05</span>Dress Code</p>
-        <h2 id="inv-dresscode-title" class="inv-section__title" data-reveal="fade-up" data-reveal-delay="1">Busana</h2>
+        <p class="inv-label" data-reveal="fade" data-reveal-delay="1"><span class="inv-chapter-num" data-chapter-num aria-hidden="true">05</span>Dress Code</p>
+        <h2 id="inv-dresscode-title" class="inv-section__title" data-split-heading data-reveal="fade-up" data-reveal-delay="1">Busana</h2>
         <p class="inv-text inv-dresscode__text" data-inv-dresscode-text data-reveal="fade-up" data-reveal-delay="2">{view.dressCode}</p>
         <div class="inv-swatches" aria-hidden="true" data-reveal="zoom" data-reveal-delay="3">
           <span class="inv-swatch inv-swatch--1"></span>
@@ -321,9 +336,9 @@ const hasDressCode = Boolean(view.dressCode && view.dressCode.trim());
         data-reveal="fade-up"
         hidden={preview && !view.greetingText}
       >
-        <p class="inv-label" data-reveal="fade" data-reveal-delay="1"><span class="inv-chapter-num" aria-hidden="true">06</span>Doa &amp; Harapan</p>
-        <h2 id="inv-greeting-title" class="inv-section__title" data-reveal="fade-up" data-reveal-delay="1">Ucapan &amp; Doa</h2>
-        <div class="inv-ornament" data-reveal="line" data-reveal-delay="2" aria-hidden="true"></div>
+        <p class="inv-label" data-reveal="fade" data-reveal-delay="1"><span class="inv-chapter-num" data-chapter-num aria-hidden="true">06</span>Doa &amp; Harapan</p>
+        <h2 id="inv-greeting-title" class="inv-section__title" data-split-heading data-reveal="fade-up" data-reveal-delay="1">Ucapan &amp; Doa</h2>
+        <div class="inv-ornament" data-divider data-reveal="line" data-reveal-delay="2" aria-hidden="true"></div>
         <p class="inv-text inv-text--quote inv-text--preline" data-inv-greeting-text data-reveal="fade-up" data-reveal-delay="2">{view.greetingText}</p>
       </section>
     )}
@@ -333,11 +348,12 @@ const hasDressCode = Boolean(view.dressCode && view.dressCode.trim());
         id="galeri"
         class="inv-card inv-section inv-gallery"
         aria-labelledby="inv-gallery-title"
+        data-scene="gallery"
         data-reveal="fade-up"
         hidden={preview && galleryPhotos.length === 0}
       >
-        <p class="inv-label" data-reveal="fade" data-reveal-delay="1"><span class="inv-chapter-num" aria-hidden="true">07</span>Momen</p>
-        <h2 id="inv-gallery-title" class="inv-section__title" data-reveal="fade-up" data-reveal-delay="1">Galeri</h2>
+        <p class="inv-label" data-reveal="fade" data-reveal-delay="1"><span class="inv-chapter-num" data-chapter-num aria-hidden="true">07</span>Momen</p>
+        <h2 id="inv-gallery-title" class="inv-section__title" data-split-heading data-reveal="fade-up" data-reveal-delay="1">Galeri</h2>
         <div class="inv-gallery__grid" data-inv-gallery-grid>
           {galleryPhotos.map((photo, index) => (
             <a
@@ -348,6 +364,9 @@ const hasDressCode = Boolean(view.dressCode && view.dressCode.trim());
               data-lightbox
               data-lightbox-src={photo.src}
               data-lightbox-alt={photo.alt}
+              data-gallery-card
+              data-mask-reveal
+              data-gsap-tilt
               data-reveal="zoom"
               data-reveal-delay={String(Math.min(index, 5))}
               data-parallax
@@ -362,8 +381,8 @@ const hasDressCode = Boolean(view.dressCode && view.dressCode.trim());
     )}
 
     <section id="rsvp" class="inv-card inv-section inv-rsvp" aria-labelledby="inv-rsvp-title" data-reveal="fade-up">
-      <p class="inv-label" data-reveal="fade" data-reveal-delay="1"><span class="inv-chapter-num" aria-hidden="true">08</span>Konfirmasi Kehadiran</p>
-      <h2 id="inv-rsvp-title" class="inv-section__title" data-reveal="fade-up" data-reveal-delay="1">RSVP &amp; Ucapan</h2>
+      <p class="inv-label" data-reveal="fade" data-reveal-delay="1"><span class="inv-chapter-num" data-chapter-num aria-hidden="true">08</span>Konfirmasi Kehadiran</p>
+      <h2 id="inv-rsvp-title" class="inv-section__title" data-split-heading data-reveal="fade-up" data-reveal-delay="1">RSVP &amp; Ucapan</h2>
       {preview ? (
         <p class="inv-text inv-rsvp__preview-note">
           Formulir RSVP dan daftar ucapan akan aktif setelah undangan dipublikasikan.
@@ -390,10 +409,10 @@ const hasDressCode = Boolean(view.dressCode && view.dressCode.trim());
         data-reveal="fade-up"
         hidden={preview && !view.closingText}
       >
-        <p class="inv-label" data-reveal="fade" data-reveal-delay="1"><span class="inv-chapter-num" aria-hidden="true">09</span>Penutup</p>
-        <h2 id="inv-closing-title" class="inv-section__title" data-reveal="fade-up" data-reveal-delay="1">Terima Kasih</h2>
+        <p class="inv-label" data-reveal="fade" data-reveal-delay="1"><span class="inv-chapter-num" data-chapter-num aria-hidden="true">09</span>Penutup</p>
+        <h2 id="inv-closing-title" class="inv-section__title" data-split-heading data-reveal="fade-up" data-reveal-delay="1">Terima Kasih</h2>
         <p class="inv-text inv-text--preline" data-inv-closing-text data-reveal="fade-up" data-reveal-delay="2">{view.closingText}</p>
-        <div class="inv-ornament" data-reveal="line" data-reveal-delay="3" aria-hidden="true"></div>
+        <div class="inv-ornament" data-divider data-reveal="line" data-reveal-delay="3" aria-hidden="true"></div>
       </section>
     )}
   </div>
