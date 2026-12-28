@@ -52,12 +52,12 @@ function canManageInvitationMedia(media: any, invitation: any): boolean {
  * Endpoint media editor undangan (Fase 3):
  * - POST   /api/invitations/editor/media        upload 1 foto (JSON base64)
  * - DELETE /api/invitations/editor/media/:id    hapus foto + semua varian + cache
- * - PATCH  /api/invitations/editor/photos       atur urutan foto (maks 3)
+ * - PATCH  /api/invitations/editor/photos       atur urutan foto (maks 6)
  *
  * Semua endpoint: header `X-Kala-Proxy-Key` + `Authorization: Bearer <token>`.
  * Identitas undangan selalu berasal dari hash token; tidak pernah dari id klien.
  * Local API Payload dipanggil dengan `overrideAccess: true` SETELAH otorisasi token.
- * Batas 3 foto dicek sebelum & sesudah lock (advisory lock per undangan).
+ * Batas foto (MAX_INVITATION_PHOTOS = 6) dicek sebelum & sesudah lock (advisory lock per undangan).
  */
 export const invitationsEditorMediaEndpoints: Endpoint[] = [
   {
@@ -87,7 +87,7 @@ export const invitationsEditorMediaEndpoints: Endpoint[] = [
         const processed = await processInvitationImage(decoded.buffer)
 
         return await withMediaAdvisoryLock(payload, invitation.id, async () => {
-          // Cek ulang di dalam critical section (mencegah upload paralel > 3).
+          // Cek ulang di dalam critical section (mencegah upload paralel melebihi batas).
           let fresh = invitation
           try {
             const latest = await payload.findByID({

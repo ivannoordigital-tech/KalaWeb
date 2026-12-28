@@ -35,6 +35,7 @@ import {
   type EditorSessionResult,
 } from '../lib/invitations/editor-client';
 import { formatEventTime, formatTanggalIndonesia } from '../lib/invitations/format';
+import { isTemplateId, normalizeTemplateId } from '../lib/invitations/templates';
 import {
   attendanceLabel,
   formatRsvpDateWib,
@@ -68,6 +69,10 @@ const FIELD_INPUT_IDS: Record<string, string> = {
   opening_text: 'field-opening-text',
   greeting_text: 'field-greeting-text',
   closing_text: 'field-closing-text',
+  tagline: 'field-tagline',
+  quote_text: 'field-quote-text',
+  quote_source: 'field-quote-source',
+  dress_code: 'field-dress-code',
 };
 
 function byId<T extends HTMLElement>(id: string): T | null {
@@ -186,6 +191,13 @@ function focusFirstError(fieldErrors: Record<string, string>): void {
   for (const key of Object.keys(fieldErrors)) {
     const id = FIELD_INPUT_IDS[key];
     if (!id) continue;
+    if (key === 'template_id') {
+      const radio = document.querySelector<HTMLInputElement>('input[name="template_id"]');
+      if (radio) {
+        radio.focus();
+        return;
+      }
+    }
     const el = byId<HTMLElement>(id);
     if (el) {
       el.focus();
@@ -194,9 +206,14 @@ function focusFirstError(fieldErrors: Record<string, string>): void {
   }
 }
 
+function getSelectedTemplate(): string {
+  const checked = document.querySelector<HTMLInputElement>('input[name="template_id"]:checked');
+  return checked?.value || EDITOR_LIMITS.templateIdDefault;
+}
+
 function readForm(): EditorFormValues {
   return {
-    template_id: getInputValue('field-template') || EDITOR_LIMITS.templateIdDefault,
+    template_id: getSelectedTemplate() || EDITOR_LIMITS.templateIdDefault,
     event_title: getInputValue('field-event-title').trim(),
     celebrated_name: getInputValue('field-celebrated-name').trim(),
     event_date: getInputValue('field-event-date').trim(),
@@ -206,6 +223,10 @@ function readForm(): EditorFormValues {
     opening_text: getInputValue('field-opening-text').trim(),
     greeting_text: getInputValue('field-greeting-text').trim(),
     closing_text: getInputValue('field-closing-text').trim(),
+    tagline: getInputValue('field-tagline').trim(),
+    quote_text: getInputValue('field-quote-text').trim(),
+    quote_source: getInputValue('field-quote-source').trim(),
+    dress_code: getInputValue('field-dress-code').trim(),
   };
 }
 
@@ -217,17 +238,18 @@ function setPhotoProgress(message: string): void {
   setText(byId('photo-progress'), message);
 }
 
-function ensureTemplateOption(value: string): void {
-  const select = byId<HTMLSelectElement>('field-template');
-  if (!select) return;
-  const exists = Array.from(select.options).some((option) => option.value === value);
-  if (!exists && value) {
-    const option = document.createElement('option');
-    option.value = value;
-    option.textContent = value;
-    select.appendChild(option);
+function setTemplateRadio(value: string): void {
+  const target = normalizeTemplateId(value);
+  const radios = Array.from(
+    document.querySelectorAll<HTMLInputElement>('input[name="template_id"]')
+  );
+  for (const radio of radios) {
+    radio.checked = radio.value === target;
   }
-  select.value = value;
+}
+
+function setTemplateStatus(message: string): void {
+  setText(byId<HTMLParagraphElement>('template-save-status'), message);
 }
 
 function updateGuestLink(): void {
@@ -255,7 +277,7 @@ function applySession(session: EditorSession, options: { syncForm?: boolean } = 
 
   if (syncForm) {
     const values = formValuesFromSession(session);
-    ensureTemplateOption(values.template_id || EDITOR_LIMITS.templateIdDefault);
+    setTemplateRadio(values.template_id || EDITOR_LIMITS.templateIdDefault);
     setInputValue('field-event-title', values.event_title);
     setInputValue('field-celebrated-name', values.celebrated_name);
     setInputValue('field-event-date', values.event_date);
@@ -268,6 +290,10 @@ function applySession(session: EditorSession, options: { syncForm?: boolean } = 
     setInputValue('field-opening-text', values.opening_text);
     setInputValue('field-greeting-text', values.greeting_text);
     setInputValue('field-closing-text', values.closing_text);
+    setInputValue('field-tagline', values.tagline);
+    setInputValue('field-quote-text', values.quote_text);
+    setInputValue('field-quote-source', values.quote_source);
+    setInputValue('field-dress-code', values.dress_code);
   }
 
   const dateInput = byId<HTMLInputElement>('field-event-date');
@@ -470,14 +496,18 @@ function renderPreview(): void {
 
   addLine(values.event_title || 'Undangan Digital Kala', 'editor-preview__title');
   addLine(values.celebrated_name);
+  addLine(values.tagline);
   const dateText = formatTanggalIndonesia(values.event_date);
   const timeText = formatEventTime(values.event_time);
   const details = [dateText, timeText, values.location_name].filter(Boolean).join(' · ');
   addLine(details);
   addLine('Kepada Yth. Bapak/Ibu/Saudara/i');
+  addLine(values.quote_text);
+  addLine(values.quote_source ? `— ${values.quote_source}` : '');
   addLine(values.opening_text);
   addLine(values.greeting_text);
   addLine(values.closing_text);
+  addLine(values.dress_code ? `Dress code: ${values.dress_code}` : '');
   addLine(`Foto: ${session.photos.length} dari ${EDITOR_LIMITS.maxPhotos}`);
   const mapsOk = Boolean(values.maps_url && sanitizeMapsUrlForEditor(values.maps_url));
   addLine(mapsOk ? 'Tombol "Buka Lokasi" akan aktif.' : 'Link Google Maps belum valid.');
@@ -844,6 +874,45 @@ async function handlePhotoUpload(files: File[]): Promise<void> {
   }
 }
 
+async function handleTemplateChange(requested: string): Promise<void> {
+  const session = state.session;
+  if (!session || state.busy) return;
+  const previous = normalizeTemplateId(session.template_id);
+  const next = String(requested || '').trim();
+  const errorEl = document.querySelector<HTMLElement>('[data-error-for="template_id"]');
+  if (errorEl) errorEl.textContent = '';
+  if (!isTemplateId(next)) {
+    setTemplateRadio(previous);
+    if (errorEl) errorEl.textContent = 'Template undangan tidak dikenal.';
+    return;
+  }
+  if (next === previous) return;
+  setBusy(true);
+  setTemplateStatus('Menyimpan pilihan template…');
+  let res;
+  try {
+    res = await editorPatchSession(state.token, { template_id: next });
+  } catch {
+    res = { ok: false as const, status: 0, message: 'Tidak dapat terhubung ke layanan. Silakan coba lagi.' };
+  }
+  setBusy(false);
+  if (!res.ok) {
+    setTemplateRadio(previous);
+    if (res.status === 401 || res.status === 404) {
+      showInvalid();
+      return;
+    }
+    setTemplateStatus('');
+    if (errorEl) errorEl.textContent = res.message;
+    showToast(res.message, 'error');
+    return;
+  }
+  state.session = res.session;
+  applySession(res.session, { syncForm: false });
+  setTemplateStatus('Template tersimpan.');
+  showToast('Template undangan diperbarui.', 'success');
+}
+
 async function copyFromInput(input: HTMLInputElement | null): Promise<void> {
   if (!input || !input.value) return;
   try {
@@ -893,6 +962,12 @@ function bindEvents(): void {
     const input = event.currentTarget as HTMLInputElement;
     const files = input.files ? Array.from(input.files) : [];
     void handlePhotoUpload(files);
+  });
+  const form = byId<HTMLFormElement>('editor-form');
+  form?.addEventListener('change', (event) => {
+    const target = event.target as HTMLInputElement | null;
+    if (!target || target.name !== 'template_id' || !target.checked) return;
+    void handleTemplateChange(target.value);
   });
 }
 

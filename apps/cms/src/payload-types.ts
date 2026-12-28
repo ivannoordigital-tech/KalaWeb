@@ -376,9 +376,9 @@ export interface Invitation {
    */
   status: 'draft' | 'published';
   /**
-   * Rilis pertama hanya satu template: kala-01.
+   * Pelanggan juga dapat mengganti template sendiri lewat editor. Pilihan: Kala Lembut, Kala Malam, Kala Klasik, Kala Editorial, Kala Botanikal, Kala Atelier, Kala Romantis, Kala Sinematik.
    */
-  templateId: string;
+  templateId: 'kala-01' | 'kala-02' | 'kala-03' | 'kala-04' | 'kala-05' | 'kala-06' | 'kala-07' | 'kala-08';
   /**
    * Wajib diisi sebelum publish. Maksimal 120 karakter.
    */
@@ -404,9 +404,25 @@ export interface Invitation {
    */
   mapsUrl?: string | null;
   /**
+   * Opsional. Eyebrow/tagline pendek di sampul. Maksimal 100 karakter.
+   */
+  tagline?: string | null;
+  /**
    * Maksimal 1000 karakter. Teks polos (tanpa HTML).
    */
   openingText?: string | null;
+  /**
+   * Opsional. Kutipan atau ayat yang tampil sebagai pembuka/quote. Maksimal 300 karakter.
+   */
+  quoteText?: string | null;
+  /**
+   * Opsional. Maksimal 80 karakter.
+   */
+  quoteSource?: string | null;
+  /**
+   * Opsional. Contoh: "Warna netral / serba putih". Maksimal 120 karakter.
+   */
+  dressCode?: string | null;
   /**
    * Maksimal 1000 karakter. Teks polos (tanpa HTML).
    */
@@ -416,7 +432,7 @@ export interface Invitation {
    */
   closingText?: string | null;
   /**
-   * Maksimal 3 foto (dari Pustaka Media). Upload khusus editor undangan tersedia di fase berikutnya.
+   * Maksimal 6 foto (dari Pustaka Media). Upload khusus editor undangan tersedia di fase berikutnya.
    */
   photos?: (number | Media)[] | null;
   /**
@@ -10019,7 +10035,11 @@ export interface InvitationsSelect<T extends boolean = true> {
   eventTime?: T;
   locationName?: T;
   mapsUrl?: T;
+  tagline?: T;
   openingText?: T;
+  quoteText?: T;
+  quoteSource?: T;
+  dressCode?: T;
   greetingText?: T;
   closingText?: T;
   photos?: T;

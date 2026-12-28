@@ -20,6 +20,10 @@ import {
   validateLocationName,
   validateMapsUrl,
   validateOpeningText,
+  validateTagline,
+  validateQuoteText,
+  validateQuoteSource,
+  validateDressCode,
 } from '../lib/invitations/validators'
 import { isValidSlug } from '../lib/invitations/slug'
 import {
@@ -70,6 +74,10 @@ const EDITOR_FIELD_MAP: Record<string, string> = {
   opening_text: 'openingText',
   greeting_text: 'greetingText',
   closing_text: 'closingText',
+  tagline: 'tagline',
+  quote_text: 'quoteText',
+  quote_source: 'quoteSource',
+  dress_code: 'dressCode',
 }
 
 const ALLOWED_EDITOR_KEYS = new Set(Object.keys(EDITOR_FIELD_MAP))
@@ -234,7 +242,7 @@ export const invitationsInternalEndpoints: Endpoint[] = [
         if (Object.prototype.hasOwnProperty.call(body, 'template_id')) {
           const value = body.template_id
           if (typeof value !== 'string' || !TEMPLATE_IDS.includes(value.trim() as any)) {
-            errors.push('Template undangan tidak dikenal. Rilis pertama hanya mendukung kala-01.')
+            errors.push('Template undangan tidak dikenal.')
           } else {
             updateData.templateId = value.trim()
           }
@@ -246,6 +254,10 @@ export const invitationsInternalEndpoints: Endpoint[] = [
         validateAndSetText('opening_text', validateOpeningText, 'openingText')
         validateAndSetText('greeting_text', validateGreetingText, 'greetingText')
         validateAndSetText('closing_text', validateClosingText, 'closingText')
+        validateAndSetText('tagline', validateTagline, 'tagline')
+        validateAndSetText('quote_text', validateQuoteText, 'quoteText')
+        validateAndSetText('quote_source', validateQuoteSource, 'quoteSource')
+        validateAndSetText('dress_code', validateDressCode, 'dressCode')
 
         if (Object.prototype.hasOwnProperty.call(body, 'maps_url')) {
           const raw = body.maps_url

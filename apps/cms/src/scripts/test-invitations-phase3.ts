@@ -5,7 +5,7 @@
  * - Pipeline gambar `sharp` (re-encode WebP, resize <=1600, metadata hilang).
  * - Validasi magic bytes & batas ukuran.
  * - Helper hapus media (residu file lokal, path traversal, purge cache).
- * - Endpoint media/session/publish dengan mock Payload (auth, IDOR, limit 3, paralel).
+ * - Endpoint media/session/publish dengan mock Payload (auth, IDOR, limit 6, paralel).
  * - Builder URL & pemanggilan Cloudflare purge (mock fetch; tanpa jaringan nyata).
  *
  * Integrasi DB nyata (jika ada) di-skip jujur bila PostgreSQL lokal tidak aktif.
@@ -794,7 +794,7 @@ async function run() {
   }
 
   // -------------------------------------------------------------------------
-  // D. Endpoint media (auth, IDOR, limit 3, paralel, rollback, validasi)
+  // D. Endpoint media (auth, IDOR, limit 6, paralel, rollback, validasi)
   // -------------------------------------------------------------------------
   console.log('\n--- D. Endpoint Media Editor (mock Payload) ---')
   const mediaUpload = findEndpoint(invitationsEditorMediaEndpoints as any[], 'post', '/invitations/editor/media')
@@ -856,20 +856,20 @@ async function run() {
     assert('audit media_added tanpa token/hash', p.auditLogs().some((l: any) => l.action === 'media_added' && l.actorType === 'customer' && l.meta?.photos_count === 1) && !JSON.stringify(p.auditLogs()).includes(setup.token) && !JSON.stringify(p.auditLogs()).includes(setup.hash))
   }
 
-  // Limit 3 (sudah 3 foto)
+  // Limit 6 (sudah 6 foto)
   {
     const setup = makeInvitationSetup({ id: 102 })
-    const photos = [makePhotoDoc(1, 102), makePhotoDoc(2, 102), makePhotoDoc(3, 102)]
+    const photos = [1, 2, 3, 4, 5, 6].map((n) => makePhotoDoc(n, 102))
     setup.doc.photos = photos
     const payload = createMockPayload({ invitations: [setup.doc], media: photos })
     const res = await mediaUpload.handler(makeReq({ path: '/invitations/editor/media', headers: byHeaders(setup.token), payload, body: uploadBody(pngBuffer) }))
-    assert('upload ke-4 ditolak 409', res.status === 409 && payload.calls.filter((c: any) => c.op === 'create').length === 0)
+    assert('upload ke-7 ditolak 409', res.status === 409 && payload.calls.filter((c: any) => c.op === 'create').length === 0)
   }
 
-  // Upload paralel melebihi 3
+  // Upload paralel melebihi 6 (5 foto ada, 1 slot sisa)
   {
     const setup = makeInvitationSetup({ id: 103 })
-    const existing = [makePhotoDoc(11, 103), makePhotoDoc(12, 103)]
+    const existing = [11, 12, 13, 14, 15].map((n) => makePhotoDoc(n, 103))
     setup.doc.photos = existing
     const pool = createLockingPool()
     const payload = createMockPayload({ invitations: [setup.doc], media: [...existing], pool })
@@ -878,10 +878,10 @@ async function run() {
       mediaUpload.handler(makeReq({ path: '/invitations/editor/media', headers: byHeaders(setup.token), payload, body: uploadBody(jpegBuffer, 'image/jpeg') })),
     ])
     const statuses = [r1.status, r2.status].sort((a, b) => a - b)
-    assert('upload paralel (2 slot sisa, 2 request) -> satu 201 satu 409', statuses[0] === 201 && statuses[1] === 409, `status ${statuses.join(',')}`)
-    assert('total media tersimpan tetap 3 (tidak melebihi batas)', payload.stores.media.filter((m: any) => String(m.invitation) === '103').length === 3)
+    assert('upload paralel (1 slot sisa, 2 request) -> satu 201 satu 409', statuses[0] === 201 && statuses[1] === 409, `status ${statuses.join(',')}`)
+    assert('total media tersimpan tetap 6 (tidak melebihi batas)', payload.stores.media.filter((m: any) => String(m.invitation) === '103').length === 6)
     assert('advisory lock dipakai & dilepas', pool.events.some((e) => e.startsWith('lock:')) && pool.events.filter((e) => e.startsWith('unlock:')).length >= 2)
-    assert('hanya satu update photos ke 3 elemen', payload.calls.filter((c: any) => c.op === 'update' && c.args.collection === 'invitations').length === 1)
+    assert('hanya satu update photos ke 6 elemen', payload.calls.filter((c: any) => c.op === 'update' && c.args.collection === 'invitations').length === 1 && payload.calls.find((c: any) => c.op === 'update' && c.args.collection === 'invitations')?.args?.data?.photos?.length === 6)
   }
 
   // Rollback saat attach gagal
@@ -1067,8 +1067,8 @@ async function run() {
     assert('PATCH photos duplikat -> 400', rDup.status === 400 && !pDup.calls.some((c: any) => c.op === 'update'))
 
     const pMany = basePayload()
-    const rMany = await photosPatch.handler(makeReq({ path: '/invitations/editor/photos', method: 'PATCH', headers: headersA, payload: pMany, body: { photo_ids: [31, 32, 33, 34] } }))
-    assert('PATCH photos > 3 -> 400', rMany.status === 400)
+    const rMany = await photosPatch.handler(makeReq({ path: '/invitations/editor/photos', method: 'PATCH', headers: headersA, payload: pMany, body: { photo_ids: [31, 32, 33, 34, 35, 36, 37] } }))
+    assert('PATCH photos > 6 -> 400', rMany.status === 400)
 
     const pForeign = basePayload()
     const rForeign = await photosPatch.handler(makeReq({ path: '/invitations/editor/photos', method: 'PATCH', headers: headersA, payload: pForeign, body: { photo_ids: [31, 32, 34] } }))

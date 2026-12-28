@@ -1,9 +1,10 @@
 /**
- * Test helper UI/UX template undangan kala-01:
+ * Test helper UI/UX & registry 8 template undangan Kala:
  * - Perhitungan countdown WIB (murni, tanpa DOM).
  * - Proyeksi `eventStartIso` di view model.
- * - Pemeriksaan statis template, CSS, script, layout, dan aset font
- *   (cover, countdown, galeri/lightbox, tanpa set:html/inline/tracker/media).
+ * - Pemeriksaan statis registry, komponen template bersama, 8 file template,
+ *   CSS tema, script, layout, dan aset font (cover, countdown, galeri/lightbox,
+ *   tanpa set:html/inline/tracker/audio/video/iframe).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,6 +17,7 @@ import {
 import { normalizePublicInvitation } from './cms';
 import { buildInvitationViewModel } from './view';
 import { buildInvitationCsp } from './headers';
+import { TEMPLATE_DEFINITIONS, TEMPLATE_IDS, normalizeTemplateId } from './templates';
 
 let passed = 0;
 let failed = 0;
@@ -89,7 +91,7 @@ function fileExists(rel: string): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// 2. View model eventStartIso turunan
+// 2. View model eventStartIso turunan + field baru
 // ---------------------------------------------------------------------------
 {
   const dto = normalizePublicInvitation({
@@ -104,6 +106,10 @@ function fileExists(rel: string): boolean {
     opening_text: 'Dengan penuh syukur',
     greeting_text: 'Doa terbaik',
     closing_text: 'Sampai jumpa',
+    tagline: 'Tagline singkat',
+    quote_text: 'Kutipan',
+    quote_source: 'Sumber',
+    dress_code: 'Putih',
     photos: [{ alt: 'Foto utama', url: '/media/1.webp' }],
   });
   const view = buildInvitationViewModel({ dto, origin: 'https://kalababyspa.com', runtimeEnv: {} });
@@ -112,46 +118,162 @@ function fileExists(rel: string): boolean {
     view.eventStartIso === '2026-12-27T02:30:00.000Z',
     view.eventStartIso
   );
+  assert(
+    'view model: field opsional baru diteruskan',
+    view.tagline === 'Tagline singkat' &&
+      view.quoteText === 'Kutipan' &&
+      view.quoteSource === 'Sumber' &&
+      view.dressCode === 'Putih'
+  );
   const noDate = buildInvitationViewModel({
     dto: normalizePublicInvitation({ ...dto, event_date: null }),
     origin: 'https://kalababyspa.com',
     runtimeEnv: {},
   });
   assert('view model: tanpa tanggal → eventStartIso kosong', noDate.eventStartIso === '');
+  const unknownTpl = buildInvitationViewModel({
+    dto: { ...dto, template_id: 'tidak-dikenal' },
+    origin: 'https://kalababyspa.com',
+    runtimeEnv: {},
+  });
+  assert('view model: template asing fallback kala-01', unknownTpl.templateId === 'kala-01');
 }
 
 // ---------------------------------------------------------------------------
-// 3. Pemeriksaan statis template, CSS, script, layout, font
+// 3. Pemeriksaan statis registry, 8 template, CSS, script, layout, font
 // ---------------------------------------------------------------------------
 {
-  const tplSrc = readRepo('apps/web-kala/src/components/invitations/InvitationTemplate.astro');
+  const wrapperSrc = readRepo('apps/web-kala/src/components/invitations/InvitationTemplate.astro');
+  const sectionsSrc = readRepo('apps/web-kala/src/components/invitations/templates/InvitationSections.astro');
   const cssSrc = readRepo('apps/web-kala/src/styles/invitation.css');
   const layoutSrc = readRepo('apps/web-kala/src/layouts/InvitationLayout.astro');
   const scriptSrc = readRepo('apps/web-kala/src/scripts/undangan-invitation.ts');
   const formSrc = readRepo('apps/web-kala/src/components/invitations/RsvpForm.astro');
   const statusSrc = readRepo('apps/web-kala/src/components/invitations/InvitationStatus.astro');
 
-  assert('template: cover gate dengan Buka Undangan & anchor konten', tplSrc.includes('data-cover') && tplSrc.includes('Buka Undangan') && tplSrc.includes('href="#konten-undangan"') && tplSrc.includes('aria-label="Buka undangan"'));
-  assert('template: cover menampilkan sapaan tamu + catatan nama', tplSrc.includes('Kepada Yth.') && tplSrc.includes('Mohon maaf bila ada kesalahan penulisan nama') && tplSrc.includes('view.guestDisplay'));
-  assert('CSS: cover fixed fullscreen viewport dengan z-index tinggi', /\.inv-cover\s*\{[^}]*position:\s*fixed/s.test(cssSrc) && /\.inv-cover\s*\{[^}]*inset:\s*0/s.test(cssSrc) && /\.inv-cover\s*\{[^}]*z-index:\s*\d+/s.test(cssSrc));
-  assert('CSS: scroll dikunci via :has(.inv-cover) + overflow hidden (bukan global tanpa cover)', /html:has\(\.inv-cover[^{]*\{[^}]*overflow:\s*hidden/s.test(cssSrc) && /body:has\(\.inv-cover[^{]*\{[^}]*overflow:\s*hidden/s.test(cssSrc) && !/\.invitation-body\s*\{[^}]*overflow:\s*hidden/s.test(cssSrc));
-  assert('CSS: gate unlock saat .is-opened/[hidden] dan fallback no-JS #konten-undangan:target', cssSrc.includes('.inv-cover:not(.is-opened):not([hidden])') && /#konten-undangan:target\)[^{]*\{[^}]*overflow:\s*auto/s.test(cssSrc) && /body:has\(#konten-undangan:target\)\s+\.inv-cover[^{]*\{[^}]*display:\s*none/s.test(cssSrc));
-  assert('status 404/410/503 tidak punya cover (tidak ikut terkunci)', !statusSrc.includes('inv-cover') && !statusSrc.includes('data-cover') && statusSrc.includes('bodyClass="invitation-body--status"'));
-  assert('template: label & section profil Yang Dirayakan', tplSrc.includes('Yang Dirayakan') && tplSrc.includes('inv-profile'));
-  assert('template: countdown pakai data-* tanpa inline script', tplSrc.includes('data-countdown') && tplSrc.includes('data-event-start={view.eventStartIso}') && tplSrc.includes('Acara telah berlangsung') && tplSrc.includes('Hari') && tplSrc.includes('Detik'));
-  assert('template: galeri + lightbox <dialog> + fallback link tab baru', tplSrc.includes('id="galeri"') && tplSrc.includes('data-lightbox-dialog') && tplSrc.includes('data-lightbox-close') && tplSrc.includes('target="_blank"') && tplSrc.includes('data-lightbox'));
-  assert('template: tombol Buka Lokasi hanya dari mapsUrl dengan rel aman', tplSrc.includes('view.mapsUrl &&') && tplSrc.includes('Buka Lokasi') && tplSrc.includes('rel="noopener noreferrer"'));
-  assert('template: RSVP memakai RsvpForm & RsvpList', tplSrc.includes("import RsvpForm from './RsvpForm.astro'") && tplSrc.includes("import RsvpList from './RsvpList.astro'") && tplSrc.includes('<RsvpForm') && tplSrc.includes('<RsvpList'));
-  assert('template: footer Kala & ctaClickPath', tplSrc.includes('Undangan digital oleh Kala') && tplSrc.includes('view.ctaClickPath'));
-  assert('template: script dibundel via import (bukan is:inline)', tplSrc.includes("import '../../scripts/undangan-invitation'") && !tplSrc.includes('is:inline'));
-  assert('template: tanpa set:html/innerHTML/style=/onclick=/audio/video/iframe/BaseLayout', !tplSrc.includes('set:html') && !tplSrc.includes('innerHTML') && !/style=/.test(tplSrc) && !/onclick=/.test(tplSrc) && !/<audio/i.test(tplSrc) && !/<video/i.test(tplSrc) && !/<iframe/i.test(tplSrc) && !tplSrc.includes('BaseLayout'));
-  assert('template: tanpa tracker/Google Fonts', !/googletagmanager|google-analytics|clarity\.ms|tracker\.js|fonts\.googleapis|fonts\.gstatic/i.test(tplSrc));
+  // Registry & 8 file template
+  assert('registry template: 8 ID & 8 nama Kala', TEMPLATE_IDS.length === 8 && TEMPLATE_DEFINITIONS.length === 8);
+  const templateFiles: Array<[string, string]> = [
+    ['kala-01', 'KalaLembut'],
+    ['kala-02', 'KalaMalam'],
+    ['kala-03', 'KalaKlasik'],
+    ['kala-04', 'KalaEditorial'],
+    ['kala-05', 'KalaBotanikal'],
+    ['kala-06', 'KalaAtelier'],
+    ['kala-07', 'KalaRomantis'],
+    ['kala-08', 'KalaSinematik'],
+  ];
+  let allTemplateFilesOk = true;
+  for (const [id, name] of templateFiles) {
+    const rel = `apps/web-kala/src/components/invitations/templates/${name}.astro`;
+    if (!fileExists(rel)) {
+      allTemplateFilesOk = false;
+      continue;
+    }
+    const src = readRepo(rel);
+    const ok =
+      src.includes(`templateId="${id}"`) &&
+      src.includes("import InvitationSections from './InvitationSections.astro'") &&
+      !src.includes('set:html') &&
+      !src.includes('innerHTML') &&
+      !/style=/.test(src) &&
+      !/onclick=/.test(src) &&
+      !/<audio/i.test(src) &&
+      !/<video/i.test(src) &&
+      !/<iframe/i.test(src) &&
+      !/googletagmanager|google-analytics|clarity\.ms|tracker\.js|fonts\.googleapis/i.test(src);
+    if (!ok) allTemplateFilesOk = false;
+  }
+  assert('8 file template ada & bersih (tanpa set:html/inline/tracker/media)', allTemplateFilesOk);
+  assert(
+    'registry memilih 8 template + fallback kala-01',
+    wrapperSrc.includes("'kala-01': KalaLembut") &&
+      wrapperSrc.includes("'kala-08': KalaSinematik") &&
+      wrapperSrc.includes('normalizeTemplateId(view.templateId)') &&
+      wrapperSrc.includes('|| KalaLembut')
+  );
+  assert(
+    'semua template memakai komponen bersama (cover gate, countdown, galeri, RSVP, footer)',
+    sectionsSrc.includes('data-cover') &&
+      sectionsSrc.includes('Buka Undangan') &&
+      sectionsSrc.includes('href="#konten-undangan"') &&
+      sectionsSrc.includes('aria-label="Buka undangan"') &&
+      sectionsSrc.includes('Kepada Yth.') &&
+      sectionsSrc.includes('Mohon maaf bila ada kesalahan penulisan nama') &&
+      sectionsSrc.includes('view.guestDisplay') &&
+      sectionsSrc.includes('Yang Dirayakan') &&
+      sectionsSrc.includes('data-countdown') &&
+      sectionsSrc.includes('data-event-start={view.eventStartIso}') &&
+      sectionsSrc.includes('Acara telah berlangsung') &&
+      sectionsSrc.includes('id="galeri"') &&
+      sectionsSrc.includes('data-lightbox-dialog') &&
+      sectionsSrc.includes('data-lightbox-close') &&
+      sectionsSrc.includes('data-lightbox') &&
+      sectionsSrc.includes('Buka Lokasi') &&
+      sectionsSrc.includes('rel="noopener noreferrer"') &&
+      sectionsSrc.includes("import RsvpForm from '../RsvpForm.astro'") &&
+      sectionsSrc.includes("import RsvpList from '../RsvpList.astro'") &&
+      sectionsSrc.includes('<RsvpForm') &&
+      sectionsSrc.includes('<RsvpList') &&
+      sectionsSrc.includes('Undangan digital oleh Kala') &&
+      sectionsSrc.includes('view.ctaClickPath') &&
+      sectionsSrc.includes("import '../../../scripts/undangan-invitation'") &&
+      !sectionsSrc.includes('is:inline')
+  );
+  assert(
+    'shared sections: dukung field baru (tagline, kutipan, dress code) & fallback kosong',
+    sectionsSrc.includes('view.tagline') &&
+      sectionsSrc.includes('view.quoteText &&') &&
+      sectionsSrc.includes('view.quoteSource') &&
+      sectionsSrc.includes('view.dressCode &&') &&
+      sectionsSrc.includes('inv-quote') &&
+      sectionsSrc.includes('inv-dresscode')
+  );
+  assert(
+    'shared sections: tanpa set:html/innerHTML/style=/onclick=/audio/video/iframe/BaseLayout',
+    !sectionsSrc.includes('set:html') &&
+      !sectionsSrc.includes('innerHTML') &&
+      !/style=/.test(sectionsSrc) &&
+      !/onclick=/.test(sectionsSrc) &&
+      !/<audio/i.test(sectionsSrc) &&
+      !/<video/i.test(sectionsSrc) &&
+      !/<iframe/i.test(sectionsSrc) &&
+      !sectionsSrc.includes('BaseLayout')
+  );
+  assert('shared sections: tanpa tracker/Google Fonts', !/googletagmanager|google-analytics|clarity\.ms|tracker\.js|fonts\.googleapis|fonts\.gstatic/i.test(sectionsSrc));
 
-  assert('CSS: @font-face Cormorant Garamond self-host + fallback Georgia', cssSrc.includes("font-family: 'Cormorant Garamond'") && cssSrc.includes("/fonts/cormorant-garamond-latin.woff2") && cssSrc.includes('Georgia'));
+  // CSS
+  assert(
+    'CSS: cover fixed fullscreen viewport dengan z-index tinggi',
+    /\.inv-cover\s*\{[^}]*position:\s*fixed/s.test(cssSrc) &&
+      /\.inv-cover\s*\{[^}]*inset:\s*0/s.test(cssSrc) &&
+      /\.inv-cover\s*\{[^}]*z-index:\s*\d+/s.test(cssSrc)
+  );
+  assert(
+    'CSS: scroll dikunci via :has(.inv-cover) + overflow hidden (bukan global tanpa cover)',
+    /html:has\(\.inv-cover[^{]*\{[^}]*overflow:\s*hidden/s.test(cssSrc) &&
+      /body:has\(\.inv-cover[^{]*\{[^}]*overflow:\s*hidden/s.test(cssSrc) &&
+      !/\.invitation-body\s*\{[^}]*overflow:\s*hidden/s.test(cssSrc)
+  );
+  assert(
+    'CSS: gate unlock saat .is-opened/[hidden] dan fallback no-JS #konten-undangan:target',
+    cssSrc.includes('.inv-cover:not(.is-opened):not([hidden])') &&
+      /#konten-undangan:target\)[^{]*\{[^}]*overflow:\s*auto/s.test(cssSrc) &&
+      /body:has\(#konten-undangan:target\)\s+\.inv-cover[^{]*\{[^}]*display:\s*none/s.test(cssSrc)
+  );
+  assert('status 404/410/503 tidak punya cover (tidak ikut terkunci)', !statusSrc.includes('inv-cover') && !statusSrc.includes('data-cover') && statusSrc.includes('bodyClass="invitation-body--status"'));
+  assert(
+    'CSS: 7 tema tambahan punya varian jelas (kala-02..kala-08)',
+    ['kala-02', 'kala-03', 'kala-04', 'kala-05', 'kala-06', 'kala-07', 'kala-08'].every((id) =>
+      cssSrc.includes(`.inv--${id}`)
+    )
+  );
+  assert('CSS: @font-face Cormorant Garamond & Pinyon Script self-host + fallback', cssSrc.includes("font-family: 'Cormorant Garamond'") && cssSrc.includes('/fonts/cormorant-garamond-latin.woff2') && cssSrc.includes("font-family: 'Pinyon Script'") && cssSrc.includes('/fonts/pinyon-script-latin.woff2') && cssSrc.includes('Georgia'));
   assert('CSS: tanpa impor/font eksternal', !/@import/.test(cssSrc) && !/fonts\.googleapis|fonts\.gstatic|https?:\/\//i.test(cssSrc));
   assert('CSS: cover 100svh, countdown, lightbox, reduced-motion, hidden', cssSrc.includes('100svh') && cssSrc.includes('.inv-countdown') && cssSrc.includes('.inv-lightbox') && cssSrc.includes('prefers-reduced-motion') && cssSrc.includes('[hidden]'));
+  assert('CSS: style monogram editorial, bab sinematik, kutipan romantis, dress code', cssSrc.includes('.inv-monogram') && cssSrc.includes('.inv-chapter-num') && cssSrc.includes('.inv-quote__block') && cssSrc.includes('.inv-dresscode__text'));
 
-  assert('layout: preload font serif baru', layoutSrc.includes('/fonts/cormorant-garamond-latin.woff2') && layoutSrc.includes('rel="preload"'));
+  assert('layout: preload font serif & script', layoutSrc.includes('/fonts/cormorant-garamond-latin.woff2') && layoutSrc.includes('/fonts/pinyon-script-latin.woff2') && layoutSrc.includes('rel="preload"'));
   assert('layout: tanpa script/tracker/BaseLayout', !/<script/i.test(layoutSrc) && !/googletagmanager|google-analytics|clarity|tracker\.js/i.test(layoutSrc) && !/<BaseLayout|from ['"][^'"]*BaseLayout/.test(layoutSrc));
 
   assert('script undangan: memakai helper countdown + textContent', scriptSrc.includes('computeCountdown') && scriptSrc.includes('parseEventStartIso') && scriptSrc.includes('textContent'));
@@ -162,12 +284,13 @@ function fileExists(rel: string): boolean {
 
   assert('RsvpForm: kontrak consent/honeypot/privasi tetap', formSrc.includes('name="consent"') && formSrc.includes('type="checkbox"') && formSrc.includes('required') && formSrc.includes('name="website"') && formSrc.includes('href="/kebijakan-privasi"') && formSrc.includes('action="/undangan/api/rsvp"'));
 
-  assert('font: file WOFF2 + lisensi OFL tersedia', fileExists('apps/web-kala/public/fonts/cormorant-garamond-latin.woff2') && fileExists('apps/web-kala/public/fonts/OFL-CormorantGaramond.txt'));
+  assert('font: file WOFF2 + lisensi OFL tersedia (termasuk Pinyon Script)', fileExists('apps/web-kala/public/fonts/cormorant-garamond-latin.woff2') && fileExists('apps/web-kala/public/fonts/OFL-CormorantGaramond.txt') && fileExists('apps/web-kala/public/fonts/pinyon-script-latin.woff2') && fileExists('apps/web-kala/public/fonts/OFL-PinyonScript.txt'));
   const fontReadme = readRepo('apps/web-kala/public/fonts/README.md');
-  assert('font: README mencatat Cormorant Garamond & sumber', fontReadme.includes('Cormorant Garamond') && fontReadme.includes('cormorant-garamond-latin.woff2'));
+  assert('font: README mencatat Cormorant Garamond, Pinyon Script & sumber', fontReadme.includes('Cormorant Garamond') && fontReadme.includes('cormorant-garamond-latin.woff2') && fontReadme.includes('Pinyon Script') && fontReadme.includes('OFL-PinyonScript.txt'));
 
   const csp = buildInvitationCsp({ runtimeEnv: {} });
   assert('CSP tetap ketat (self, tanpa unsafe-inline, tanpa fonts eksternal)', csp.includes("script-src 'self'") && csp.includes("style-src 'self'") && csp.includes("font-src 'self'") && !csp.includes('unsafe-inline') && !csp.includes('fonts.googleapis') && !csp.includes('fonts.gstatic'));
+  assert('normalizeTemplateId fallback', normalizeTemplateId(undefined) === 'kala-01' && normalizeTemplateId('kala-05') === 'kala-05');
 }
 
 console.log(`\nHasil UI undangan: ${passed} lulus, ${failed} gagal`);

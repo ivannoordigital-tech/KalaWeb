@@ -791,7 +791,7 @@ async function testEditorRsvp() {
 {
   const formSrc = readRepo('apps/web-kala/src/components/invitations/RsvpForm.astro');
   const listSrc = readRepo('apps/web-kala/src/components/invitations/RsvpList.astro');
-  const tplSrc = readRepo('apps/web-kala/src/components/invitations/InvitationTemplate.astro');
+  const tplSrc = readRepo('apps/web-kala/src/components/invitations/templates/InvitationSections.astro');
   const rsvpScript = readRepo('apps/web-kala/src/scripts/undangan-rsvp.ts');
   const editSrc = readRepo('apps/web-kala/src/pages/undangan/edit.astro');
   const editorScript = readRepo('apps/web-kala/src/scripts/undangan-editor.ts');
@@ -808,7 +808,7 @@ async function testEditorRsvp() {
   assert('RsvpForm: form action /undangan/api/rsvp & import script terbundel', formSrc.includes('action="/undangan/api/rsvp"') && formSrc.includes("import '../../scripts/undangan-rsvp'"));
   assert('RsvpForm tanpa set:html/innerHTML/inline style/inline onclick/tracker/BaseLayout', !formSrc.includes('set:html') && !formSrc.includes('innerHTML') && !formSrc.includes('style=') && !formSrc.includes('onclick=') && !formSrc.includes('googletagmanager') && !formSrc.includes('fonts.googleapis') && !formSrc.includes('BaseLayout'));
   assert('RsvpList: empty state "Belum ada RSVP." & tanpa set:html/innerHTML', listSrc.includes('Belum ada RSVP.') && !listSrc.includes('set:html') && !listSrc.includes('innerHTML'));
-  assert('InvitationTemplate memakai RsvpForm & RsvpList tanpa set:html', tplSrc.includes("import RsvpForm from './RsvpForm.astro'") && tplSrc.includes("import RsvpList from './RsvpList.astro'") && tplSrc.includes('<RsvpForm') && tplSrc.includes('<RsvpList') && !tplSrc.includes('set:html'));
+  assert('InvitationSections (semua template) memakai RsvpForm & RsvpList tanpa set:html', tplSrc.includes("import RsvpForm from '../RsvpForm.astro'") && tplSrc.includes("import RsvpList from '../RsvpList.astro'") && tplSrc.includes('<RsvpForm') && tplSrc.includes('<RsvpList') && !tplSrc.includes('set:html'));
   assert('undangan-rsvp: POST /undangan/api/rsvp + credentials omit + no-store', rsvpScript.includes("fetch('/undangan/api/rsvp'") && rsvpScript.includes("credentials: 'omit'") && rsvpScript.includes("cache: 'no-store'"));
   assert('undangan-rsvp tanpa innerHTML/set:html/console/storage/cookie', !rsvpScript.includes('innerHTML') && !rsvpScript.includes('set:html') && !rsvpScript.includes('console.') && !rsvpScript.includes('localStorage') && !rsvpScript.includes('sessionStorage') && !rsvpScript.includes('document.cookie'));
   assert('edit.astro memuat Rekap RSVP', editSrc.includes('Rekap RSVP') && editSrc.includes('rsvp-count-hadir') && editSrc.includes('rsvp-recap-list') && !editSrc.includes('set:html'));

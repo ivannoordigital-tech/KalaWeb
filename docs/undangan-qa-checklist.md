@@ -3,7 +3,7 @@
 | Item | Nilai |
 |---|---|
 | Tanggal | 2026-12-28 |
-| Acuan | `docs/plans/PRD_UNDANGAN_DIGITAL_KALA_2026-12-27.md` §13 & §15, rencana implementasi Fase 1–5 |
+| Acuan | `docs/plans/PRD_UNDANGAN_DIGITAL_KALA_2026-12-27.md` v1.2 §13 & §15 (8 template, field opsional, foto maks 6), rencana implementasi Fase 1–5 |
 | Status | **Sebagian terverifikasi lokal (non-DB/mock/build/test statis)**; item bertanda ⏳ **belum bisa diuji lokal** dan wajib diuji saat rilis di lingkungan nyata |
 
 Legenda:
@@ -81,13 +81,15 @@ npx tsc --noEmit -p apps/cms/tsconfig.json
 | Skenario | Status | Bukti / catatan |
 |---|---|---|
 | Field kosong/panjang/karakter khusus/HTML/`set:html` tidak dipakai untuk input | ✅ unit/statis | `test-invitations-phase1` (validator), `test-invitations-phase3` (PATCH field terlarang), `helpers.test.ts` & `rsvp.test.ts` (tanpa `set:html` di komponen undangan). |
+| Field opsional `tagline` (100), `quote_text` (300), `quote_source` (80), `dress_code` (120): kosong valid, >batas ditolak, disanitasi, masuk DTO publik/editor & PATCH | ✅ unit/mock | `test-invitations-phase1` (validator/sanitasi/hook/DTO/PATCH), `editor.test.ts` (maxlength & patch body), `helpers.test.ts` (normalisasi DTO/view). |
+| 8 template `kala-01`..`kala-08`: ID asing ditolak/fallback `kala-01`, ganti template via PATCH, admin select 8 opsi | ✅ unit/mock | `test-invitations-phase1` (8 ID valid, asing 400, PATCH switch, field select), `helpers.test.ts`/`editor.test.ts` (registry, fallback, client PATCH), `ui.test.ts` (8 file template + CSS tema). |
 | Maps `javascript:`, non-https, domain aneh ditolak; tombol `rel="noopener noreferrer"` | ✅ unit/statis | `test-invitations-phase1`/`phase3` (validators), `helpers.test.ts` (`sanitizeMapsUrl`), `rsvp.test.ts`/`counter.test.ts` (template rel). |
 
 ## 8. Foto / media
 
 | Skenario | Status | Bukti / catatan |
 |---|---|---|
-| >3 foto, upload paralel, PDF/SVG/HTML berpura-pura gambar, file >batas, gambar rusak, EXIF/GPS dihapus | ✅ unit/mock | `test-invitations-phase3` (magic bytes, `sharp`, EXIF/GPS, batas, limit 3, advisory lock mock, rollback). `sharp` nyata dijalankan di test. |
+| >6 foto (foto ke-7 ditolak), upload paralel, PDF/SVG/HTML berpura-pura gambar, file >batas, gambar rusak, EXIF/GPS dihapus | ✅ unit/mock | `test-invitations-phase3` (magic bytes, `sharp`, EXIF/GPS, batas, limit 6, advisory lock mock, rollback), `test-invitations-phase1` (hook menolak 7 foto, menerima 6), `editor.test.ts`/`helpers.test.ts` (normalize maks 6). `sharp` nyata dijalankan di test. |
 | Upload tanpa token/token undangan lain ditolak | ✅ mock | `test-invitations-phase3` (auth/IDOR). |
 | Ganti/hapus foto menghapus original + `thumbnail` + `hero` + cache CDN; orphan dibersihkan | ✅ mock (file temp dir + purge mock) / ⏳ storage/CDN nyata | `test-invitations-phase3` (`deleteInvitationMedia`, storage `local`), `test-invitations-phase5` (file 3 varian terhapus, orphan media). R2 tidak dipakai (disk VPS). Cloudflare purge live ⏳. |
 | Media pustaka via `invitation.photos` (tanpa `media.invitation`): tetap terhapus saat purge, editor boleh hapus/reorder, hook ambil kepemilikan, media undangan lain ditolak | ✅ mock/unit | `test-invitations-phase1` (hook tolak media undangan lain, afterChange klaim kepemilikan), `test-invitations-phase3` (DELETE/PATCH media di photos diterima; IDOR tetap 404), `test-invitations-phase5` (purge gabungan photos+query, dedup, media undangan lain dilewati). DB nyata ⏳. |
@@ -148,7 +150,8 @@ npx tsc --noEmit -p apps/cms/tsconfig.json
 |---|---|---|
 | Berfungsi di in-app browser WhatsApp Android/iOS, layar 360px, jaringan lambat | ⏳ | Tidak ada perangkat/WhatsApp nyata di environment ini. Layout mobile-first & CSS ringan sudah ada; wajib uji manual saat rilis (checklist §13.12 runbook). |
 | Preview OG WhatsApp (title/description/image absolut) | ✅ unit (tag OG absolut, canonical tanpa tamu) / ⏳ preview live | `helpers.test.ts` (`buildInvitationMeta`), `meta.ts`; crawler WhatsApp nyata ⏳. |
-| Font self-host, tanpa Google Fonts | ✅ statis | `public/fonts/`, `invitation.css`, `InvitationLayout.astro` preload; `helpers.test.ts`/`rsvp.test.ts`. |
+| Font self-host, tanpa Google Fonts | ✅ statis | `public/fonts/` (Cormorant Garamond, Fredoka, Nunito, Pinyon Script + lisensi OFL & README), `invitation.css`, `InvitationLayout.astro` preload; `ui.test.ts`/`helpers.test.ts`/`rsvp.test.ts`. |
+| 8 template: cover gate terkunci, countdown WIB, galeri≤5/lightbox, RSVP, tanpa audio/video/iframe/`set:html`/inline script/tracker | ✅ statis/unit | `ui.test.ts` (8 file `templates/Kala*.astro`, `InvitationSections.astro`, CSS `.inv--kala-0X`, font), `rsvp.test.ts` (RsvpForm/RsvpList), `counter.test.ts` (footer `ctaClickPath`); render SSR live di 8 template ⏳ (uji mock/dev manual saat rilis). |
 
 ## 15. E2E Playwright & integrasi DB
 
@@ -185,3 +188,12 @@ npx tsc --noEmit -p apps/cms/tsconfig.json
   backup volume `cms_media`, log Caddy/Docker nyata, Playwright E2E live, preview OG &
   in-app browser WhatsApp, backup/restore rehearsal. Semua item ini wajib dijalankan pada
   gate rilis (runbook §13.12) — **tidak ada klaim lulus tanpa bukti.**
+
+## 18. Pembaruan 2026-12-28 — 8 template, field opsional, foto maks 6
+
+| Item | Status lokal | Bukti / catatan |
+|---|---|---|
+| 8 template orisinal Kala (`kala-01`..`kala-08`) + pemilih kartu di editor + fallback `kala-01` | ✅ unit/statis/build | `templates.ts`, `InvitationTemplate.astro`, `templates/InvitationSections.astro`, 8 file `templates/Kala*.astro`, CSS tema di `invitation.css`, `test:invitations:web`, build `web-kala`; uji visual live 8 template ⏳. |
+| Field opsional `tagline`/`quote_text`/`quote_source`/`dress_code` + migrasi `20261228_120000_add_invitation_fields.ts` | ✅ unit/mock / ⏳ migrasi DB | `test-invitations:phase1` (validasi/sanitasi/DTO/PATCH), `tsc --noEmit`, `generate:types`; `npx payload migrate` naik/turun di DB lokal/staging ⏳ (PostgreSQL lokal tidak aktif). |
+| Foto maks 6 (sebelumnya 3) di CMS, endpoint media, editor, DTO, template, test | ✅ unit/mock | `test-invitations:phase1` (hook 6/7 foto), `phase3` (upload ke-7 409, paralel, `PATCH photos > 6`), `test:invitations:web` (normalize/view max 6, label editor). |
+| Ganti template via PATCH tanpa reset isian form + status simpan/error; invalidasi cache published lewat PATCH | ✅ unit/mock | `editor.test.ts`, `test-invitations:phase1` (PATCH `template_id`), script `undangan-editor.ts` (`syncForm: false`). Browser nyata ⏳. |

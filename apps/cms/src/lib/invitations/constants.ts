@@ -11,6 +11,10 @@ export const INVITATION_LIMITS = {
   openingText: 1000,
   greetingText: 1000,
   closingText: 1000,
+  tagline: 100,
+  quoteText: 300,
+  quoteSource: 80,
+  dressCode: 120,
   guestName: 80,
   rsvpMessage: 500,
   mapsUrl: 1000,
@@ -19,10 +23,33 @@ export const INVITATION_LIMITS = {
   slugMax: 40,
 } as const
 
-export const MAX_INVITATION_PHOTOS = 3
+export const MAX_INVITATION_PHOTOS = 6
 
 export const DEFAULT_TEMPLATE_ID = 'kala-01'
-export const TEMPLATE_IDS = [DEFAULT_TEMPLATE_ID] as const
+
+/** 8 template orisinal Kala (bukan salinan aset/desain pihak lain). */
+export const TEMPLATE_IDS = [
+  'kala-01',
+  'kala-02',
+  'kala-03',
+  'kala-04',
+  'kala-05',
+  'kala-06',
+  'kala-07',
+  'kala-08',
+] as const
+export type InvitationTemplateId = (typeof TEMPLATE_IDS)[number]
+
+export const TEMPLATE_OPTIONS: ReadonlyArray<{ value: InvitationTemplateId; label: string }> = [
+  { value: 'kala-01', label: 'Kala Lembut' },
+  { value: 'kala-02', label: 'Kala Malam' },
+  { value: 'kala-03', label: 'Kala Klasik' },
+  { value: 'kala-04', label: 'Kala Editorial' },
+  { value: 'kala-05', label: 'Kala Botanikal' },
+  { value: 'kala-06', label: 'Kala Atelier' },
+  { value: 'kala-07', label: 'Kala Romantis' },
+  { value: 'kala-08', label: 'Kala Sinematik' },
+]
 
 export const INVITATION_STATUSES = ['draft', 'published'] as const
 export type InvitationStatus = (typeof INVITATION_STATUSES)[number]

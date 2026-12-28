@@ -6,6 +6,7 @@
 import { readInvitationEnv } from './env';
 import { DEFAULT_PAYLOAD_URL } from './url';
 import { normalizePublicRsvps, type PublicRsvpDto } from './rsvp';
+import { normalizeTemplateId } from './templates';
 
 export const INVITATION_FETCH_TIMEOUT_MS = 5000;
 
@@ -30,6 +31,10 @@ export interface PublicInvitationDto {
   opening_text: string;
   greeting_text: string;
   closing_text: string;
+  tagline: string;
+  quote_text: string;
+  quote_source: string;
+  dress_code: string;
   photos: PublicInvitationPhotoDto[];
   rsvps: PublicRsvpDto[];
   published_at: string | null;
@@ -72,11 +77,11 @@ export function normalizePublicInvitation(raw: any): PublicInvitationDto {
     ? raw.photos
         .map(normalizePhoto)
         .filter((p: PublicInvitationPhotoDto | null): p is PublicInvitationPhotoDto => Boolean(p))
-        .slice(0, 3)
+        .slice(0, 6)
     : [];
   return {
     customer_slug: str(raw?.customer_slug),
-    template_id: str(raw?.template_id) || 'kala-01',
+    template_id: normalizeTemplateId(str(raw?.template_id)),
     event_title: str(raw?.event_title),
     celebrated_name: str(raw?.celebrated_name),
     event_date: strOrNull(raw?.event_date),
@@ -86,6 +91,10 @@ export function normalizePublicInvitation(raw: any): PublicInvitationDto {
     opening_text: str(raw?.opening_text),
     greeting_text: str(raw?.greeting_text),
     closing_text: str(raw?.closing_text),
+    tagline: str(raw?.tagline),
+    quote_text: str(raw?.quote_text),
+    quote_source: str(raw?.quote_source),
+    dress_code: str(raw?.dress_code),
     photos,
     rsvps: normalizePublicRsvps(raw?.rsvps),
     published_at: strOrNull(raw?.published_at),

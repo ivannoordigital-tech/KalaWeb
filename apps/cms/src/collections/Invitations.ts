@@ -7,6 +7,7 @@ import {
   INVITATION_TOMBSTONES_COLLECTION,
   MAX_INVITATION_PHOTOS,
   TEMPLATE_IDS,
+  TEMPLATE_OPTIONS,
   type InvitationStatus,
   type TombstoneReason,
 } from '../lib/invitations/constants'
@@ -30,6 +31,10 @@ import {
   validateLocationName,
   validateMapsUrl,
   validateOpeningText,
+  validateTagline,
+  validateQuoteText,
+  validateQuoteSource,
+  validateDressCode,
   normalizeEventTime,
   isValidEventTime,
 } from '../lib/invitations/validators'
@@ -144,6 +149,10 @@ export const Invitations: CollectionConfig = {
           'openingText',
           'greetingText',
           'closingText',
+          'tagline',
+          'quoteText',
+          'quoteSource',
+          'dressCode',
         ]
         for (const key of textFields) {
           if ((data as any)[key] !== undefined) {
@@ -237,7 +246,7 @@ export const Invitations: CollectionConfig = {
           throw new APIError('Template undangan tidak dikenal.', 400)
         }
 
-        // 4. Batas jumlah foto (0–3).
+        // 4. Batas jumlah foto (0–6).
         if ((data as any).photos !== undefined && (data as any).photos !== null) {
           if (!Array.isArray((data as any).photos)) {
             throw new APIError('Field foto harus berupa daftar.', 400)
@@ -654,18 +663,21 @@ export const Invitations: CollectionConfig = {
     },
     {
       name: 'templateId',
-      type: 'text',
+      type: 'select',
       required: true,
       defaultValue: DEFAULT_TEMPLATE_ID,
-      label: 'ID Template',
+      label: 'Template Undangan',
+      options: TEMPLATE_OPTIONS.map((option) => ({
+        label: `${option.label} (${option.value})`,
+        value: option.value,
+      })),
       validate: (value: unknown) => {
         if (typeof value === 'string' && TEMPLATE_IDS.includes(value as any)) return true
-        return 'Template undangan tidak dikenal. Rilis pertama hanya mendukung kala-01.'
+        return 'Template undangan tidak dikenal.'
       },
-      access: SYSTEM_FIELD_ACCESS,
       admin: {
-        readOnly: true,
-        description: 'Rilis pertama hanya satu template: kala-01.',
+        description:
+          'Pelanggan juga dapat mengganti template sendiri lewat editor. Pilihan: Kala Lembut, Kala Malam, Kala Klasik, Kala Editorial, Kala Botanikal, Kala Atelier, Kala Romantis, Kala Sinematik.',
       },
     },
     {
@@ -731,12 +743,51 @@ export const Invitations: CollectionConfig = {
       },
     },
     {
+      name: 'tagline',
+      type: 'text',
+      label: 'Tagline (opsional)',
+      validate: validateTagline,
+      admin: {
+        description: 'Opsional. Eyebrow/tagline pendek di sampul. Maksimal 100 karakter.',
+        placeholder: 'Dengan penuh syukur kami mengundang Anda',
+      },
+    },
+    {
       name: 'openingText',
       type: 'textarea',
       label: 'Teks Pembuka',
       validate: validateOpeningText,
       admin: {
         description: 'Maksimal 1000 karakter. Teks polos (tanpa HTML).',
+      },
+    },
+    {
+      name: 'quoteText',
+      type: 'textarea',
+      label: 'Kutipan / Ayat (opsional)',
+      validate: validateQuoteText,
+      admin: {
+        description: 'Opsional. Kutipan atau ayat yang tampil sebagai pembuka/quote. Maksimal 300 karakter.',
+      },
+    },
+    {
+      name: 'quoteSource',
+      type: 'text',
+      label: 'Sumber Kutipan (opsional)',
+      validate: validateQuoteSource,
+      admin: {
+        description: 'Opsional. Maksimal 80 karakter.',
+        placeholder: 'QS. Ar-Rahman: 1',
+      },
+    },
+    {
+      name: 'dressCode',
+      type: 'text',
+      label: 'Dress Code (opsional)',
+      validate: validateDressCode,
+      admin: {
+        description: 'Opsional. Contoh: "Warna netral / serba putih". Maksimal 120 karakter.',
+        placeholder: 'Warna netral / serba putih',
       },
     },
     {
@@ -762,7 +813,7 @@ export const Invitations: CollectionConfig = {
       type: 'relationship',
       relationTo: 'media',
       hasMany: true,
-      label: 'Foto Undangan (Maks. 3)',
+      label: 'Foto Undangan (Maks. 6)',
       validate: (value: unknown) => {
         if (value === null || value === undefined) return true
         if (!Array.isArray(value)) return 'Foto harus berupa daftar media.'

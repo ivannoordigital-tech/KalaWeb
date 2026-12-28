@@ -49,6 +49,13 @@ import {
   DEFAULT_CTA_URL,
 } from './url';
 import { normalizePublicInvitation, type PublicInvitationDto } from './cms';
+import {
+  TEMPLATE_DEFINITIONS,
+  TEMPLATE_IDS,
+  buildInitials,
+  isTemplateId,
+  normalizeTemplateId,
+} from './templates';
 
 let passed = 0;
 let failed = 0;
@@ -558,7 +565,38 @@ assert(
 
 // normalizePublicInvitation hanya membawa field yang dikenal
 assert('DTO normalisasi membuang field internal', !('edit_token_hash' in dto) && !('status' in dto));
-assert('DTO photos maksimal 3', normalizePublicInvitation({ photos: [1, 2, 3, 4, 5] }).photos.length <= 3);
+assert('DTO photos maksimal 6', normalizePublicInvitation({ photos: [1, 2, 3, 4, 5] }).photos.length <= 6);
+const photos8 = Array.from({ length: 8 }, (_, i) => ({ alt: `F${i + 1}`, url: `/media/${i + 1}.webp` }));
+assert('DTO photos memotong ke 6 saat ada 8', normalizePublicInvitation({ photos: photos8 }).photos.length === 6);
+const dtoNewFields = normalizePublicInvitation({
+  ...dto,
+  tagline: 'Dengan penuh syukur',
+  quote_text: 'Kutipan indah',
+  quote_source: 'Sumber',
+  dress_code: 'Serba putih',
+});
+assert(
+  'DTO memuat tagline/quote_text/quote_source/dress_code',
+  dtoNewFields.tagline === 'Dengan penuh syukur' &&
+    dtoNewFields.quote_text === 'Kutipan indah' &&
+    dtoNewFields.quote_source === 'Sumber' &&
+    dtoNewFields.dress_code === 'Serba putih'
+);
+
+// ---------------------------------------------------------------------------
+// 7b. Registry 8 template & fallback aman
+// ---------------------------------------------------------------------------
+assert('8 template ID Kala', TEMPLATE_IDS.length === 8 && TEMPLATE_IDS.every((id) => isTemplateId(id)));
+assert(
+  '8 nama template Kala sesuai',
+  TEMPLATE_DEFINITIONS.map((t) => t.name).join(',') ===
+    'Kala Lembut,Kala Malam,Kala Klasik,Kala Editorial,Kala Botanikal,Kala Atelier,Kala Romantis,Kala Sinematik'
+);
+assert('template asing ditolak isTemplateId', !isTemplateId('kala-99') && !isTemplateId('groove-public') && !isTemplateId(''));
+assert('normalizeTemplateId fallback kala-01', normalizeTemplateId('kala-99') === 'kala-01' && normalizeTemplateId('kala-08') === 'kala-08');
+assert('DTO template_id asing fallback kala-01', normalizePublicInvitation({ template_id: 'asing' }).template_id === 'kala-01');
+assert('DTO template_id valid dipertahankan', normalizePublicInvitation({ template_id: 'kala-06' }).template_id === 'kala-06');
+assert('buildInitials monogram 2 huruf aman', buildInitials('Budi & Sari') === 'BS' && buildInitials('<script>x</script>') === 'SS' && !/[<>]/.test(buildInitials('<img src=x>')) && buildInitials('') === '');
 
 // ---------------------------------------------------------------------------
 // 8. View model & sapaan tamu (ter-escape aman)
@@ -612,18 +650,49 @@ const viewPhotos = buildInvitationViewModel({
       { alt: '', url: '/media/2.webp' },
       { alt: 'foto3', url: 'javascript:alert(1)' },
       { alt: 'foto4', url: '/media/4.webp' },
+      { alt: 'foto5', url: '/media/5.webp' },
+      { alt: 'foto6', url: '/media/6.webp' },
+      { alt: 'foto7', url: '/media/7.webp' },
     ],
   }),
   origin: 'https://kalababyspa.com',
   runtimeEnv: MEDIA_ENV,
 });
-assert('view photo maksimal 2 valid (≤3, foto berbahaya dibuang)', viewPhotos.photos.length === 2);
+// Dari 7 foto: normalisasi DTO memotong ke 6 pertama, lalu view membuang foto berbahaya → 5 valid.
+assert('view photo valid membuang yang berbahaya & dibatasi ≤6', viewPhotos.photos.length === 5);
 assert(
   'view photo hero absolut',
   viewPhotos.heroPhoto?.src === 'https://media.kalababyspa.com/media/hero1.webp'
 );
 assert('view photo alt kosong diberi fallback', viewPhotos.photos[1].alt === 'Foto 2');
 assert('view peringkat title/teks dipertahankan plain (escape oleh Astro)', viewPhotos.title === dto.event_title);
+
+const viewTemplate = buildInvitationViewModel({
+  dto: normalizePublicInvitation({
+    ...dto,
+    template_id: 'kala-99',
+    tagline: '  Tagline  ',
+    quote_text: '  Kutipan  ',
+    quote_source: '  Sumber  ',
+    dress_code: '  Putih  ',
+  }),
+  origin: 'https://kalababyspa.com',
+  runtimeEnv: MEDIA_ENV,
+});
+assert('view template asing fallback kala-01', viewTemplate.templateId === 'kala-01');
+assert(
+  'view memuat tagline/quote/dressCode ter-trim',
+  viewTemplate.tagline === 'Tagline' &&
+    viewTemplate.quoteText === 'Kutipan' &&
+    viewTemplate.quoteSource === 'Sumber' &&
+    viewTemplate.dressCode === 'Putih'
+);
+const viewKalaMalam = buildInvitationViewModel({
+  dto: normalizePublicInvitation({ ...dto, template_id: 'kala-02' }),
+  origin: 'https://kalababyspa.com',
+  runtimeEnv: MEDIA_ENV,
+});
+assert('view template valid diteruskan (kala-02)', viewKalaMalam.templateId === 'kala-02');
 
 console.log(`\nHasil: ${passed} lulus, ${failed} gagal`);
 if (failed > 0) process.exit(1);

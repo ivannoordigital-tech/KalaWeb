@@ -8,26 +8,38 @@
  */
 import { sanitizeMapsUrl, slugifyGuest } from './format'
 import { buildPublicUrl } from './url'
+import {
+  DEFAULT_TEMPLATE_ID,
+  TEMPLATE_DEFINITIONS,
+  isTemplateId,
+  normalizeTemplateId,
+} from './templates'
 
 export const EDITOR_TOKEN_LENGTH = 43
 export const EDITOR_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/
 
 export const EDITOR_LIMITS = {
-  templateIdDefault: 'kala-01',
+  templateIdDefault: DEFAULT_TEMPLATE_ID,
   eventTitle: 120,
   celebratedName: 80,
   locationName: 120,
   openingText: 1000,
   greetingText: 1000,
   closingText: 1000,
+  tagline: 100,
+  quoteText: 300,
+  quoteSource: 80,
+  dressCode: 120,
   mapsUrl: 1000,
   guestName: 60,
-  maxPhotos: 3,
+  maxPhotos: 6,
 } as const
 
-export const EDITOR_TEMPLATE_OPTIONS = [
-  { id: 'kala-01', label: 'Kala 01 — Klasik Lembut' },
-] as const
+export const EDITOR_TEMPLATE_OPTIONS = TEMPLATE_DEFINITIONS.map((template) => ({
+  id: template.id,
+  label: template.name,
+  description: template.description,
+})) as ReadonlyArray<{ id: string; label: string; description: string }>
 
 export const EDITOR_IMAGE_LIMITS = {
   maxRawBytes: 15 * 1024 * 1024,
@@ -117,6 +129,10 @@ export interface EditorSession {
   opening_text: string
   greeting_text: string
   closing_text: string
+  tagline: string
+  quote_text: string
+  quote_source: string
+  dress_code: string
   photos: EditorPhoto[]
   published_at: string | null
   purge_at: string | null
@@ -136,6 +152,10 @@ export interface EditorFormValues {
   opening_text: string
   greeting_text: string
   closing_text: string
+  tagline: string
+  quote_text: string
+  quote_source: string
+  dress_code: string
 }
 
 function str(value: unknown): string {
@@ -176,7 +196,7 @@ export function normalizeEditorSession(raw: any): EditorSession {
     customer_name: str(raw?.customer_name),
     customer_slug: str(raw?.customer_slug),
     status: raw?.status === 'published' ? 'published' : 'draft',
-    template_id: str(raw?.template_id) || EDITOR_LIMITS.templateIdDefault,
+    template_id: normalizeTemplateId(raw?.template_id),
     event_title: str(raw?.event_title),
     celebrated_name: str(raw?.celebrated_name),
     event_date: strOrNull(raw?.event_date),
@@ -186,6 +206,10 @@ export function normalizeEditorSession(raw: any): EditorSession {
     opening_text: str(raw?.opening_text),
     greeting_text: str(raw?.greeting_text),
     closing_text: str(raw?.closing_text),
+    tagline: str(raw?.tagline),
+    quote_text: str(raw?.quote_text),
+    quote_source: str(raw?.quote_source),
+    dress_code: str(raw?.dress_code),
     photos,
     published_at: strOrNull(raw?.published_at),
     purge_at: strOrNull(raw?.purge_at),
@@ -197,7 +221,7 @@ export function normalizeEditorSession(raw: any): EditorSession {
 
 export function formValuesFromSession(session: EditorSession): EditorFormValues {
   return {
-    template_id: session.template_id || EDITOR_LIMITS.templateIdDefault,
+    template_id: normalizeTemplateId(session.template_id),
     event_title: session.event_title,
     celebrated_name: session.celebrated_name,
     event_date: session.event_date || '',
@@ -207,6 +231,10 @@ export function formValuesFromSession(session: EditorSession): EditorFormValues 
     opening_text: session.opening_text,
     greeting_text: session.greeting_text,
     closing_text: session.closing_text,
+    tagline: session.tagline || '',
+    quote_text: session.quote_text || '',
+    quote_source: session.quote_source || '',
+    dress_code: session.dress_code || '',
   }
 }
 
@@ -247,7 +275,15 @@ export function validateEditorForm(
   set('opening_text', limitError(values.opening_text, EDITOR_LIMITS.openingText, 'Teks pembuka'))
   set('greeting_text', limitError(values.greeting_text, EDITOR_LIMITS.greetingText, 'Teks ucapan'))
   set('closing_text', limitError(values.closing_text, EDITOR_LIMITS.closingText, 'Teks penutup'))
+  set('tagline', limitError(values.tagline, EDITOR_LIMITS.tagline, 'Tagline'))
+  set('quote_text', limitError(values.quote_text, EDITOR_LIMITS.quoteText, 'Kutipan'))
+  set('quote_source', limitError(values.quote_source, EDITOR_LIMITS.quoteSource, 'Sumber kutipan'))
+  set('dress_code', limitError(values.dress_code, EDITOR_LIMITS.dressCode, 'Dress code'))
   set('maps_url', limitError(values.maps_url, EDITOR_LIMITS.mapsUrl, 'Link Google Maps'))
+
+  if (values.template_id && !isTemplateId(values.template_id.trim())) {
+    set('template_id', 'Template undangan tidak dikenal.')
+  }
 
   if (values.maps_url && !fieldErrors.maps_url) {
     // sanitizeMapsUrl dari format.ts memvalidasi allowlist https + host Google Maps.
@@ -320,7 +356,7 @@ export function sanitizeMapsUrlForEditor(value: unknown): string {
 
 export function buildEditorPatchBody(values: EditorFormValues): Record<string, string> {
   return {
-    template_id: values.template_id.trim() || EDITOR_LIMITS.templateIdDefault,
+    template_id: normalizeTemplateId(values.template_id.trim()),
     event_title: values.event_title.trim(),
     celebrated_name: values.celebrated_name.trim(),
     event_date: values.event_date.trim(),
@@ -330,6 +366,10 @@ export function buildEditorPatchBody(values: EditorFormValues): Record<string, s
     opening_text: values.opening_text.trim(),
     greeting_text: values.greeting_text.trim(),
     closing_text: values.closing_text.trim(),
+    tagline: values.tagline.trim(),
+    quote_text: values.quote_text.trim(),
+    quote_source: values.quote_source.trim(),
+    dress_code: values.dress_code.trim(),
   }
 }
 

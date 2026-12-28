@@ -89,6 +89,22 @@ export function validateGuestName(value: unknown): true | string {
   return validateRequiredText(value, INVITATION_LIMITS.guestName, 'Nama tamu')
 }
 
+export function validateTagline(value: unknown): true | string {
+  return validateTextLength(value, INVITATION_LIMITS.tagline, 'Tagline')
+}
+
+export function validateQuoteText(value: unknown): true | string {
+  return validateTextLength(value, INVITATION_LIMITS.quoteText, 'Kutipan')
+}
+
+export function validateQuoteSource(value: unknown): true | string {
+  return validateTextLength(value, INVITATION_LIMITS.quoteSource, 'Sumber kutipan')
+}
+
+export function validateDressCode(value: unknown): true | string {
+  return validateTextLength(value, INVITATION_LIMITS.dressCode, 'Dress code')
+}
+
 // Deteksi tautan jelas di ucapan RSVP (protokol, `www.`, shortener umum, atau domain TLD umum).
 const RSVP_LINK_RE =
   /(?:https?:\/\/|www\.|\b(?:wa\.me|t\.me|bit\.ly)\/|\b(?:[a-z0-9-]+\.)+(?:com|net|org|id|co|io|ly|me|link|site|online|info|biz|xyz|app|dev)\b)/i

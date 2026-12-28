@@ -18,8 +18,11 @@ import { InvitationTombstones } from '../collections/InvitationTombstones'
 import { InvitationAuditLogs } from '../collections/InvitationAuditLogs'
 import { Media } from '../collections/Media'
 import {
+  DEFAULT_TEMPLATE_ID,
   INVITATION_LIMITS,
   MAX_INVITATION_PHOTOS,
+  TEMPLATE_IDS,
+  TEMPLATE_OPTIONS,
 } from '../lib/invitations/constants'
 import {
   addDaysWib,
@@ -63,6 +66,10 @@ import {
   validateMapsUrl,
   validateOpeningText,
   validateRsvpMessage,
+  validateTagline,
+  validateQuoteText,
+  validateQuoteSource,
+  validateDressCode,
   validateTextLength,
 } from '../lib/invitations/validators'
 import {
@@ -377,7 +384,19 @@ async function run() {
   assert('ucapan RSVP 500 diterima & 501 ditolak', validateRsvpMessage('a'.repeat(500)) === true && typeof validateRsvpMessage('a'.repeat(501)) === 'string')
   assert('validateTextLength non-string ditolak', typeof validateTextLength(123, 10, 'X') === 'string')
   assert('customer_name kosong ditolak', typeof validateCustomerName('') === 'string')
-  assert('batas konstanta sesuai', INVITATION_LIMITS.eventTitle === 120 && MAX_INVITATION_PHOTOS === 3)
+  assert('batas konstanta sesuai (foto maks 6, field baru 100/300/80/120)', INVITATION_LIMITS.eventTitle === 120 && MAX_INVITATION_PHOTOS === 6 && INVITATION_LIMITS.tagline === 100 && INVITATION_LIMITS.quoteText === 300 && INVITATION_LIMITS.quoteSource === 80 && INVITATION_LIMITS.dressCode === 120)
+  assert('8 template ID Kala', TEMPLATE_IDS.length === 8 && TEMPLATE_IDS.every((id) => /^kala-0[1-8]$/.test(id)) && DEFAULT_TEMPLATE_ID === 'kala-01')
+  assert(
+    'label 8 template Kala',
+    TEMPLATE_OPTIONS.length === 8 &&
+      TEMPLATE_OPTIONS.map((o) => o.label).join(',') ===
+        'Kala Lembut,Kala Malam,Kala Klasik,Kala Editorial,Kala Botanikal,Kala Atelier,Kala Romantis,Kala Sinematik'
+  )
+  assert('validasi tagline 100 diterima / 101 ditolak', validateTagline('a'.repeat(100)) === true && typeof validateTagline('a'.repeat(101)) === 'string')
+  assert('validasi kutipan 300 diterima / 301 ditolak', validateQuoteText('a'.repeat(300)) === true && typeof validateQuoteText('a'.repeat(301)) === 'string')
+  assert('validasi sumber kutipan 80 diterima / 81 ditolak', validateQuoteSource('a'.repeat(80)) === true && typeof validateQuoteSource('a'.repeat(81)) === 'string')
+  assert('validasi dress code 120 diterima / 121 ditolak', validateDressCode('a'.repeat(120)) === true && typeof validateDressCode('a'.repeat(121)) === 'string')
+  assert('field opsional baru boleh kosong', validateTagline('') === true && validateQuoteText('') === true && validateQuoteSource('') === true && validateDressCode('') === true)
 
   const allowedMaps = [
     'https://maps.app.goo.gl/abc123',
@@ -470,6 +489,12 @@ async function run() {
   ))
   assert('admin menu hidden untuk author', Boolean((Invitations.admin as any).hidden({ user: ROLES[3].user })) === true)
   assert('admin menu tampil untuk operator', Boolean((Invitations.admin as any).hidden({ user: ROLES[2].user })) === false)
+
+  const templateField = (Invitations.fields as any[]).find((f) => f.name === 'templateId')
+  assert('field templateId select 8 opsi & bisa diubah admin', templateField?.type === 'select' && templateField?.options?.length === 8 && templateField?.admin?.readOnly !== true && templateField?.validate?.('kala-08') === true && templateField?.validate?.('kala-99') !== true)
+  for (const fieldName of ['tagline', 'quoteText', 'quoteSource', 'dressCode']) {
+    assert(`field opsional ${fieldName} ada di koleksi`, Boolean((Invitations.fields as any[]).find((f) => f.name === fieldName)))
+  }
 
   const mediaInvitationField = (Media.fields as any[]).find((f) => f.name === 'invitation')
   assert('field media.invitation ada + indexed', Boolean(mediaInvitationField) && mediaInvitationField.index === true)
@@ -630,13 +655,57 @@ async function run() {
   )
   await expectThrow(
     () => beforeValidate({
-      data: { photos: [1, 2, 3, 4] },
+      data: { photos: [1, 2, 3, 4, 5, 6, 7] },
       originalDoc: null,
       operation: 'update',
       req: { payload: createMockPayload(), context: {} },
     }),
-    'beforeValidate menolak lebih dari 3 foto',
-    'Maksimal 3 foto'
+    'beforeValidate menolak lebih dari 6 foto',
+    'Maksimal 6 foto'
+  )
+  const sixPhotosData = await beforeValidate({
+    data: { photos: [1, 2, 3, 4, 5, 6] },
+    originalDoc: null,
+    operation: 'update',
+    req: { payload: createMockPayload(), context: {} },
+  })
+  assert('beforeValidate menerima 6 foto', Array.isArray(sixPhotosData.photos) && sixPhotosData.photos.length === 6)
+  await expectThrow(
+    () => beforeValidate({
+      data: { customerName: 'X', customerSlug: 'bunda-ani', templateId: 'kala-99' },
+      originalDoc: null,
+      operation: 'create',
+      req: { payload: createMockPayload(), context: {} },
+    }),
+    'beforeValidate menolak template ID asing',
+    'Template undangan tidak dikenal.'
+  )
+  const validTemplateData = await beforeValidate({
+    data: { customerName: 'X', customerSlug: 'bunda-ani', templateId: 'kala-05' },
+    originalDoc: null,
+    operation: 'create',
+    req: { payload: createMockPayload(), context: {} },
+  })
+  assert('beforeValidate menerima template kala-05', validTemplateData.templateId === 'kala-05')
+  const sanitizedNewFields = await beforeValidate({
+    data: {
+      customerName: 'X',
+      customerSlug: 'bunda-ani',
+      tagline: '  <b>Tagline</b>  ',
+      quoteText: ' <script>x</script>Kutipan ',
+      quoteSource: ' <i>Sumber</i> ',
+      dressCode: ' <b>Putih</b> ',
+    },
+    originalDoc: null,
+    operation: 'create',
+    req: { payload: createMockPayload(), context: {} },
+  })
+  assert(
+    'beforeValidate sanitasi field baru',
+    sanitizedNewFields.tagline === 'Tagline' &&
+      sanitizedNewFields.quoteText === 'Kutipan' &&
+      sanitizedNewFields.quoteSource === 'Sumber' &&
+      sanitizedNewFields.dressCode === 'Putih'
   )
 
   // beforeChange: create tanpa hash ditolak
@@ -1044,6 +1113,10 @@ async function run() {
       openingText: 'Halo',
       greetingText: 'Terima kasih',
       closingText: 'Salam',
+      tagline: 'Tagline publik',
+      quoteText: 'Kutipan publik',
+      quoteSource: 'Sumber publik',
+      dressCode: 'Putih',
       editTokenHash: hashEditToken('rahasia-token', TEST_PEPPER),
       photos: [{ id: 9, alt: 'Foto', url: '/media/a.webp', sizes: { thumbnail: { url: '/media/a-thumb.webp' }, hero: { url: '/media/a-hero.webp' } }, width: 1200, height: 800 }],
       publishedAt: '2026-12-27T00:00:00.000Z',
@@ -1062,6 +1135,18 @@ async function run() {
     assert('DTO publik memuat field aman & foto', okJson.invitation?.event_title === 'Ulang Tahun' && okJson.invitation?.photos?.[0]?.hero_url === '/media/a-hero.webp' && okJson.invitation?.photos?.[0]?.thumbnail_url === '/media/a-thumb.webp')
     assert('DTO publik tidak memuat hash/token/data internal', !okText.includes('edit_token_hash') && !okText.includes('editTokenHash') && !okText.includes(publishedDoc.editTokenHash) && !okText.includes('createdBy') && !okText.includes('created_by'))
     assert('DTO publik tidak memuat id foto (minimal)', okJson.invitation?.photos?.[0]?.id === undefined)
+    assert(
+      'DTO publik memuat tagline/quote_text/quote_source/dress_code',
+      okJson.invitation?.tagline === 'Tagline publik' &&
+        okJson.invitation?.quote_text === 'Kutipan publik' &&
+        okJson.invitation?.quote_source === 'Sumber publik' &&
+        okJson.invitation?.dress_code === 'Putih'
+    )
+    const manyPhotosDto = toPublicInvitationDto({
+      customerSlug: 'bunda-ani',
+      photos: Array.from({ length: 8 }, (_, i) => ({ alt: `F${i}`, url: `/media/${i}.webp` })),
+    })
+    assert('DTO publik memotong foto ke 6', manyPhotosDto.photos.length === 6)
 
     const expiredRes = await publicBySlug.handler(makeReq({
       path: '/invitations/public/by-slug',
@@ -1099,6 +1184,10 @@ async function run() {
       openingText: '',
       greetingText: '',
       closingText: '',
+      tagline: 'Tagline editor',
+      quoteText: 'Kutipan editor',
+      quoteSource: 'Sumber editor',
+      dressCode: 'Serba putih',
       editTokenHash: hash,
       photos: [],
       publishedAt: null,
@@ -1119,6 +1208,13 @@ async function run() {
     assert('editor session token valid -> 200 ok', res.status === 200 && json.status === 'ok')
     assert('sesi editor memuat today WIB', json.invitation?.today === todayWib())
     assert('sesi editor memuat purge_at/draft_expires_at/status/photos/rsvp_count', json.invitation?.draft_expires_at === doc.draftExpiresAt && json.invitation?.status === 'draft' && Array.isArray(json.invitation?.photos) && json.invitation?.rsvp_count === 0)
+    assert(
+      'sesi editor memuat field baru',
+      json.invitation?.tagline === 'Tagline editor' &&
+        json.invitation?.quote_text === 'Kutipan editor' &&
+        json.invitation?.quote_source === 'Sumber editor' &&
+        json.invitation?.dress_code === 'Serba putih'
+    )
     assert('sesi editor tidak membocorkan hash/token', !text.includes(hash) && !text.includes(token) && !text.includes('edit_token_hash') && !text.includes('editTokenHash'))
     assert('header no-store pada sesi editor', (res.headers.get('cache-control') || '').includes('no-store'))
   }
@@ -1168,6 +1264,32 @@ async function run() {
     const longTitleRes = await editorPatch.handler(makeReq({ path: '/invitations/editor/session', headers, payload: longTitlePayload, body: { event_title: 'a'.repeat(121) } }) as any)
     assert('editor PATCH menolak judul > 120 -> 400', longTitleRes.status === 400)
 
+    // Field opsional baru: batas panjang ditolak 400
+    for (const [key, max] of [
+      ['tagline', 100],
+      ['quote_text', 300],
+      ['quote_source', 80],
+      ['dress_code', 120],
+    ] as const) {
+      const p = createMockPayload({ collections: { invitations: [baseDoc] } })
+      const r = await editorPatch.handler(makeReq({ path: '/invitations/editor/session', headers, payload: p, body: { [key]: 'a'.repeat(max + 1) } }) as any)
+      assert(`editor PATCH menolak ${key} > ${max} -> 400`, r.status === 400 && !p.calls.some((c: any) => c.op === 'update'))
+    }
+
+    // Template switch via PATCH: 8 ID valid, ID asing ditolak
+    for (const templateId of TEMPLATE_IDS) {
+      const p = createMockPayload({
+        collections: { invitations: [baseDoc] },
+        updateResult: (args: any) => ({ ...baseDoc, ...args.data, id: baseDoc.id }),
+      })
+      const r = await editorPatch.handler(makeReq({ path: '/invitations/editor/session', headers, payload: p, body: { template_id: templateId } }) as any)
+      const updateArgs = p.calls.find((c: any) => c.op === 'update')?.args
+      assert(`editor PATCH ganti template ${templateId} -> 200`, r.status === 200 && updateArgs?.data?.templateId === templateId)
+    }
+    const badTemplatePayload = createMockPayload({ collections: { invitations: [baseDoc] } })
+    const badTemplateRes = await editorPatch.handler(makeReq({ path: '/invitations/editor/session', headers, payload: badTemplatePayload, body: { template_id: 'kala-99' } }) as any)
+    assert('editor PATCH menolak template ID asing -> 400', badTemplateRes.status === 400 && !badTemplatePayload.calls.some((c: any) => c.op === 'update'))
+
     // Draft update sukses
     const draftPayload = createMockPayload({
       collections: { invitations: [baseDoc] },
@@ -1183,12 +1305,25 @@ async function run() {
         event_time: '9:30',
         maps_url: 'https://maps.app.goo.gl/abc',
         opening_text: '<script>x</script>Halo',
+        tagline: ' <b>Tagline</b> ',
+        quote_text: '<script>y</script>Kutipan',
+        quote_source: ' <i>Sumber</i> ',
+        dress_code: ' <b>Putih</b> ',
+        template_id: 'kala-07',
       },
     }) as any)
     const draftJson = await draftRes.json()
     const updateArgs = draftPayload.calls.find((c: any) => c.op === 'update')?.args
     assert('editor PATCH draft sukses 200', draftRes.status === 200 && draftJson.status === 'ok')
     assert('editor PATCH menyimpan field tersanitasi & dinormalisasi', updateArgs?.data?.eventTitle === 'Ulang Tahun Aisyah' && updateArgs?.data?.eventDate === null && updateArgs?.data?.eventTime === '09.30' && updateArgs?.data?.mapsUrl === 'https://maps.app.goo.gl/abc' && updateArgs?.data?.openingText === 'Halo', JSON.stringify(updateArgs?.data))
+    assert(
+      'editor PATCH menyimpan field baru tersanitasi + template_id',
+      updateArgs?.data?.tagline === 'Tagline' &&
+        updateArgs?.data?.quoteText === 'Kutipan' &&
+        updateArgs?.data?.quoteSource === 'Sumber' &&
+        updateArgs?.data?.dressCode === 'Putih' &&
+        updateArgs?.data?.templateId === 'kala-07'
+    )
     assert('editor PATCH tidak menyertakan field sistem', !('status' in (updateArgs?.data || {})) && !('customerSlug' in (updateArgs?.data || {})) && !('editTokenHash' in (updateArgs?.data || {})))
     assert('editor PATCH menandai aktor customer', updateArgs?.context?.invitationActor?.type === 'customer')
     assert('respons PATCH tanpa hash/token', !JSON.stringify(draftJson).includes(hash) && !JSON.stringify(draftJson).includes('edit_token_hash'))

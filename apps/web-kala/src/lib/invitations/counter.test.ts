@@ -394,7 +394,7 @@ async function run() {
   {
     const counterSrc = readRepo('apps/web-kala/src/lib/invitations/counter.ts');
     const clickSrc = readRepo('apps/web-kala/src/lib/invitations/click-route.ts');
-    const tplSrc = readRepo('apps/web-kala/src/components/invitations/InvitationTemplate.astro');
+    const tplSrc = readRepo('apps/web-kala/src/components/invitations/templates/InvitationSections.astro');
     const slugRoute = readRepo('apps/web-kala/src/pages/undangan/[...slug].astro');
     const layoutSrc = readRepo('apps/web-kala/src/layouts/InvitationLayout.astro');
 

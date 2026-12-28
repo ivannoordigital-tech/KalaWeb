@@ -2,6 +2,7 @@ import { APIError } from 'payload'
 import {
   DEFAULT_TEMPLATE_ID,
   INVITATION_STATUSES,
+  TEMPLATE_IDS,
   type InvitationStatus,
 } from './constants'
 import {
@@ -212,6 +213,8 @@ export function checkCustomerEventDateChange(params: {
 }
 
 export function resolveTemplateId(value: unknown): string {
-  if (typeof value === 'string' && value.trim()) return value.trim()
+  if (typeof value === 'string' && TEMPLATE_IDS.includes(value.trim() as any)) {
+    return value.trim()
+  }
   return DEFAULT_TEMPLATE_ID
 }

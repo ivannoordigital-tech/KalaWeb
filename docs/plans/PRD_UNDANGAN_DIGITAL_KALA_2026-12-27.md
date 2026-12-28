@@ -11,6 +11,8 @@
 | Target lokasi | KalaWeb: `apps/web-kala` (Astro 5 + Cloudflare) dan `apps/cms` (Payload 3.91 + Next 15 + Postgres di VPS) |
 | Dokumen terkait | `docs/audits/AUDIT_WEDDINGPRESS_V3.0.10_2026-12-27.md` (audit plugin pembanding; tidak disalin) |
 
+> **Perubahan v1.2 (2026-12-28, keputusan pemilik produk):** keputusan #6 diubah — tersedia **8 template orisinal Kala** (`kala-01` Kala Lembut, `kala-02` Kala Malam, `kala-03` Kala Klasik, `kala-04` Kala Editorial, `kala-05` Kala Botanikal, `kala-06` Kala Atelier, `kala-07` Kala Romantis, `kala-08` Kala Sinematik) yang bisa dipilih & diganti sendiri pelanggan lewat editor; ditambahkan field opsional `tagline` (100), `quote_text` (300), `quote_source` (80), `dress_code` (120); batas foto naik dari 3 menjadi **6**; non-goal "banyak template / pemilih template" dicabut. Tetap tanpa audio/video/gift/live streaming/WhatsApp Blast/Lock Invitation; template terinspirasi pola UX umum, **bukan salinan aset/kode/desain/nama/font komersial pihak lain**.
+>
 > **Perubahan v1.1 (hasil review integrasi KalaWeb):** topologi aktual KalaWeb (bukan lagi dua kemungkinan); halaman `/undangan/*` wajib SSR on-demand; prefix URL `/undangan/<slug>/<nama-tamu>`; layout undangan/editor terpisah dan bebas tracker; tombstone minimal untuk 410 + kunci slug; siklus draft otomatis + validasi & perubahan tanggal acara; token edit di fragmen URL; RSVP hard delete + persetujuan privasi; upload media ber-token lewat `overrideAccess` + verifikasi `sharp`; cron VPS/systemd + counter agregat (bukan tulis DB per view); role admin `superadmin`/`operator`; dependensi Fase 3→4 dirapikan.
 
 > **Cara memakai dokumen ini:** bawa file/isi dokumen ini ke sesi KalaWeb. Bagian 11 berisi hasil verifikasi read-only KalaWeb beserta sisa checklist yang harus dicek pada Fase 0, dan Bagian 17 berisi prompt siap tempel untuk sesi tersebut. Fitur belum boleh dikoding sebelum hasil analisa lanjutan KalaWeb dan rencana bertahap disetujui manusia.
@@ -50,7 +52,7 @@ Diskusi awal sempat mempertimbangkan dua lokasi: `wa-clinic-bot` atau KalaWeb CM
 ### Prinsip operasional
 - **Gratis** untuk pelanggan → Kala menanggung biaya. Karena itu volume dibatasi wajar dan tidak ada pendaftaran terbuka.
 - **Tanpa koneksi ke WAHA/bot** — tidak ada blast WhatsApp dari sistem, tidak ada OTP WA. Pembagian link dilakukan pelanggan dari WhatsApp-nya sendiri.
-- **Satu template** yang sama untuk semua undangan pada rilis pertama.
+- **8 template orisinal Kala** (pilihan pelanggan lewat editor; default `kala-01` Kala Lembut) — keputusan v1.2.
 - **Satu ekosistem**: data, admin, media, dan halaman menyatu di KalaWeb; tidak ada layanan terpisah baru.
 
 ---
@@ -60,8 +62,8 @@ Diskusi awal sempat mempertimbangkan dua lokasi: `wa-clinic-bot` atau KalaWeb CM
 - Integrasi `wa-clinic-bot`, WAHA, atau pengiriman pesan WhatsApp otomatis.
 - Pendaftaran mandiri terbuka untuk umum / akun customer dengan password.
 - Pembayaran, harga, invoice, atau langganan.
-- Banyak template / pemilih template dengan beberapa pilihan pada rilis pertama (hanya 1 template; struktur editor boleh menyiapkan `template_id` untuk masa depan).
-- Editor bebas: mengubah layout, warna, font, HTML, atau CSS template.
+- Editor bebas: mengubah layout, warna, font, HTML, atau CSS template (pelanggan hanya memilih salah satu dari 8 template Kala yang tersedia).
+- Audio, video, gift/amplop digital, live streaming, WhatsApp Blast, Lock Invitation, atau menyalin aset/kode/desain/nama/font komersial pihak lain.
 - Daftar tamu tersimpan, generator link massal, atau pelacakan per tamu.
 - RSVP dengan notifikasi otomatis ke pelanggan (pelanggan melihat rekap di halaman edit).
 - Video, musik, atau file selain gambar.
@@ -80,7 +82,7 @@ Diskusi awal sempat mempertimbangkan dua lokasi: `wa-clinic-bot` atau KalaWeb CM
 | 3 | Biaya | Gratis untuk pelanggan |
 | 4 | Lokasi teknis | Modul di dalam KalaWeb (satu ekosistem, memanfaatkan admin, DB, media, hosting yang ada). **Bukan** di `wa-clinic-bot`, bukan layanan baru terpisah |
 | 5 | Koneksi bot/WAHA | Tidak ada sama sekali |
-| 6 | Template | 1 template, didesain tim Kala; pelanggan hanya mengganti isi (teks, foto, link maps), bukan desain |
+| 6 | Template | **8 template orisinal Kala** (Kala Lembut, Kala Malam, Kala Klasik, Kala Editorial, Kala Botanikal, Kala Atelier, Kala Romantis, Kala Sinematik; ID `kala-01`..`kala-08`, default `kala-01`). Pelanggan memilih/mengganti template sendiri lewat editor; tidak dapat mengubah layout/warna/font/CSS bebas. Semua template memakai DTO yang sama + field opsional `tagline`, `quote_text`, `quote_source`, `dress_code`. (Revisi v1.2 dari keputusan awal 1 template.) |
 | 7 | URL publik | Berpola **prefix `/undangan/...`**: `https://<domain>/undangan/<slug-customer>` dan `https://<domain>/undangan/<slug-customer>/<nama-tamu>` pada domain KalaWeb (menghindari bentrok dengan `[slug].astro` dan route KalaWeb lain; subdomain khusus hanya alternatif bila diperlukan) |
 | 8 | Nama tamu di URL | **Opsi B**: segmen setelah slug pelanggan adalah nama tamu, **tidak disimpan** di database; halaman menampilkan "Kepada Yth. …" dari URL |
 | 9 | Privasi halaman | Siapa pun yang tahu URL boleh melihat; tidak ada password/PIN. Semua URL `noindex` |
@@ -90,7 +92,7 @@ Diskusi awal sempat mempertimbangkan dua lokasi: `wa-clinic-bot` atau KalaWeb CM
 | 13 | Akses edit | Link rahasia `https://<domain>/undangan/edit#<token-acak>`; token di **fragmen URL** (tidak pernah dikirim di path/query ke server, jadi tidak bocor ke access log), lalu dikirim klien lewat header/body API. Tanpa login. Token disimpan sebagai hash. Admin membuat ulang token bila hilang; link hanya ditampilkan **sekali** saat dibuat/di-regenerate. Jika hilang, admin membuatkan link baru |
 | 14 | Branding | Footer "Undangan digital oleh Kala" dengan link yang bisa diukur kliknya |
 | 15 | Statistik | Agregat saja (jumlah buka halaman, klik footer) tanpa menyimpan identitas tamu; **tidak ada `UPDATE` DB per view** — pakai agregasi Cloudflare (Web Analytics/Logpush/Analytics Engine) atau buffer batch di Worker |
-| 16 | Foto | Maksimal 3 foto; gambar raster saja; diunggah lewat endpoint ber-token → Payload `overrideAccess` setelah otorisasi token; dikompres, di-re-encode, metadata EXIF/GPS dihapus dan diverifikasi (`sharp`); semua varian + cache CDN dihapus saat foto diganti atau di-purge |
+| 16 | Foto | Maksimal **6** foto (revisi v1.2 dari 3); gambar raster saja; diunggah lewat endpoint ber-token → Payload `overrideAccess` setelah otorisasi token; dikompres, di-re-encode, metadata EXIF/GPS dihapus dan diverifikasi (`sharp`); semua varian + cache CDN dihapus saat foto diganti atau di-purge |
 | 17 | Tanggal acara | Wajib diisi; dasar perhitungan masa aktif 60 hari; saat publish harus ≥ hari ini (WIB); perubahan tanggal setelah publish menghitung ulang `purge_at` |
 | 18 | Skala | Maksimal total ±100 undangan, tidak setiap hari; beban sangat kecil |
 | 19 | Topologi | **Aktual KalaWeb**: `apps/web-kala` Astro 5 `output: 'static'` + adapter Cloudflare/Worker (`wrangler.jsonc`); CMS Payload 3.91 + Next 15 + Postgres di VPS (`admin.kalababyspa.com`); adapter R2 (`@payloadcms/storage-s3`) aktif hanya bila env R2 lengkap. Route undangan/editor memakai **SSR on-demand** (`export const prerender = false`), bukan prerender statis |
@@ -126,7 +128,7 @@ Diskusi awal sempat mempertimbangkan dua lokasi: `wa-clinic-bot` atau KalaWeb CM
 1. Pelanggan membuka link edit `https://<domain>/undangan/edit#<token>` di HP atau desktop. Browser membaca token dari fragmen URL dan mengirimkannya lewat header/body ke API same-origin; token tidak pernah menjadi bagian URL yang dikirim ke server.
 2. Mengisi/mengubah: judul acara, nama yang dirayakan, tanggal & jam acara, nama lokasi, link Google Maps, teks pembuka, ucapan, teks penutup.
 3. Memilih template (pada rilis pertama hanya ada 1 pilihan, tetap ditampilkan sebagai pilihan).
-4. Mengunggah maksimal 3 foto; bisa mengganti/menghapus foto (foto yang diganti/dihapus langsung dihapus beserta seluruh variannya).
+4. Mengunggah maksimal 6 foto; bisa mengganti/menghapus foto (foto yang diganti/dihapus langsung dihapus beserta seluruh variannya).
 5. Melihat pratinjau.
 6. Menekan **Simpan draft** atau **Publish/Simpan**. Publish mensyaratkan tanggal acara ≥ hari ini (WIB). Setelah publish, perubahan berikutnya langsung berlaku di halaman publik (dengan invalidasi cache).
 7. Di editor tersedia bagian **"Link untuk tamu"**: pelanggan mengetik nama tamu (misal "Budi Santoso") → muncul link `https://<domain>/undangan/<slug-customer>/budi-santoso` + tombol salin. Nama tamu tidak disimpan.
@@ -169,8 +171,8 @@ Diskusi awal sempat mempertimbangkan dua lokasi: `wa-clinic-bot` atau KalaWeb CM
 ### 7.2 Editor pelanggan (`/undangan/edit#<token>`)
 - **FR-E1** Akses hanya dengan token valid yang dibaca klien dari fragmen URL dan dikirim lewat header/body API; token tidak pernah ada di path/query request ke server. Token tidak valid/kedaluwarsa/diganti → halaman "Link edit tidak berlaku". Respons editor `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex, nofollow`.
 - **FR-E2** Form edit field: judul acara, nama yang dirayakan, tanggal acara (wajib), jam acara, nama lokasi, link Google Maps, teks pembuka, ucapan, teks penutup. Semua dengan batas panjang. Tanggal acara wajib ≥ hari ini (WIB) saat publish; draft boleh disimpan dengan tanggal kosong.
-- **FR-E3** Pilih template (hanya 1 opsi di rilis pertama; field `template_id` disiapkan).
-- **FR-E4** Upload/ganti/hapus maksimal 3 foto; format gambar raster (JPEG/PNG/WebP); batas ukuran; kompresi di browser; server memvalidasi dan memproses ulang (`sharp`), menghapus EXIF/GPS, menyimpan semua varian; foto yang diganti/dihapus langsung dihapus beserta variannya.
+- **FR-E3** Pilih/ganti template dari 8 template Kala (kartu pilihan; PATCH `template_id`; perubahan langsung berlaku tanpa menghapus data form). Field opsional `tagline`, `quote_text`, `quote_source`, `dress_code`.
+- **FR-E4** Upload/ganti/hapus maksimal 6 foto; format gambar raster (JPEG/PNG/WebP); batas ukuran; kompresi di browser; server memvalidasi dan memproses ulang (`sharp`), menghapus EXIF/GPS, menyimpan semua varian; foto yang diganti/dihapus langsung dihapus beserta variannya.
 - **FR-E5** Pratinjau sebelum/sesudah simpan.
 - **FR-E6** Simpan draft dan Publish. Perubahan setelah publish langsung berlaku (invalidasi cache).
 - **FR-E7** Bagian "Link untuk tamu": input nama tamu → tampilkan & salin URL personal `/undangan/<slug-customer>/<tamu-slug>`; tidak disimpan.
@@ -184,7 +186,7 @@ Diskusi awal sempat mempertimbangkan dua lokasi: `wa-clinic-bot` atau KalaWeb CM
 - **FR-P1** Render template undangan dari data published secara **SSR on-demand** (`export const prerender = false` di Astro, berjalan di Cloudflare Worker; lihat §10.3). Draft, slug tidak dikenal, dan slug yang belum publish → 404. Undangan yang sudah di-purge (ada di tombstone) → 410 halaman "Undangan sudah berakhir".
 - **FR-P2** Sapaan "Kepada Yth. <nama tamu>" diambil dari segmen URL kedua (di-slugify: huruf kecil, tanda hubung; saat ditampilkan diubah menjadi Title Case dan di-escape). Tanpa segmen kedua → sapaan umum.
 - **FR-P3** Nama tamu di URL tidak disimpan ke database dan tidak memengaruhi data undangan lain.
-- **FR-P4** Menampilkan detail acara, foto (maks 3), teks, tombol "Buka Lokasi" (link Maps, tab baru, `rel="noopener noreferrer"`).
+- **FR-P4** Menampilkan detail acara, foto (maks 6; cover foto pertama + galeri sisa ≤5), teks, tombol "Buka Lokasi" (link Maps, tab baru, `rel="noopener noreferrer"`).
 - **FR-P5** Meta tag dirender di HTML SSR: title, description, Open Graph (og:title, og:description, og:image absolut, og:url, og:type) untuk preview WhatsApp; canonical URL; `noindex` (meta robots + header `X-Robots-Tag: noindex, nofollow`); header `Referrer-Policy: no-referrer`.
 - **FR-P6** Footer "Undangan digital oleh Kala" dengan link CTA; klik dihitung agregat (tanpa identitas tamu, tanpa tracker pihak ketiga).
 - **FR-P7** Undangan kedaluwarsa/tidak ada → halaman 410 "Undangan sudah berakhir" (tombstone) atau 404 untuk yang tidak pernah ada/draft; tidak menampilkan data pribadi apa pun.
@@ -205,15 +207,15 @@ Diskusi awal sempat mempertimbangkan dua lokasi: `wa-clinic-bot` atau KalaWeb CM
 - **FR-R9** Semua output RSVP di-escape; daftar hanya dirender untuk undangan published & belum di-purge; endpoint submit menolak undangan draft/kedaluwarsa/tombstone.
 
 ### 7.5 Template & konten
-- **FR-T1** Satu template undangan sesuai desain tim Kala: mobile-first, ringan, bernuansa Kala. **Referensi desain:** design system & aset KalaWeb yang ada — logo Kala, palet, tipografi yang dipakai situs (`apps/web-kala`; `BaseLayout` memakai Fredoka/Nunito) — tetapi font undangan harus **di-self-host** (tidak memuat CDN Google Fonts) agar CSP tetap ketat; finalisasi visual oleh tim desain Kala sebelum Fase 2.
-- **FR-T2** Background, font, warna, layout tidak dapat diubah pelanggan.
-- **FR-T3** Bagian template minimum: hero/sampul (foto utama, judul, sapaan tamu), detail acara (tanggal, jam, lokasi, tombol Maps), galeri (hingga 3 foto), teks pembuka/ucapan/penutup, form RSVP, daftar RSVP publik, footer Kala.
+- **FR-T1** 8 template orisinal Kala (revisi v1.2) sesuai desain tim Kala: mobile-first, ringan, bernuansa Kala. **Referensi desain:** design system & aset KalaWeb yang ada — logo Kala, palet, tipografi yang dipakai situs (`apps/web-kala`; `BaseLayout` memakai Fredoka/Nunito) — tetapi font undangan harus **di-self-host** (tidak memuat CDN Google Fonts) agar CSP tetap ketat; finalisasi visual oleh tim desain Kala sebelum Fase 2.
+- **FR-T2** Background, font, warna, layout per template tidak dapat diubah pelanggan bebas; pelanggan hanya memilih salah satu dari 8 template.
+- **FR-T3** Bagian template minimum: cover gate terkunci sampai tombol Buka Undangan diklik, hero/sampul (foto utama, judul, tagline, sapaan tamu), detail acara (tanggal, jam, lokasi, countdown WIB, tombol Maps), dress code (bila diisi), kutipan (bila diisi), galeri (sisa foto hingga 5; total 6), teks pembuka/ucapan/penutup, form RSVP, daftar RSVP publik, footer Kala.
 - **FR-T4** Template harus tetap enak dibaca bila teks kosong/panjang; fallback gambar bila belum ada foto.
 - **FR-T5** Template disimpan di kode/aset KalaWeb; metadata field (batas, label) dapat dikonfigurasi tanpa mengubah logika inti.
 - **FR-T6** Template memuat CSS/JS milik sendiri saja; tanpa GTM/GA/Meta Pixel/TikTok/Clarity/`tracker.js`/widget pihak ketiga; tidak memuat iframe peta/video.
 
 ### 7.6 Foto & media
-- **FR-M1** Maksimal 3 foto per undangan; total ukuran wajar (misal ≤5 MB per file sebelum kompresi).
+- **FR-M1** Maksimal 6 foto per undangan; total ukuran wajar (misal ≤5 MB per file sebelum kompresi).
 - **FR-M2** Hanya gambar raster (JPEG/PNG/WebP); tolak SVG (risiko XSS), PDF, dan file lain — walau koleksi `Media` CMS saat ini mengizinkan `application/pdf`, endpoint undangan wajib membatasi.
 - **FR-M3** Kompres di browser (Canvas → WebP/JPEG, sisi terpanjang ±1600px) sebelum upload; server tetap memvalidasi tipe berdasarkan magic bytes & ukuran, lalu memproses ulang dengan `sharp` (decode, resize, re-encode WebP/JPEG).
 - **FR-M4** Metadata EXIF (termasuk GPS) dihapus dan **diverifikasi** setelah pemrosesan (metadata kosong/terbatas; unit test dengan file ber-GPS).
@@ -286,7 +288,7 @@ Sesuaikan nama tabel/collection dan cara migrasi dengan konvensi KalaWeb (Payloa
 | `customer_slug` | text unik | Segmen URL pertama; unik terhadap undangan aktif dan tombstone; immutable setelah publish; 1 slug = 1 undangan |
 | `edit_token_hash` | text | Hash token edit (misal SHA-256 + pepper); token asli hanya ditampilkan sekali ke admin dan tidak pernah disimpan |
 | `status` | enum | `draft` / `published` |
-| `template_id` | text | Rilis pertama: satu nilai |
+| `template_id` | text | Salah satu dari 8 ID template Kala (`kala-01`..`kala-08`); default `kala-01` |
 | `event_title` | text | Judul acara |
 | `celebrated_name` | text | Nama yang dirayakan |
 | `event_date` | date | Wajib saat publish; harus ≥ hari ini (WIB); dasar masa aktif |
@@ -296,7 +298,11 @@ Sesuaikan nama tabel/collection dan cara migrasi dengan konvensi KalaWeb (Payloa
 | `opening_text` | text | Teks pembuka |
 | `greeting_text` | text | Ucapan |
 | `closing_text` | text | Teks penutup |
-| `photos` | relasi 0–3 media | Urutan ditentukan pelanggan; referensi ke koleksi `Media` KalaWeb/R2 |
+| `tagline` | text (opsional, maks 100) | Eyebrow/tagline pendek di sampul |
+| `quote_text` | text (opsional, maks 300) | Kutipan/ayat pembuka |
+| `quote_source` | text (opsional, maks 80) | Sumber kutipan |
+| `dress_code` | text (opsional, maks 120) | Teks dress code sederhana |
+| `photos` | relasi 0–6 media | Urutan ditentukan pelanggan; referensi ke koleksi `Media` KalaWeb/R2 |
 | `published_at` | timestamp | |
 | `purge_at` | timestamp | `event_date + 60 hari` (WIB); dihitung ulang saat `event_date` berubah |
 | `draft_expires_at` | timestamp nullable | `updated_at + 30 hari`; dipakai saat draft; diabaikan/null saat published |
@@ -397,7 +403,7 @@ Catatan:
   - editor/API: `Cache-Control: no-store` + CSP lebih ketat (tanpa `unsafe-inline` bila memungkinkan; nonce/hash untuk script inline).
   - `public/_headers` global (CSP yang mengizinkan googletagmanager, google-analytics, clarity, facebook, tiktok, `app.kalababyspa.online`) **tidak boleh** diandalkan untuk route SSR; aturan `_headers` hanya untuk aset statis.
 - **Fitur frontend**: jangan gunakan `set:html` untuk input pelanggan/tamu; escape semua output (nama tamu dari URL, nama/ucapan RSVP, semua field undangan); URL Maps hanya `https://` domain wajar dan ditampilkan sebagai tombol (bukan iframe); tolak `javascript:`/`data:`; tombol luar `rel="noopener noreferrer"`.
-- **Upload**: batas ukuran & jumlah (≤3 foto/undangan, ≤5 MB/file), validasi tipe berdasarkan magic bytes, tolak SVG/PDF/file non-gambar, kompres ulang + re-encode `sharp` di server, hapus & verifikasi EXIF/GPS; file disimpan di `Media` via endpoint ber-token + `overrideAccess: true` setelah otorisasi; jangan buka endpoint create Media ke publik; nama file diacak; batas ukuran total per undangan.
+- **Upload**: batas ukuran & jumlah (≤6 foto/undangan, ≤5 MB/file), validasi tipe berdasarkan magic bytes, tolak SVG/PDF/file non-gambar, kompres ulang + re-encode `sharp` di server, hapus & verifikasi EXIF/GPS; file disimpan di `Media` via endpoint ber-token + `overrideAccess: true` setelah otorisasi; jangan buka endpoint create Media ke publik; nama file diacak; batas ukuran total per undangan.
 - **RSVP/anti-spam**: rate limit per IP (edge Cloudflare/WAF + endpoint), per undangan, dan global; Turnstile/honeypot; batas panjang; validasi enum; tolak undangan draft/expired; jawaban error generik (tidak bocorkan detail internal); honeypot field. IP mentah tidak disimpan permanen (hash sementara ≤24 jam atau proses di edge).
 - **Privasi (UU PDP)**: halaman memuat nama anak, tanggal acara, lokasi, foto — sudah disetujui pelanggan (orang tua) dan bersifat publik lewat URL yang dibagikan. Data tamu (nama, kehadiran, ucapan) disimpan sementara sampai `purge_at` lalu dihapus; form RSVP menampilkan **kalimat persetujuan singkat + checkbox wajib** yang menjelaskan data akan tampil publik dan dihapus otomatis; tautkan halaman kebijakan privasi KalaWeb (`/kebijakan-privasi` ada sebagai halaman CMS/fallback di `[slug].astro`).
 - **Log & backup**: access log/CDN log dapat memuat nama tamu di path (Opsi B) → rotasi ≤30 hari, tidak dipakai analitik/profiling; log aplikasi tidak memuat token, isi RSVP, atau Authorization header; backup Postgres/media dirotasi ≤30 hari; restore hanya disaster recovery lalu purge diulang; jika R2 versioning aktif, hapus semua versi objek saat purge; dokumentasikan keterbatasan backup di kebijakan privasi.
@@ -490,7 +496,7 @@ Catatan:
 ### Fase 3 — Editor pelanggan (tanpa rekap RSVP)
 - Route `/undangan/edit.astro` (shell) + `EditorLayout`; token dibaca dari fragmen, dikirim via header/body API; API same-origin memverifikasi hash token.
 - Form field sesuai FR-E2; template 1 opsi; preview; simpan draft/publish; validasi tanggal ≥ hari ini saat publish; perubahan tanggal menghitung ulang `purge_at`; tampilkan `purge_at`/`draft_expires_at`.
-- Upload/ganti/hapus foto via endpoint ber-token: kompres klien, validasi server, `sharp` re-encode + strip EXIF, Payload `overrideAccess: true` setelah otorisasi, maks 3, hapus semua varian + cache.
+- Upload/ganti/hapus foto via endpoint ber-token: kompres klien, validasi server, `sharp` re-encode + strip EXIF, Payload `overrideAccess: true` setelah otorisasi, maks 6, hapus semua varian + cache.
 - Bagian "Link untuk tamu" (tidak menyimpan nama tamu); tampilkan link publik; invalidasi cache saat publish/edit.
 - **Tidak termasuk Fase 3:** rekap RSVP & hapus RSVP (FR-E8) → dikerjakan di **Fase 4** karena bergantung pada RSVP publik.
 - **Gate**: pelanggan bisa mengedit penuh lewat HP; link/token tidak valid atau di-regenerate ditolak; perubahan langsung terlihat (cache ter-invalidasi); foto EXIF hilang & varian terhapus.
@@ -516,7 +522,7 @@ Catatan:
 - [ ] Menu & API admin Undangan hanya bisa diakses role `superadmin`/`operator`; role lain ditolak (403); satu slug = satu undangan; slug tombstone ditolak.
 - [ ] Admin dapat membuat undangan; link edit `https://<domain>/undangan/edit#<token>` tampil **sekali**; DB hanya menyimpan hash; regenerate membatalkan token lama; token tidak pernah ada di path/query/log server.
 - [ ] Draft yang tidak diubah 30 hari terhapus otomatis beserta fotonya; publish ditolak bila `event_date` < hari ini (WIB); perubahan tanggal setelah publish menghitung ulang `purge_at`; tanggal lampau ditolak untuk pelanggan.
-- [ ] Pelanggan dapat mengedit semua field wajib via `/undangan/edit#<token>` di HP, memilih 1 template, mengunggah ≤3 foto (kompres klien + re-encode `sharp` + EXIF/GPS hilang & terverifikasi + semua varian), dan publish; draft 404; perubahan langsung berlaku (<1 menit via invalidasi cache).
+- [ ] Pelanggan dapat mengedit semua field wajib via `/undangan/edit#<token>` di HP, memilih 1 dari 8 template Kala (termasuk field opsional tagline/kutipan/dress code), mengunggah ≤6 foto (kompres klien + re-encode `sharp` + EXIF/GPS hilang & terverifikasi + semua varian), dan publish; draft 404; perubahan langsung berlaku (<1 menit via invalidasi cache).
 - [ ] Halaman publik SSR `/undangan/<slug-customer>/<nama-tamu>` menampilkan data benar; nama tamu dari segmen URL tidak tersimpan di DB; output ter-escape (tidak ada XSS); canonical/OG ke URL dasar; meta OG hadir di HTML SSR; halaman `noindex` + `X-Robots-Tag: noindex, nofollow`.
 - [ ] Halaman undangan/editor tidak memuat GTM/GA/Meta/TikTok/Clarity/`tracker.js`/Navbar/Footer situs/tombol WA floating-sticky; CSP respons ketat tanpa domain tracker; editor `Cache-Control: no-store` + `Referrer-Policy: no-referrer`.
 - [ ] RSVP (nama, hadir/tidak, ucapan) dengan checkbox persetujuan tercatat (`consent_at`), tampil publik, dibatasi rate limit + Turnstile/honeypot + panjang, dapat dihapus pelanggan **secara penuh** (hard delete) dan langsung hilang dari publik; tidak ada kolom `deleted_at`.
@@ -570,7 +576,7 @@ Catatan:
 - **Draft & tanggal**: draft <30 hari tetap ada, >30 hari terhapus + foto; draft yang diedit menggeser `draft_expires_at`; publish dengan tanggal kemarin ditolak; publish dengan tanggal hari ini (WIB) diterima; ubah tanggal setelah publish menghitung ulang `purge_at`; tanggal lampau ditolak; undangan lewat acara tidak bisa diubah tanggalnya oleh pelanggan.
 - **Nama tamu URL**: kosong (default), normal, kapital/spasi, karakter khusus, emoji, sangat panjang, `<script>`, `<img onerror>`, `"><svg onload>`, `..%2f`, `%00`; pastikan hanya mengubah sapaan ter-escape, tidak pernah jadi nama properti/atribut.
 - **Field undangan**: kosong, sangat panjang, karakter khusus, link Maps `javascript:`, Maps non-https/domain aneh, teks berisi HTML, `set:html` tidak dipakai untuk input.
-- **Foto/media**: >3 foto, upload paralel, PDF/SVG/HTML berpura-pura gambar, file >batas, gambar rusak, EXIF GPS (verifikasi metadata hilang setelah `sharp`), upload tanpa token/ token undangan lain, ganti/hapus foto menghapus original + `thumbnail` + `hero` + R2 versi + cache CDN; file orphan dibersihkan.
+- **Foto/media**: >6 foto (foto ke-7 ditolak), upload paralel, PDF/SVG/HTML berpura-pura gambar, file >batas, gambar rusak, EXIF GPS (verifikasi metadata hilang setelah `sharp`), upload tanpa token/ token undangan lain, ganti/hapus foto menghapus original + `thumbnail` + `hero` + R2 versi + cache CDN; file orphan dibersihkan.
 - **RSVP**: nama/ucapan kosong, ucapan sangat panjang, HTML/script, link spam, submit tanpa cek persetujuan ditolak, `consent_at` tersimpan, rate limit, Turnstile/honeypot, CSRF/cross-origin, submit ke undangan draft/expired/tombstone ditolak, pelanggan hapus entri → hilang permanen dari DB & daftar publik; tidak ada `deleted_at`.
 - **Akses & privasi**: halaman admin tanpa login, role salah, halaman publik membaca token admin, cookie admin tidak dikirim ke endpoint publik; log tidak memuat token/RSVP; tidak ada raw IP permanen.
 - **Cache & purge**: edit setelah publish lalu hard-refresh (target <1 menit); halaman setelah purge 410; tombstone ada, data/foto/RSVP/counter hilang; media terhapus dari storage & CDN; cron dijalankan dua kali (idempoten, lock); undangan belum `purge_at` tidak terhapus; draft tidak membuat tombstone; slug tombstone ditolak untuk undangan baru; cron gagal sebagian dicatat & dicoba ulang; backup retention/log rotation terverifikasi.
@@ -582,12 +588,11 @@ Catatan:
 
 ## 16. Ditunda / kemungkinan masa depan (tidak dikerjakan sekarang)
 
-- Template tambahan dan pemilih template beragam.
 - Notifikasi RSVP ke pelanggan via WhatsApp/email.
 - Generator link massal dari daftar tamu (tetap tanpa menyimpan nama tamu di DB jika memungkinkan).
 - Ucapan/doa dengan moderasi otomatis atau approval sebelum tampil.
 - Export rekap RSVP (CSV/teks).
-- Countdown, backsound, galeri lebih dari 3 foto, video.
+- Backsound, video, gift/amplop digital, live streaming, WhatsApp Blast, Lock Invitation, galeri lebih dari 6 foto.
 - Domain kustom per pelanggan / slug kustom; subdomain undangan khusus (`undangan.<domain>`).
 - Multi-tenant undangan untuk klinik lain / dukungan modul undangan di site non-main.
 - Integrasi promo/treatment Kala di halaman undangan.

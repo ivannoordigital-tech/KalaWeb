@@ -19,6 +19,7 @@ import * as migration_20261211_160000_article_text_fields from './20261211_16000
 import * as migration_20261216_120000_midwife_optional_fields from './20261216_120000_midwife_optional_fields';
 import * as migration_20261216_130000_drop_legacy_reviewer_columns from './20261216_130000_drop_legacy_reviewer_columns';
 import * as migration_20261227_120000_add_invitations from './20261227_120000_add_invitations';
+import * as migration_20261228_120000_add_invitation_fields from './20261228_120000_add_invitation_fields';
 
 export const migrations = [
   {
@@ -125,5 +126,10 @@ export const migrations = [
     up: migration_20261227_120000_add_invitations.up,
     down: migration_20261227_120000_add_invitations.down,
     name: '20261227_120000_add_invitations',
+  },
+  {
+    up: migration_20261228_120000_add_invitation_fields.up,
+    down: migration_20261228_120000_add_invitation_fields.down,
+    name: '20261228_120000_add_invitation_fields',
   },
 ];

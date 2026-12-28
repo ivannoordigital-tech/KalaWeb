@@ -17,7 +17,7 @@
 ## 1. Yang tersedia di Fase 1
 
 - Koleksi Payload (menu admin **Undangan**, hanya role `superadmin`/`operator`):
-  - `invitations` — data undangan (draft/published, slug unik, hash token edit, field acara, foto 0–3, tanggal purge/draft).
+  - `invitations` — data undangan (draft/published, slug unik, hash token edit, field acara + field opsional `tagline`/`quote_text`/`quote_source`/`dress_code`, foto 0–6, template `kala-01`..`kala-08`, tanggal purge/draft).
   - `invitation-rsvps` — fondasi RSVP (read/delete admin; tulis hanya endpoint internal Fase 4).
   - `invitation-tombstones` — kunci slug + penanda 410 (hanya slug, waktu purge, alasan).
   - `invitation-audit-logs` — audit operasional (tanpa token asli / PII tamu).
@@ -67,11 +67,11 @@ Jangan menulis nilai secret asli ke repo/`.env.example`; isi lewat secret store/
 ### Catatan field & validasi
 
 - `event_date` disimpan sebagai teks `YYYY-MM-DD` (zona WIB), boleh kosong saat draft, wajib saat publish.
-- Batas panjang: judul 120, nama 80, lokasi 120, teks pembuka/ucapan/penutup 1000, nama tamu RSVP 80, ucapan RSVP 500.
+- Batas panjang: judul 120, nama 80, lokasi 120, teks pembuka/ucapan/penutup 1000, tagline 100, kutipan 300, sumber kutipan 80, dress code 120, nama tamu RSVP 80, ucapan RSVP 500.
 - `maps_url` hanya `https://` dengan host: `maps.app.goo.gl`, `goo.gl`, `maps.google.*` (mis. `maps.google.com`, `maps.google.co.id`), atau `google.*/maps`. `javascript:`, `data:`, `http://` ditolak.
 - `event_time` opsional, dinormalisasi ke `HH.mm` (24 jam, mis. `09.30`).
 - Semua teks disimpan polos tanpa HTML (escaping output di fase render).
-- Foto maksimal 3 (relasi ke `media`); upload khusus editor menyusul Fase 3.
+- Foto maksimal 6 (relasi ke `media`); upload khusus editor lewat endpoint Fase 3.
 
 ## 4. Regenerate link edit & hapus undangan
 
@@ -108,12 +108,12 @@ Semua endpoint internal dilindungi `X-Kala-Proxy-Key` (constant-time compare den
 - `GET /api/invitations/editor/session` (`Authorization: Bearer <token>`)
   - `200 { status: 'ok', invitation: { ...data editor, purge_at, draft_expires_at, photos, status, rsvp_count, today } }`
   - `401 { error: 'Link edit tidak berlaku.' }` untuk token kosong/salah/undangan terhapus
-- `PATCH /api/invitations/editor/session` — body hanya field yang diizinkan: `template_id`, `event_title`, `celebrated_name`, `event_date`, `event_time`, `location_name`, `maps_url`, `opening_text`, `greeting_text`, `closing_text`. Field lain (termasuk `customer_slug`, `status`, `edit_token_hash`, field sistem) ditolak 400.
+- `PATCH /api/invitations/editor/session` — body hanya field yang diizinkan: `template_id` (salah satu `kala-01`..`kala-08`), `event_title`, `celebrated_name`, `event_date`, `event_time`, `location_name`, `maps_url`, `opening_text`, `greeting_text`, `closing_text`, `tagline`, `quote_text`, `quote_source`, `dress_code`. Field lain (termasuk `customer_slug`, `status`, `edit_token_hash`, field sistem) ditolak 400.
 - `POST /api/invitations/editor/publish` — validasi field wajib + `event_date >= todayWib()`; set `published`, `published_at` sekali, `purge_at`, null `draft_expires_at`; tolak tanggal lampau.
 
 ## 7. Migrasi & pengujian
 
-- Migrasi: `apps/cms/src/migrations/20261227_120000_add_invitations.ts` (terdaftar di `migrations/index.ts`).
+- Migrasi: `apps/cms/src/migrations/20261227_120000_add_invitations.ts` (fondasi) dan `apps/cms/src/migrations/20261228_120000_add_invitation_fields.ts` (kolom opsional `tagline`/`quote_text`/`quote_source`/`dress_code`; terdaftar di `migrations/index.ts`).
 - Di DB lokal/staging (jangan produksi tanpa backup & persetujuan):
   ```powershell
   cd apps/cms
@@ -179,15 +179,14 @@ Semua endpoint internal dilindungi `X-Kala-Proxy-Key` (constant-time compare den
 - Route `src/pages/undangan/[...slug].astro` memakai `export const prerender = false`
   (SSR Worker) dan memanggil CMS internal `GET /api/invitations/public/by-slug?slug=...`
   dengan `X-Kala-Proxy-Key: <INVITATION_INTERNAL_SECRET>` dari env runtime.
-- Data foto hanya dari DTO (maks 3), `hero_url`/`url` diresolusi ke origin media; URL
+- Data foto hanya dari DTO (maks 6), `hero_url`/`url` diresolusi ke origin media; URL
   tidak valid/`javascript:` dibuang. Tombol **Buka Lokasi** hanya dirender bila
   `maps_url` lolos allowlist `https://` Google Maps (sama dengan validasi CMS).
-- Template: `apps/web-kala/src/components/invitations/InvitationTemplate.astro`
-  (`kala-01`), layout `src/layouts/InvitationLayout.astro`, CSS `src/styles/invitation.css`.
+- Template: registry `apps/web-kala/src/components/invitations/InvitationTemplate.astro` memilih 8 template orisinal Kala (`kala-01` Kala Lembut, `kala-02` Kala Malam, `kala-03` Kala Klasik, `kala-04` Kala Editorial, `kala-05` Kala Botanikal, `kala-06` Kala Atelier, `kala-07` Kala Romantis, `kala-08` Kala Sinematik) lewat komponen bersama `templates/InvitationSections.astro` + file `templates/Kala*.astro`; ID tidak dikenal fallback ke `kala-01`. Layout `src/layouts/InvitationLayout.astro`, CSS `src/styles/invitation.css` (varian tema `[data-template]`/`.inv--kala-0X`).
   Tidak memakai `BaseLayout`/`global.css`, tanpa Navbar/Footer situs, tanpa WA floating,
   tanpa `set:html`, tanpa script tracker/inline. Footer memuat "Undangan digital oleh Kala"
   + link CTA dari `PUBLIC_UNDANGAN_CTA_URL` (fallback `https://kalababyspa.com/`).
-- UI/UX `kala-01` (upgrade pasca-Fase 5): cover gate fixed full-viewport (100svh/dvh,
+- UI/UX template (upgrade pasca-Fase 5 + 8 template v1.2): cover gate fixed full-viewport (100svh/dvh,
   z-index tinggi) yang mengunci scroll halaman lewat CSS `:has(.inv-cover:not(.is-opened):not([hidden]))`
   (`overflow: hidden` pada html/body; halaman status 404/410/503 tanpa cover tidak terkunci).
   Tombol **Buka Undangan** (`href="#konten-undangan"`; JS bundled
@@ -196,7 +195,7 @@ Semua endpoint internal dilindungi `X-Kala-Proxy-Key` (constant-time compare den
   JS; tanpa localStorage/cookie sehingga reload kembali ke cover). Urutan: navigasi anchor sticky → Pembuka → Profil "Yang Dirayakan"
   → Detail Acara + countdown WIB (elemen `data-countdown` + `data-event-start` ISO turunan
   `view.eventStartIso`; fallback tanpa JS = tanggal/jam statis; lewat waktu → "Acara telah
-  berlangsung") → Ucapan & Doa → Galeri (sisa foto / maks 3, lightbox `<dialog>` dengan
+  berlangsung") → Ucapan & Doa → Galeri (sisa foto ≤5 dari total 6, lightbox `<dialog>` dengan
   fallback tautan tab baru) → RSVP (`RsvpForm`/`RsvpList` tidak berubah kontraknya) →
   Penutup → Footer. Semua interaksi memakai modul TS bundled (CSP `script-src 'self'`),
   teks via `textContent`, tanpa audio/video/iframe/tracker.
@@ -269,9 +268,9 @@ Jangan menulis nilai secret asli ke repo/`.env.example`; set lewat dashboard/sec
 ### 10.5 Font self-host
 
 - File di `apps/web-kala/public/fonts/`: `cormorant-garamond-latin.woff2` (serif display,
-  weight 500–600, fallback `Georgia, serif`), `fredoka-latin.woff2`,
+  weight 500–600, fallback `Georgia, serif`), `pinyon-script-latin.woff2` (aksen script OFL untuk Kala Romantis), `fredoka-latin.woff2`,
   `fredoka-latin-ext.woff2`, `nunito-latin.woff2`, `nunito-latin-ext.woff2`, lisensi
-  `OFL-CormorantGaramond.txt`, `OFL-Fredoka.txt`, `OFL-Nunito.txt`, dan catatan sumber di
+  `OFL-CormorantGaramond.txt`, `OFL-Fredoka.txt`, `OFL-Nunito.txt`, `OFL-PinyonScript.txt`, dan catatan sumber di
   `README.md`.
 - `@font-face` ada di `src/styles/invitation.css`; preload 3 file latin (Cormorant
   Garamond, Fredoka, Nunito) di `InvitationLayout.astro`. Tidak ada permintaan ke Google
@@ -348,10 +347,10 @@ Jangan menulis nilai secret asli ke repo/`.env.example`; set lewat dashboard/sec
 4. Klien memanggil API same-origin `/undangan/api/editor/*` dengan header
    `Authorization: Bearer <token>`, `credentials: 'omit'`, `cache: 'no-store'`,
    `referrerPolicy: 'no-referrer'`.
-5. Form mengedit field: template (1 opsi `kala-01`), judul acara (120), nama dirayakan (80),
+5. Form mengedit field: template (8 kartu pilihan `kala-01`..`kala-08`; ganti kartu otomatis PATCH `template_id` tanpa mereset isian form), judul acara (120), nama dirayakan (80),
    tanggal (wajib saat publish, tidak boleh tanggal lampau WIB), jam (`HH.mm` opsional),
    nama lokasi (120), URL Google Maps (allowlist `https://`), teks pembuka/ucapan/penutup
-   (1000). Batas ditegakkan di UI **dan** server. `min` input tanggal dari `session.today` (WIB).
+   (1000), field opsional tagline (100), kutipan (300), sumber kutipan (80), dress code (120). Batas ditegakkan di UI **dan** server. `min` input tanggal dari `session.today` (WIB).
 6. Tombol: **Simpan draft** (saat published berubah label "Simpan perubahan"),
    **Publish** (draft → validasi wajib → simpan field → publish), **Pratinjau**
    (ringkasan client-side via `textContent`, tanpa route publik draft), dan
@@ -395,9 +394,9 @@ Jangan menulis nilai secret asli ke repo/`.env.example`; set lewat dashboard/sec
   - simpan via Payload Local API `payload.create({ collection:'media', data:{ alt, invitation }, file:{ data, mimetype:'image/webp', name:'<acak 32 hex>.webp', size }, overrideAccess: true })`
     **setelah** otorisasi token; varian `thumbnail` (400×300) & `hero` (1200×630) dihasilkan
     koleksi `Media`; server memverifikasi kedua `filename` varian ada;
-  - tautkan ke `invitations.photos` (maks 3); bila attach gagal / varian tidak lengkap →
+  - tautkan ke `invitations.photos` (maks 6); bila attach gagal / varian tidak lengkap →
     media baru dihapus (rollback) + respons 500 generik;
-  - batas 3 dicek **sebelum dan sesudah** `pg_advisory_lock` per undangan
+  - batas `MAX_INVITATION_PHOTOS = 6` dicek **sebelum dan sesudah** `pg_advisory_lock` per undangan
     (`withMediaAdvisoryLock`; bila pool Postgres tidak tersedia, pengecekan ulang tetap
     dijalankan — risiko dua upload paralel sangat kecil dan ditutup pengecekan ulang);
   - audit `media_added` (hanya `photos_count` + `source`, tanpa token/PII).
@@ -416,7 +415,7 @@ Jangan menulis nilai secret asli ke repo/`.env.example`; set lewat dashboard/sec
 
 `PATCH /undangan/api/editor/photos`
 
-- Body `{ "photo_ids": [...] }`: array, unik, maks 3, semua id wajib milik undangan dari
+- Body `{ "photo_ids": [...] }`: array, unik, maks 6, semua id wajib milik undangan dari
   token (404 generik bila bukan), dan harus memuat **semua** foto undangan saat ini
   (reorder; pengurangan foto lewat DELETE). Urutan dipertahankan; audit `photos_reordered`;
   purge cache halaman bila published.
@@ -434,7 +433,7 @@ Semua memakai `X-Kala-Proxy-Key` + `Authorization: Bearer <token>`, respons `no-
 | `/api/invitations/editor/publish` | POST | Validasi wajib + `event_date >= todayWib()`; `published_at` sekali, `purge_at = event + 60 hari 23:59:59.999 WIB`, `draft_expires_at` null; purge cache |
 | `/api/invitations/editor/media` | POST | Upload 1 foto (JSON base64) sesuai §11.2 |
 | `/api/invitations/editor/media/:id` | DELETE | Hapus foto + varian + cache (owning check) |
-| `/api/invitations/editor/photos` | PATCH | Atur urutan foto (maks 3) |
+| `/api/invitations/editor/photos` | PATCH | Atur urutan foto (maks 6) |
 
 `GET /api/invitations/editor/rsvps` & `DELETE /api/invitations/editor/rsvps/:id`
 (**FR-E8**) sudah tersedia di §12 (Fase 4). Endpoint `DELETE /api/invitations/editor/media/:id`
@@ -504,7 +503,7 @@ File: `apps/web-kala/src/pages/undangan/api/editor/[...path].ts` + `src/lib/invi
   exif/icc/iptc/xmp kosong, orientasi normal), magic bytes PDF/SVG/HTML/GIF/rusak ditolak,
   batas ukuran base64/hasil decode, builder URL & purge Cloudflare (mock fetch, token tidak
   dilog), helper hapus media (residu 3 varian, path traversal, purge gagal tidak crash,
-  doc 404 tetap bersihkan residu), endpoint media mock (auth, IDOR, limit 3, upload paralel
+  doc 404 tetap bersihkan residu), endpoint media mock (auth, IDOR, limit 6, upload paralel
   dengan advisory lock palsu, rollback attach/varian gagal), PATCH photos (termasuk media
   pustaka di photos), publish tanggal kemarin ditolak / hari ini WIB diterima, ubah tanggal
   published hitung ulang `purge_at`, PATCH draft tanggal lampau ditolak, field terlarang,
@@ -573,7 +572,7 @@ File: `apps/web-kala/src/pages/undangan/api/editor/[...path].ts` + `src/lib/invi
 
 ### 12.1 Alur RSVP publik
 
-1. Tamu membuka `/undangan/<slug>` (SSR). Template `kala-01` menampilkan bagian
+1. Tamu membuka `/undangan/<slug>` (SSR). Template terpilih (8 template Kala; default `kala-01`) menampilkan bagian
    **RSVP & Ucapan**: form (`RsvpForm.astro`) + daftar RSVP (`RsvpList.astro`) dari DTO
    `rsvps` (maks 200, terbaru dulu).
 2. Form memuat: nama (wajib, maks 80), radio **Hadir / Tidak Hadir** (wajib), ucapan
@@ -1076,3 +1075,42 @@ RSVP → purge dry_run tidak mengubah data → (fixture opsional) purge nyata + 
 - [ ] Monitoring: cek log job purge & healthcheck; cek `draft_due`/`published_due` harian.
 - [ ] Verifikasi WhatsApp in-app browser (Android/iOS) & OG preview setelah deploy (manual).
 - [ ] Setelah rilis: pantau 1–2 siklus purge harian; bila ada `failures`, tangani & retry.
+
+
+---
+
+## 14. Pembaruan 2026-12-28 — 8 template orisinal Kala, field opsional & foto maks 6
+
+> **Status:** selesai di kode + test lokal (belum deploy/push). Revisi keputusan PRD #6 (lihat PRD v1.2).
+
+### 14.1 8 template orisinal Kala
+
+Registry di `apps/web-kala/src/lib/invitations/templates.ts` (ID, nama, deskripsi) + `components/invitations/InvitationTemplate.astro` (pemilih komponen; fallback `kala-01`). Semua template memakai komponen bersama `components/invitations/templates/InvitationSections.astro` dan file tema `templates/Kala*.astro`; perbedaan visual lewat variabel/aturan CSS `[data-template]`/ `.inv--kala-0X` di `src/styles/invitation.css`.
+
+| ID | Nama | Ciri visual |
+|---|---|---|
+| `kala-01` | Kala Lembut | Baseline cream/peach, Fredoka/Nunito + serif, cover gate, kartu lembut |
+| `kala-02` | Kala Malam | Gelap sinematik, serif besar cream/emas, overlay lembut |
+| `kala-03` | Kala Klasik | Formal simetris, cream/olive/gold tipis, kartu berbingkai, ornamen garis |
+| `kala-04` | Kala Editorial | Modern asimetris, monogram inisial, tipografi besar, blok kontras |
+| `kala-05` | Kala Botanikal | Sage/cream, ornamen daun CSS, lembut & lapang |
+| `kala-06` | Kala Atelier | Beige/espresso, layout album majalah, garis tipis, grid galeri rapat, label uppercase |
+| `kala-07` | Kala Romantis | Blush/cream, serif + aksen script Pinyon Script (OFL self-host), kutipan, ornamen lembut |
+| `kala-08` | Kala Sinematik | Maroon/cream rustic, storytelling bab bernomor, serif tegas |
+
+Semua template tetap mendukung: cover gate terkunci sampai **Buka Undangan** (CSS `:has` + JS bundled; fallback no-JS `#konten-undangan`), sapaan tamu Title Case ter-escape, meta OG/canonical tanpa nama tamu, countdown WIB + fallback statis, detail acara + **Buka Lokasi** https-only, teks pembuka/ucapan/penutup, kutipan & dress code (bila diisi), galeri + lightbox `<dialog>`, RSVP (`RsvpForm`/`RsvpList` tidak berubah kontrak), footer Kala + `ctaClickPath`, `noindex`. Tanpa audio/video/iframe/tracker/`BaseLayout`/`set:html`/inline script-style. Font self-host: Cormorant Garamond, Fredoka, Nunito, + Pinyon Script (maks 1 font OFL tambahan; lisensi `OFL-PinyonScript.txt` + README).
+
+### 14.2 Field opsional baru & foto maks 6
+
+- Field opsional (tidak wajib saat draft/publish): `tagline` (100), `quote_text` (300), `quote_source` (80), `dress_code` (120). Tersedia di koleksi `Invitations`, validators, sanitasi, DTO publik/editor, PATCH whitelist editor, form editor, pratinjau, dan template.
+- Migrasi baru: `apps/cms/src/migrations/20261228_120000_add_invitation_fields.ts` (`up`: tambah kolom nullable `tagline`, `quote_text`, `quote_source`, `dress_code`; `down`: drop kolom; terdaftar di `migrations/index.ts`). Jalankan `npx payload migrate` di staging/produksi saat rilis (setelah backup).
+- Foto maksimum `MAX_INVITATION_PHOTOS = 6` (CMS & web): validasi koleksi/publish, endpoint media (`409` bila sudah 6; `PATCH photos` maks 6), editor (label "Maksimal 6 foto"), DTO/view (`slice 6`), template (cover = foto pertama; galeri = sisa ≤5; bila hanya 1 foto tampil di cover + galeri).
+- `Invitations.templateId` kini `select` 8 opsi (admin bisa ubah); editor memakai kartu radio 8 template dan PATCH otomatis `{ template_id }` saat kartu diganti (data form tidak di-reset; status "Template tersimpan." / error ditampilkan; invalidasi cache published lewat PATCH existing).
+- Regenerate tipe: `npm run generate:types --workspace=cms-kala`.
+
+### 14.3 Pengujian lokal terkait
+
+- `npm run test:invitations:web` — registry 8 template + fallback, field baru, max foto 6, kartu template editor, pemeriksaan statis 8 file template/CSS/font, ganti template via PATCH client.
+- `npm run test:invitations:phase1 --workspace=cms-kala` — 8 template ID valid/asing ditolak, validasi & sanitasi field baru, DTO publik/editor memuat field baru, PATCH template switch, foto ke-7 ditolak, max 6.
+- `npm run test:invitations:phase3 --workspace=cms-kala` — limit upload 6 (upload ke-7 `409`), upload paralel, `PATCH photos > 6` ditolak.
+- `npm run test:invitations:phase4` / `phase5` tetap lulus (tanpa regresi).

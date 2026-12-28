@@ -1,0 +1,19 @@
+﻿---
+/**
+ * Template kala-05 — KalaBotanikal (halaman publik SSR Undangan Digital Kala).
+ * Struktur & perilaku (cover gate, countdown, galeri/lightbox, RSVP, footer)
+ * memakai komponen bersama InvitationSections; tampilan diatur CSS
+ * [data-template='kala-05'] di src/styles/invitation.css.
+ */
+import type { InvitationViewModel } from '../../../lib/invitations/view';
+import InvitationSections from './InvitationSections.astro';
+
+interface Props {
+  view: InvitationViewModel;
+  turnstileSiteKey?: string;
+}
+
+const { view, turnstileSiteKey = '' } = Astro.props;
+---
+
+<InvitationSections view={view} turnstileSiteKey={turnstileSiteKey} templateId="kala-05" />

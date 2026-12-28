@@ -12,9 +12,11 @@ export const prerender = false;
 
 import EditorLayout from '../../layouts/EditorLayout.astro';
 import { resolveMediaBase } from '../../lib/invitations/url';
+import { TEMPLATE_DEFINITIONS } from '../../lib/invitations/templates';
 
 const runtimeEnv = ((Astro.locals as any)?.runtime?.env) || undefined;
 const mediaBase = resolveMediaBase(runtimeEnv);
+const templates = TEMPLATE_DEFINITIONS;
 ---
 
 <EditorLayout title="Edit Undangan — Kala" mediaBase={mediaBase}>
@@ -64,13 +66,35 @@ const mediaBase = resolveMediaBase(runtimeEnv);
         <fieldset class="editor-fieldset">
           <legend class="editor-legend">Informasi Acara</legend>
 
-          <div class="editor-field">
-            <label for="field-template">Template</label>
-            <select id="field-template" name="template_id">
-              <option value="kala-01">Kala 01 — Klasik Lembut</option>
-            </select>
+          <fieldset class="editor-field editor-template-field" id="field-template">
+            <legend>Template undangan</legend>
+            <p class="editor-hint">
+              Pilih tampilan undangan. Anda bisa mengganti template kapan saja; data yang sudah
+              diisi tetap tersimpan.
+            </p>
+            <div class="editor-template-grid" role="radiogroup" aria-label="Pilih template undangan">
+              {templates.map((template, index) => (
+                <label class:list={['editor-template-card', `editor-template-card--${template.id}`]}>
+                  <input
+                    type="radio"
+                    name="template_id"
+                    value={template.id}
+                    checked={index === 0}
+                  />
+                  <span class:list={['editor-template-swatch', `editor-template-swatch--${template.id}`]} aria-hidden="true">
+                    <span class="editor-template-swatch__dot"></span>
+                    <span class="editor-template-swatch__bar"></span>
+                  </span>
+                  <span class="editor-template-card__body">
+                    <span class="editor-template-card__name">{template.name}</span>
+                    <span class="editor-template-card__desc">{template.description}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+            <p id="template-save-status" class="editor-hint" role="status" aria-live="polite"></p>
             <p class="editor-field__error" data-error-for="template_id" role="alert"></p>
-          </div>
+          </fieldset>
 
           <div class="editor-field">
             <label for="field-event-title">Judul acara</label>
@@ -149,6 +173,20 @@ const mediaBase = resolveMediaBase(runtimeEnv);
           </div>
 
           <div class="editor-field">
+            <label for="field-tagline">Tagline (opsional)</label>
+            <input
+              id="field-tagline"
+              name="tagline"
+              type="text"
+              maxlength="100"
+              autocomplete="off"
+              placeholder="Dengan penuh syukur kami mengundang Anda"
+            />
+            <p class="editor-hint">Maksimal 100 karakter. Tampil sebagai eyebrow di sampul.</p>
+            <p class="editor-field__error" data-error-for="tagline" role="alert"></p>
+          </div>
+
+          <div class="editor-field">
             <label for="field-opening-text">Teks pembuka</label>
             <textarea
               id="field-opening-text"
@@ -185,6 +223,47 @@ const mediaBase = resolveMediaBase(runtimeEnv);
             ></textarea>
             <p class="editor-hint">Maksimal 1000 karakter. Teks polos tanpa HTML.</p>
             <p class="editor-field__error" data-error-for="closing_text" role="alert"></p>
+          </div>
+
+          <div class="editor-field">
+            <label for="field-quote-text">Kutipan / ayat (opsional)</label>
+            <textarea
+              id="field-quote-text"
+              name="quote_text"
+              maxlength="300"
+              rows="3"
+              placeholder="Kutipan atau ayat pembuka Undangan"
+            ></textarea>
+            <p class="editor-hint">Maksimal 300 karakter. Teks polos tanpa HTML.</p>
+            <p class="editor-field__error" data-error-for="quote_text" role="alert"></p>
+          </div>
+
+          <div class="editor-field">
+            <label for="field-quote-source">Sumber kutipan (opsional)</label>
+            <input
+              id="field-quote-source"
+              name="quote_source"
+              type="text"
+              maxlength="80"
+              autocomplete="off"
+              placeholder="Contoh: QS. Ar-Rahman: 1"
+            />
+            <p class="editor-hint">Maksimal 80 karakter.</p>
+            <p class="editor-field__error" data-error-for="quote_source" role="alert"></p>
+          </div>
+
+          <div class="editor-field">
+            <label for="field-dress-code">Dress code (opsional)</label>
+            <input
+              id="field-dress-code"
+              name="dress_code"
+              type="text"
+              maxlength="120"
+              autocomplete="off"
+              placeholder="Warna netral / serba putih"
+            />
+            <p class="editor-hint">Maksimal 120 karakter. Contoh: serba putih atau warna netral.</p>
+            <p class="editor-field__error" data-error-for="dress_code" role="alert"></p>
           </div>
         </fieldset>
 
@@ -223,7 +302,7 @@ const mediaBase = resolveMediaBase(runtimeEnv);
       <section class="editor-card" aria-labelledby="photos-title">
         <h2 id="photos-title" class="editor-card__title">Foto Undangan</h2>
         <p class="editor-hint">
-          Maksimal 3 foto. Format JPG, PNG, atau WebP. Foto dikompres otomatis (WebP, sisi
+          Maksimal 6 foto. Format JPG, PNG, atau WebP. Foto dikompres otomatis (WebP, sisi
           terpanjang 1600 px); ukuran maksimal 5 MB per foto setelah kompresi.
         </p>
         <div id="photos-list" class="editor-photos"></div>

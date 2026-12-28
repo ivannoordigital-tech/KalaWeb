@@ -4,6 +4,7 @@
  */
 import type { PublicInvitationDto } from './cms';
 import { parseEventStartWibMs } from './countdown';
+import { normalizeTemplateId } from './templates';
 import {
   collapseWhitespace,
   formatEventTime,
@@ -53,6 +54,10 @@ export interface InvitationViewModel {
   openingText: string;
   greetingText: string;
   closingText: string;
+  tagline: string;
+  quoteText: string;
+  quoteSource: string;
+  dressCode: string;
   photos: InvitationViewPhoto[];
   heroPhoto: InvitationViewPhoto | null;
   fallbackPhoto: InvitationViewPhoto;
@@ -80,7 +85,7 @@ export function buildInvitationViewModel(input: BuildInvitationViewInput): Invit
   const guestDisplay = titleCaseGuest(collapseWhitespace(input.guestDisplay));
 
   const photos: InvitationViewPhoto[] = [];
-  for (const raw of Array.isArray(dto.photos) ? dto.photos.slice(0, 3) : []) {
+  for (const raw of Array.isArray(dto.photos) ? dto.photos.slice(0, 6) : []) {
     if (!raw) continue;
     const src = resolveAbsoluteUrl(raw.hero_url || raw.url, baseOrigin, runtimeEnv);
     if (!src) continue;
@@ -88,7 +93,7 @@ export function buildInvitationViewModel(input: BuildInvitationViewInput): Invit
       src,
       alt: collapseWhitespace(raw.alt) || `Foto ${photos.length + 1}`,
     });
-    if (photos.length >= 3) break;
+    if (photos.length >= 6) break;
   }
 
   const rawRsvps = Array.isArray(dto.rsvps) ? dto.rsvps.slice(0, 200) : [];
@@ -111,7 +116,7 @@ export function buildInvitationViewModel(input: BuildInvitationViewInput): Invit
   const eventStartIso = eventStartMs === null ? '' : new Date(eventStartMs).toISOString();
 
   return {
-    templateId: dto.template_id || 'kala-01',
+    templateId: normalizeTemplateId(dto.template_id),
     title: collapseWhitespace(dto.event_title) || 'Undangan Digital Kala',
     celebratedName: collapseWhitespace(dto.celebrated_name),
     greetingLine: guestDisplay ? `Kepada Yth. ${guestDisplay}` : GENERAL_GREETING,
@@ -124,6 +129,10 @@ export function buildInvitationViewModel(input: BuildInvitationViewInput): Invit
     openingText: String(dto.opening_text || '').trim(),
     greetingText: String(dto.greeting_text || '').trim(),
     closingText: String(dto.closing_text || '').trim(),
+    tagline: collapseWhitespace(dto.tagline),
+    quoteText: String(dto.quote_text || '').trim(),
+    quoteSource: collapseWhitespace(dto.quote_source),
+    dressCode: collapseWhitespace(dto.dress_code),
     photos,
     heroPhoto: photos[0] || null,
     fallbackPhoto: {

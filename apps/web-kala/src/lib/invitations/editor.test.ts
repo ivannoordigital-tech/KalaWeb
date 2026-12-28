@@ -11,6 +11,7 @@ import {
   buildGuestLink,
   EDITOR_IMAGE_LIMITS,
   EDITOR_LIMITS,
+  EDITOR_TEMPLATE_OPTIONS,
   extractTokenFromHash,
   formatDateTimeWib,
   formValuesFromSession,
@@ -105,6 +106,10 @@ const baseValues: EditorFormValues = {
   opening_text: 'Dengan penuh syukur',
   greeting_text: 'Semoga tumbuh sehat',
   closing_text: 'Salam hangat',
+  tagline: 'Dengan penuh syukur',
+  quote_text: 'Kutipan pembuka',
+  quote_source: 'Sumber kutipan',
+  dress_code: 'Warna netral',
 };
 
 {
@@ -214,6 +219,7 @@ const baseValues: EditorFormValues = {
       [
         'celebrated_name',
         'closing_text',
+        'dress_code',
         'event_date',
         'event_time',
         'event_title',
@@ -221,13 +227,31 @@ const baseValues: EditorFormValues = {
         'location_name',
         'maps_url',
         'opening_text',
+        'quote_source',
+        'quote_text',
+        'tagline',
         'template_id',
       ]
         .sort()
         .join(',')
   );
-  assert('patch body trim teks', patchBody.event_title === 'Judul');
+  assert('patch body trim teks', patchBody.event_title === 'Judul' && patchBody.tagline === 'Dengan penuh syukur');
   assert('patch body tidak memuat slug/status', !('customer_slug' in patchBody) && !('status' in patchBody));
+}
+
+// Template: 8 pilihan, validasi & switch via PATCH
+{
+  assert('EDITOR_TEMPLATE_OPTIONS 8 template', EDITOR_LIMITS.maxPhotos === 6 && EDITOR_TEMPLATE_OPTIONS.length === 8);
+  assert('opsi template memuat nama Kala', EDITOR_TEMPLATE_OPTIONS[0].label === 'Kala Lembut' && EDITOR_TEMPLATE_OPTIONS[7].label === 'Kala Sinematik');
+  const badTemplate = validateEditorForm({ ...baseValues, template_id: 'kala-99' }, { mode: 'save', session: { status: 'draft', event_date: null, today: TODAY } });
+  assert('validasi menolak template asing', badTemplate.valid === false && Boolean(badTemplate.fieldErrors.template_id));
+  assert('buildEditorPatchBody fallback template asing ke kala-01', buildEditorPatchBody({ ...baseValues, template_id: 'kala-99' }).template_id === 'kala-01');
+  assert('buildEditorPatchBody meneruskan template valid', buildEditorPatchBody({ ...baseValues, template_id: 'kala-08' }).template_id === 'kala-08');
+  const longTagline = validateEditorForm({ ...baseValues, tagline: 'a'.repeat(101) }, { mode: 'save', session: { status: 'draft', event_date: null, today: TODAY } });
+  const longQuote = validateEditorForm({ ...baseValues, quote_text: 'a'.repeat(301) }, { mode: 'save', session: { status: 'draft', event_date: null, today: TODAY } });
+  const longSource = validateEditorForm({ ...baseValues, quote_source: 'a'.repeat(81) }, { mode: 'save', session: { status: 'draft', event_date: null, today: TODAY } });
+  const longDress = validateEditorForm({ ...baseValues, dress_code: 'a'.repeat(121) }, { mode: 'save', session: { status: 'draft', event_date: null, today: TODAY } });
+  assert('validasi maxlength field baru (100/300/80/120)', longTagline.valid === false && longQuote.valid === false && longSource.valid === false && longDress.valid === false);
 }
 
 assert('isValidDateOnly valid/invalid', isValidDateOnly('2026-12-27') && !isValidDateOnly('2026-02-30'));
@@ -268,8 +292,15 @@ assert('resolveEditorPhotoUrl absolut & relatif media', resolveEditorPhotoUrl('/
       { id: 2, alt: 'B', url: '/media/b.webp' },
       { id: 3, alt: 'C', url: '/media/c.webp' },
       { id: 4, alt: 'D', url: '/media/d.webp' },
+      { id: 5, alt: 'E', url: '/media/e.webp' },
+      { id: 6, alt: 'F', url: '/media/f.webp' },
+      { id: 7, alt: 'G', url: '/media/g.webp' },
       { alt: 'tanpa id' },
     ],
+    tagline: 'Tagline',
+    quote_text: 'Kutipan',
+    quote_source: 'Sumber',
+    dress_code: 'Putih',
     purge_at: '2027-02-25T16:59:59.999Z',
     draft_expires_at: null,
     rsvp_count: 2,
@@ -277,12 +308,25 @@ assert('resolveEditorPhotoUrl absolut & relatif media', resolveEditorPhotoUrl('/
     edit_token_hash: 'rahasia-jangan-bocor',
     editTokenHash: 'rahasia',
   });
-  assert('normalizeEditorSession memotong photos maks 3', normalized.photos.length === 3);
+  assert('normalizeEditorSession memotong photos maks 6', normalized.photos.length === 6);
   assert('normalizeEditorSession membuang foto tanpa id', normalized.photos.every((p) => p.id !== undefined));
   assert('normalizeEditorSession tidak membawa hash/token', !JSON.stringify(normalized).includes('rahasia') && !('edit_token_hash' in normalized));
   assert('normalizeEditorSession status & today', normalized.status === 'published' && normalized.today === TODAY && normalized.rsvp_count === 2);
   const values = formValuesFromSession(normalized);
   assert('formValuesFromSession memetakan field', values.event_title === 'Ulang Tahun' && values.event_date === '');
+  assert(
+    'normalizeEditorSession memuat field baru',
+    normalized.tagline === 'Tagline' &&
+      normalized.quote_text === 'Kutipan' &&
+      normalized.quote_source === 'Sumber' &&
+      normalized.dress_code === 'Putih' &&
+      values.tagline === 'Tagline' &&
+      values.quote_text === 'Kutipan' &&
+      values.quote_source === 'Sumber' &&
+      values.dress_code === 'Putih'
+  );
+  assert('normalizeEditorSession template asing fallback kala-01', normalizeEditorSession({ template_id: 'asing' }).template_id === 'kala-01');
+  assert('normalizeEditorSession template valid dipertahankan', normalizeEditorSession({ template_id: 'kala-04' }).template_id === 'kala-04');
   assert('formatDateTimeWib memformat ISO', formatDateTimeWib('2027-02-25T16:59:59.999Z').includes('2027') && formatDateTimeWib('bukan-tanggal') === '');
 }
 
@@ -292,7 +336,7 @@ assert('resolveEditorPhotoUrl absolut & relatif media', resolveEditorPhotoUrl('/
 assert('map 401 -> Link edit tidak berlaku', mapEditorHttpError(401) === 'Link edit tidak berlaku.');
 assert('map 403 -> Akses ditolak', mapEditorHttpError(403) === 'Akses ditolak.');
 assert('map 404 -> Data tidak ditemukan', mapEditorHttpError(404) === 'Data tidak ditemukan.');
-assert('map 409 memakai pesan server terbatas', mapEditorHttpError(409, 'Maksimal 3 foto per undangan.') === 'Maksimal 3 foto per undangan.');
+assert('map 409 memakai pesan server terbatas', mapEditorHttpError(409, 'Maksimal 6 foto per undangan.') === 'Maksimal 6 foto per undangan.');
 assert('map 413 -> pesan ukuran 5 MB', mapEditorHttpError(413).includes('5 MB'));
 assert('map 429 -> pesan tunggu', mapEditorHttpError(429).includes('Terlalu banyak'));
 assert('map 500 -> generik tanpa detail server', mapEditorHttpError(500, 'stack trace internal rahasia') === 'Terjadi kesalahan pada layanan. Silakan coba beberapa saat lagi.');
@@ -360,6 +404,24 @@ async function testClient() {
   const patchCall = calls[1];
   assert('klien PATCH session method + body JSON', patchCall.init.method === 'PATCH' && patchCall.init.headers['Content-Type'] === 'application/json' && JSON.parse(patchCall.init.body).event_title === 'Judul Baru');
 
+  const tplCalls: CapturedCall[] = [];
+  const tplPatchRes = await editorPatchSession(
+    TOKEN_43,
+    { template_id: 'kala-08' },
+    stubFetchResponder(
+      () => new Response(JSON.stringify(sessionPayload), { status: 200, headers: { 'content-type': 'application/json' } }),
+      tplCalls
+    )
+  );
+  assert(
+    'klien PATCH session ganti template_id (hanya field itu)',
+    tplPatchRes.ok === true &&
+      tplCalls[0].init.method === 'PATCH' &&
+      tplCalls[0].url === '/undangan/api/editor/session' &&
+      JSON.parse(tplCalls[0].init.body).template_id === 'kala-08' &&
+      Object.keys(JSON.parse(tplCalls[0].init.body)).length === 1
+  );
+
   await editorPublish(TOKEN_43, okFetch);
   assert('klien POST publish', calls[2].init.method === 'POST' && calls[2].url === '/undangan/api/editor/publish');
 
@@ -401,7 +463,7 @@ async function testClient() {
     [401, 'Link edit tidak berlaku.'],
     [403, 'Akses ditolak.'],
     [404, 'Data tidak ditemukan.'],
-    [409, 'Maksimal 3 foto'],
+    [409, 'Maksimal 6 foto'],
     [413, '5 MB'],
     [429, 'Terlalu banyak'],
     [500, 'Terjadi kesalahan'],
@@ -410,7 +472,7 @@ async function testClient() {
       TOKEN_43,
       stubFetchResponder(
         () =>
-          new Response(JSON.stringify({ error: status === 409 ? 'Maksimal 3 foto per undangan.' : 'detail internal' }), {
+          new Response(JSON.stringify({ error: status === 409 ? 'Maksimal 6 foto per undangan.' : 'detail internal' }), {
             status,
             headers: { 'content-type': 'application/json' },
           }),
@@ -488,6 +550,16 @@ for (const file of staticFilesBeforeLogRestore) {
   assert('undangan-editor tidak memakai set:html/innerHTML/inline handler', !scriptSrc.includes('setAttribute(\'onclick\'') && !scriptSrc.includes('setAttribute("onclick"'));
   assert('editor-client hanya header Bearer + credentials omit', clientSrc.includes("Authorization: `Bearer ${token}`") && clientSrc.includes("credentials: 'omit'"));
   assert('proxy memakai X-Kala-Proxy-Key + no-store + no-referrer', proxySrc.includes("'X-Kala-Proxy-Key'") && proxySrc.includes("'Cache-Control': 'no-store'") && proxySrc.includes("'Referrer-Policy': 'no-referrer'"));
+
+  // Pemilih template 8 kartu + field baru + batas foto 6 di halaman editor
+  assert('edit.astro memakai radio card 8 template (bukan select satu opsi)', editSrc.includes('type="radio"') && editSrc.includes('name="template_id"') && editSrc.includes('TEMPLATE_DEFINITIONS') && !editSrc.includes('<select'));
+  const templatesSrc = readRepo('apps/web-kala/src/lib/invitations/templates.ts');
+  const templateNames = ['Kala Lembut', 'Kala Malam', 'Kala Klasik', 'Kala Editorial', 'Kala Botanikal', 'Kala Atelier', 'Kala Romantis', 'Kala Sinematik'];
+  assert('registry template memuat 8 nama Kala', templateNames.every((name) => templatesSrc.includes(name)));
+  assert('edit.astro memuat field baru (tagline/quote_text/quote_source/dress_code) + maxlength', editSrc.includes('name="tagline"') && editSrc.includes('maxlength="100"') && editSrc.includes('name="quote_text"') && editSrc.includes('maxlength="300"') && editSrc.includes('name="quote_source"') && editSrc.includes('maxlength="80"') && editSrc.includes('name="dress_code"') && editSrc.includes('maxlength="120"') && editSrc.includes('data-error-for="tagline"') && editSrc.includes('data-error-for="quote_text"'));
+  assert('edit.astro label foto maksimal 6', editSrc.includes('Maksimal 6 foto') && !editSrc.includes('Maksimal 3 foto'));
+  assert('undangan-editor: ganti template otomatis PATCH session tanpa reload form', scriptSrc.includes('handleTemplateChange') && scriptSrc.includes("editorPatchSession(state.token, { template_id: next })") && scriptSrc.includes('syncForm: false') && scriptSrc.includes("'template_id'"));
+  assert('undangan-editor: status simpan template + error', (readRepo('apps/web-kala/src/pages/undangan/edit.astro').includes('template-save-status')) && scriptSrc.includes('Template tersimpan.') && scriptSrc.includes('Template undangan tidak dikenal.'));
 }
 
 // ---------------------------------------------------------------------------
@@ -911,7 +983,16 @@ async function testImageHelpers() {
       EDITOR_IMAGE_LIMITS.maxDimension === 1600 &&
       EDITOR_IMAGE_LIMITS.quality === 0.85
   );
-  assert('batas form editor konsisten', EDITOR_LIMITS.eventTitle === 120 && EDITOR_LIMITS.maxPhotos === 3 && EDITOR_LIMITS.guestName === 60);
+  assert(
+    'batas form editor konsisten (foto 6, field baru 100/300/80/120)',
+    EDITOR_LIMITS.eventTitle === 120 &&
+      EDITOR_LIMITS.maxPhotos === 6 &&
+      EDITOR_LIMITS.guestName === 60 &&
+      EDITOR_LIMITS.tagline === 100 &&
+      EDITOR_LIMITS.quoteText === 300 &&
+      EDITOR_LIMITS.quoteSource === 80 &&
+      EDITOR_LIMITS.dressCode === 120
+  );
   // Catatan jujur: jalur Canvas/toBlob tidak dapat dijalankan di Node (butuh DOM);
   // pipeline server `sharp` diuji di test CMS Fase 3.
 }
