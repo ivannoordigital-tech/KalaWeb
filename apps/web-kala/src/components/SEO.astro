@@ -36,11 +36,13 @@ const {
 
 const siteName = site?.name || siteConfig.name;
 const siteUrl = site?.baseUrl || siteConfig.url;
-const titleSuffix = site?.seo?.titleSuffix || siteName;
+const titleSuffix = (site?.seo?.titleSuffix ?? '').trim();
 
 const pageTitle = title === siteName
   ? `${siteName} | ${siteConfig.tagline}`
-  : `${title} | ${titleSuffix}`;
+  : titleSuffix
+    ? `${title} | ${titleSuffix}`
+    : title;
 
 // Resolusi ke absolut dulu (canonical boleh root-relative), lalu satu
 // normalisasi trailing slash dipakai canonical, og:url, dan twitter:url.

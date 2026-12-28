@@ -88,7 +88,7 @@ function mainFallback(): SiteConfig {
       greeting: 'Halo Bu Bidan, saya mau reservasi homecare',
     },
     seo: {
-      titleSuffix: siteConfig.name,
+      titleSuffix: '',
       defaultDescription: siteConfig.description,
       robots: 'index',
       sitemapEnabled: true,
@@ -139,7 +139,7 @@ function normalizeSite(doc: any): SiteConfig {
       greeting: wa.greeting || undefined,
     },
     seo: {
-      titleSuffix: seo.titleSuffix || doc?.name || siteConfig.name,
+      titleSuffix: (seo.titleSuffix ?? '').trim(),
       defaultDescription: seo.defaultDescription || siteConfig.description,
       robots: seo.robots === 'noindex' ? 'noindex' : 'index',
       sitemapEnabled: seo.sitemapEnabled !== false,
