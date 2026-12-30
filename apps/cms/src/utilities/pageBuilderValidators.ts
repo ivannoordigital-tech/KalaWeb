@@ -1,5 +1,5 @@
 /**
- * Validation & Safeguards for KalaWeb CMS (Tier 2: ED-001, ED-002, ED-003)
+ * Validation & Safeguards for KalaWeb CMS (Tier 2: ED-001, ED-002; ED-003 guard klaim medis deprecated 2026-12-30)
  * Enforces strict pre-publish checks for Articles, LandingPages, and Pages:
  * - Single H1/HeroBlock
  * - Minimal 1 WhatsApp CTA (required for Canvas / Landing Pages)
@@ -7,8 +7,6 @@
  * - Non-empty content or layout check (reject empty pages/articles)
  * - Image alt text validation in Gallery (images) and Hero
  * - No circular template references (max depth 1)
- * - Strict forbidden health claims detection (Permenkes No. 1787/2010)
- * - Medical Reviewer sign-off verification for published articles
  * - Structured field-level error output (path, code, message)
  */
 
@@ -30,78 +28,6 @@ export const RESERVED_PAGE_SLUGS = [
   '_blocks',
   'preview',
 ];
-
-/**
- * Klaim medis terlarang menurut etika dan Permenkes No. 1787/MENKES/PER/XII/2010:
- * Iklan layanan kesehatan dilarang menjamin kesembuhan mutlak atau keamanan tanpa risiko.
- */
-export const DEFAULT_FORBIDDEN_HEALTH_WORDS = [
-  'pasti sembuh',
-  'dijamin sembuh',
-  'jaminan sembuh',
-  'garansi sembuh',
-  '100% sembuh',
-  '100% aman',
-  'tanpa efek samping apapun',
-  'bebas komplikasi',
-  'tanpa risiko apapun',
-  'obat ajaib',
-  'terapi ajaib',
-  'sembuh seketika',
-  'langsung sembuh total',
-];
-
-const NEGATION_PATTERNS = [
-  'tidak menjamin',
-  'bukan berarti',
-  'belum tentu',
-  'tidak bisa dipastikan',
-  'tidak ada jaminan',
-  'tidak boleh mengklaim',
-  'bukan jaminan',
-  'tanpa jaminan',
-  'tidak',
-  'bukan',
-];
-
-/**
- * Mendeteksi apakah suatu frasa klaim terlarang muncul TANPA negasi / bantahan edukatif.
- * Contoh klaim terlarang (dilarang): "Pijat kolik pasti sembuh dalam 1 sesi"
- * Contoh edukatif bernegasi (diizinkan): "Terapi ini tidak menjamin pasti sembuh..."
- */
-export function findUnnegatedMedicalClaim(text: string): string | null {
-  if (!text) return null;
-  const lower = text.toLowerCase();
-
-  for (const forbidden of DEFAULT_FORBIDDEN_HEALTH_WORDS) {
-    const term = forbidden.toLowerCase();
-    let idx = lower.indexOf(term);
-
-    while (idx !== -1) {
-      // Ambil teks sebelum frasa dalam batas 60 karakter
-      const start = Math.max(0, idx - 60);
-      const precedingSlice = lower.slice(start, idx);
-
-      // Hanya ambil klausa dalam kalimat yang sama (hindari lompat tanda baca akhir kalimat)
-      const clause = (precedingSlice.split(/[.!?;\n]/).pop() || '').trim();
-
-      // Cek apakah ada pola negasi mendahului frasa dalam klausa ini
-      const isNegated = NEGATION_PATTERNS.some((neg) => {
-        const words = clause.split(/\s+/).slice(-5);
-        const tail = words.join(' ');
-        return tail.includes(neg);
-      });
-
-      if (!isNegated) {
-        return forbidden;
-      }
-
-      idx = lower.indexOf(term, idx + term.length);
-    }
-  }
-
-  return null;
-}
 
 export interface FieldValidationError {
   path: string;
@@ -157,7 +83,8 @@ export function flattenLayout(layout: any[]): any[] {
 }
 
 /**
- * ED-001 & ED-003: Validasi dokumen Page Builder (Pages & LandingPages) saat publikasi.
+ * ED-001: Validasi dokumen Page Builder (Pages & LandingPages) saat publikasi.
+ * (ED-003 guard klaim medis deprecated 2026-12-30.)
  */
 export function validatePageBuilderDoc(doc: any, isLandingPage = false): ValidationResult {
   const errors: string[] = [];
@@ -439,30 +366,6 @@ export function validatePageBuilderDoc(doc: any, isLandingPage = false): Validat
         }
       }
     }
-
-    // ED-003: Check forbidden medical claims (BLOCK publish, not just warning, with negation awareness)
-    const stringifiedBlocks = JSON.stringify(layout);
-    const forbiddenInBlocks = findUnnegatedMedicalClaim(stringifiedBlocks);
-    if (forbiddenInBlocks) {
-      addError(
-        'layout',
-        'FORBIDDEN_MEDICAL_CLAIM',
-        `Klaim medis dilarang: frasa "${forbiddenInBlocks}" terdeteksi pada susunan blok tanpa negasi edukatif. Regulasi Kemenkes melarang janji/klaim kesembuhan mutlak.`
-      );
-    }
-  }
-
-  // ED-003: Check forbidden medical claims in rich text content as well
-  if (doc.content) {
-    const stringifiedContent = JSON.stringify(doc.content);
-    const forbiddenInContent = findUnnegatedMedicalClaim(stringifiedContent);
-    if (forbiddenInContent) {
-      addError(
-        'content',
-        'FORBIDDEN_MEDICAL_CLAIM',
-        `Klaim medis dilarang: frasa "${forbiddenInContent}" terdeteksi pada konten teks tanpa negasi edukatif. Regulasi Kemenkes melarang janji/klaim kesembuhan mutlak.`
-      );
-    }
   }
 
   return {
@@ -474,7 +377,8 @@ export function validatePageBuilderDoc(doc: any, isLandingPage = false): Validat
 }
 
 /**
- * ED-001 & ED-003: Validasi dokumen Artikel Edukasi saat publikasi.
+ * ED-001: Validasi dokumen Artikel Edukasi saat publikasi.
+ * (ED-003 guard klaim medis deprecated 2026-12-30.)
  */
 export function validateArticleDoc(doc: any): ValidationResult {
   const errors: string[] = [];
@@ -526,24 +430,6 @@ export function validateArticleDoc(doc: any): ValidationResult {
   // 5. Validasi Isi Konten Lengkap
   if (!doc.content || isEmptyLexical(doc.content)) {
     addError('content', 'EMPTY_ARTICLE_CONTENT', 'Isi konten artikel tidak boleh kosong saat diterbitkan.');
-  }
-
-  // 6. ED-003: Deteksi Klaim Medis Terlarang dalam Artikel (dengan pengecekan negasi edukatif)
-  // Keputusan bisnis (rev doc2): tidak ada lagi validasi reviewer medis terpisah.
-  // Semua artikel ditulis bidan; identitas penulis ada di field author.
-  const fullTextToScan = (
-    title + ' ' +
-    description + ' ' +
-    JSON.stringify(doc.content || {})
-  );
-
-  const forbiddenInArticle = findUnnegatedMedicalClaim(fullTextToScan);
-  if (forbiddenInArticle) {
-    addError(
-      'content',
-      'FORBIDDEN_MEDICAL_CLAIM',
-      `Klaim medis terlarang: frasa "${forbiddenInArticle}" terdeteksi dalam artikel tanpa negasi edukatif. Regulasi Kemenkes melarang garansi/klaim kesembuhan mutlak.`
-    );
   }
 
   return {

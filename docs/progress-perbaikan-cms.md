@@ -1,4 +1,4 @@
-# Progress Perbaikan CMS KalaWeb
+﻿# Progress Perbaikan CMS KalaWeb
 
 Dokumen ini mencatat status eksekusi terhadap `docs/rencana-perbaikan-cms-2026-11.md`.
 
@@ -38,13 +38,13 @@ Klaim “8 rekomendasi selesai” **tidak lolos verifikasi independen**. Beberap
 | Default generik `medicalReviewer` dihapus | field hanya `required: true`, tanpa `defaultValue` |
 | Sign-off medis ditegakkan | `pageBuilderValidators.ts` menolak reviewer generik + mewajibkan `reviewedAt` |
 | CTA landing wajib blok nyata | `hasCtaBlock` (cta / pricing / hero+cta) |
-| Deteksi klaim medis sadar negasi | `findUnnegatedMedicalClaim()` |
+| Deteksi klaim medis sadar negasi | `findUnnegatedMedicalClaim()` (deprecated/dihapus 2026-12-30; guard klaim medis tidak aktif) |
 | Field beranda terhubung frontend | `index.astro` → `ValueProps`/`FeaturedServices`; `BaseLayout` → `JsonLd` |
 | `push: false` + `prodMigrations` | `payload.config.ts` baris 319–326 |
 | Artefak `babyMassage` hilang dari build | build hanya menghasilkan `bayi-kolik`, `pijat-newborn`, `reservasi-online` |
 | Status deploy tidak lagi “success palsu” **di source** | `getDeployStatus()` kembali `idle`, bukan `success` |
 
-Verifikasi yang lulus: `test:role`, `test:validation` (37), `test:contract` (17), `test:articles`, `test:landing`, `test:media`, `tsc` CMS & Web, `build` (44 halaman), `build:cms`.
+Verifikasi yang lulus: `test:role`, `test:validation` (37, historis), `test:contract` (17), `test:articles`, `test:landing`, `test:media`, `tsc` CMS & Web, `build` (44 halaman), `build:cms`. **Update 2026-12-30:** `test:validation` aktual **63/63 lulus (0 gagal)** setelah deprecation guard klaim medis (ED-003).
 
 ### Masalah yang masih ada / baru
 
@@ -170,8 +170,8 @@ Semua test suite yang diklaim **lulus saat dijalankan ulang**, tetapi sebagian b
    - `medicalReviewer` wajib tetapi punya default `"Tim Medis & Kebidanan Kala Moms and Baby Spa"`.
    - Validator hanya mengecek `medicalReviewer` teks **atau** relasi; artikel baru otomatis lolos tanpa reviewer nyata.
 
-7. **Guard klaim medis naif (risiko false positive).**
-   - Pencocokan substring “pasti sembuh”, “100% aman”, dll. akan memblokir kalimat edukasi seperti “pijat tidak menjamin pasti sembuh”.
+7. **Guard klaim medis naif (risiko false positive).** (Historis, sebelum deprecated 2026-12-30)
+   - (Historis) Pencocokan substring “pasti sembuh”, “100% aman”, dll. dulu memblokir kalimat edukasi seperti “pijat tidak menjamin pasti sembuh”.
    - Aturan Permenkes 1787 ditujukan untuk iklan, bukan semua artikel edukasi; perlu konteks/whitelist atau pemisahan kebijakan artikel vs landing page.
 
 8. **Validasi CTA landing masih bisa lolos tanpa CTA.**
@@ -233,8 +233,8 @@ Semua test suite yang diklaim **lulus saat dijalankan ulang**, tetapi sebagian b
 7. **Sign-off Reviewer Medis Ditegakkan:**
    - `validateArticleDoc` kini menolak nama generik placeholder (`"Tim Medis & Kebidanan Kala..."`) dengan kode `INVALID_MEDICAL_REVIEWER` kecuali disertai relasi `reviewedByMidwife` ke bidan ber-STR resmi.
 
-8. **Deteksi Klaim Medis Cerdas (Negation-Aware):**
-   - Fungsi `findUnnegatedMedicalClaim` kini memeriksa kata negasi/bantahan edukatif (`"tidak menjamin"`, `"bukan berarti"`, `"belum tentu"`, `"tidak"`) sebelum frasa klaim dalam kalimat yang sama. Kalimat edukasi diperbolehkan, sementara janji kesembuhan mutlak tetap diblokir.
+8. **Deteksi Klaim Medis Cerdas (Negation-Aware):** *(Deprecated/dihapus 2026-12-30 — guard klaim medis ED-003 tidak lagi aktif di CMS/Automation; lihat catatan deprecation di bawah.)*
+   - (Historis) Fungsi `findUnnegatedMedicalClaim` dulu memeriksa kata negasi/bantahan edukatif sebelum frasa klaim. Sejak 2026-12-30 fungsi/guard ini dihapus; kalimat edukasi maupun klaim medis tidak lagi diblokir otomatis oleh validator.
 
 9. **Penutupan Loophole CTA Landing Page:**
    - Halaman bertipe `landing` kini diwajibkan memiliki minimal satu blok CTA nyata (`hasCtaBlock`: CallToAction, Pricing, atau Hero dengan tombol CTA) terlepas dari flag checkbox `showWhatsAppCta`.
@@ -276,7 +276,7 @@ Semua test suite yang diklaim **lulus saat dijalankan ulang**, tetapi sebagian b
 6. **Penegakan Sign-off Reviewer Medis & Validasi Editorial:**
    - Default text generik `"Tim Medis & Kebidanan Kala..."` dihapus dari definisi field `Articles.ts`.
    - `validateArticleDoc` mewajibkan tanggal verifikasi klinis `reviewedAt` (`MISSING_REVIEW_DATE`) dan relasi profil bidan/gelar STR terverifikasi sebelum publikasi.
-   - Deteksi klaim Permenkes 1787 kini cerdas (negation-aware) sehingga edukasi seperti `"tidak menjamin pasti sembuh"` diizinkan, sedangkan klaim kesembuhan mutlak tetap diblokir.
+   - (Historis, diperbarui 2026-12-30) Deteksi klaim Permenkes 1787 (ED-003) kini **deprecated/dihapus** di CMS+Automation. Klaim medis/edukatif tidak lagi diblokir otomatis; validasi struktural tetap.
    - Landing page bertipe `landing` wajib memiliki blok CTA nyata (`hasCtaBlock`).
 
 7. **Penonaktifan `push: true`, Migrasi Skema Resmi, & Pembersihan `babyMassage`:**
@@ -484,7 +484,7 @@ Seluruh persyaratan Gate Tier 1 dari rencana kerja (`docs/rencana-perbaikan-cms-
 |---|---|---|
 | ED-001 Overhaul validasi publish | ✅ | `pageBuilderValidators.ts`: Deteksi halaman kosong, wajib CTA nyata untuk landing page, koreksi `block.images` galeri |
 | ED-002 Error per field | ✅ | Kembalikan array `{errors: [{path, code, message}]}`; endpoint dry-run `POST /api/validate` di `payload.config.ts` |
-| ED-003 Guard klaim medis (Permenkes 1787) | ✅ | `DEFAULT_FORBIDDEN_HEALTH_WORDS`: Blokir klaim absolut ("pasti sembuh", "dijamin sembuh", "100% aman") saat publish |
+| ED-003 Guard klaim medis (Permenkes 1787) | ✅ (historis; **deprecated/dihapus 2026-12-30**) | (Historis) `DEFAULT_FORBIDDEN_HEALTH_WORDS` dulu memblokir klaim absolut ("pasti sembuh", "dijamin sembuh", "100% aman") saat publish; **sejak 2026-12-30 guard otomatis deprecated/dihapus** di CMS & Automation (kepatuhan editorial manusia). |
 | ED-004 Autosave & Schedule | Selesai (deployed 18 Des 2026; diperbarui 18 Des 2026) | Konfigurasi `autosave` (1500ms debounce) dan `schedulePublish: true` aktif pada `Articles` dan `Pages`. Job runner (`jobs.autoRun` queue default, cron tiap menit), timezone `Asia/Jakarta`, helper tampilan jadwal, endpoint status/batal jadwal, serta UI status terjadwal ditambahkan pada rangkaian perubahan scheduled post (Fase 1-3); test regresi khusus `test:schedule` ditambahkan pada Fase 4. Perbaikan review K1-M3 (pemisahan pending vs upcoming termasuk job overdue, gating tombol Terbitkan Sekarang, scoping situs aktif pada endpoint/dashboard jadwal, dan koreksi dokumentasi runbook/SOP) sudah dikerjakan. Keputusan nasib job overdue pra-deploy dan rujukan deploy tercatat di `docs/runbook-teknis.md` §10.4 (commit `d9c64d5`, 18 Des 2026). Verifikasi runtime/staging tetap ikuti runbook §10.4 (H1/H2). |
 | ED-005 Versions & Trash | ✅ | `maxPerDoc: 25` dan `trash: true` (soft-delete) diaktifkan pada `Articles` dan `Pages` |
 | ED-006 Author & Medical Reviewer | ✅ | Field relasi `authorMidwife`, `reviewedByMidwife`, `reviewedAt`, `reviewNotes` pada `Articles` |
@@ -564,7 +564,7 @@ Seluruh persyaratan Gate Tier 1 dari rencana kerja (`docs/rencana-perbaikan-cms-
 | AUT-012 Audit Trail Logging | ✅ | `auditLogger.ts`: Pencatatan aktor, aksi, resource, slug, IP, dan SHA-256 hash payload |
 | AUT-013 Scoped API Key (Role `automation`) | ✅ | Role `automation` di `roles.ts` dan `Users.ts` dengan least-privilege (dilarang ubah harga/pages) |
 | AUT-014 Sandbox Test Harness | ✅ | Lingkungan uji mock terisolasi untuk agen tanpa menyentuh database produksi |
-| AUT-015 Contract Test Suite | ✅ | `npm run test:contract`: Pengujian komprehensif 12 tool, idempotensi, Permenkes, MCP, & HMAC |
+| AUT-015 Contract Test Suite | ✅ | `npm run test:contract`: Pengujian komprehensif 12 tool, idempotensi, MCP, & HMAC (historis mencakup guard Permenkes; guard klaim medis deprecated 2026-12-30) |
 | AUT-016 Dokumentasi Integrasi Agen | ✅ | Panduan lengkap di `docs/agent-integration-guide.md` untuk onboarding cepat < 1 hari |
 
 ---
@@ -576,8 +576,8 @@ Seluruh persyaratan Gate Tier 1 dari rencana kerja (`docs/rencana-perbaikan-cms-
 | Suite Pengujian | Perintah | Cakupan | Hasil |
 |---|---|---|---|
 | Role & Security Matrix | `npm run test:role` | Matriks 7 role + Eskalasi Hak Akses + Filter Publik | ✅ LULUS (0 regresi) |
-| Editorial Validation | `npm run test:validation` | Permenkes 1787 + Galeri Alt + CTA Landing + Autosave | ✅ 29/29 LULUS |
-| Automation Contract & MCP | `npm run test:contract` | 12 Tool Zod + Idempotency + HMAC Webhook + MCP Server | ✅ 17/17 LULUS |
+| Editorial Validation | `npm run test:validation` | Validasi struktural editorial + Galeri Alt + CTA Landing + Autosave (historis: Permenkes 1787/guard klaim medis; deprecated 2026-12-30) | ✅ 63/63 LULUS (aktual 2026-12-30; historis 29/29) |
+| Automation Contract & MCP | `npm run test:contract` | 12 Tool Zod + Idempotency + HMAC Webhook + MCP Server (guard klaim medis deprecated 2026-12-30) | ✅ LULUS (aktual; historis 17/17) |
 | Blog Article Verification | `npm run test:articles` | Index, H1, RichText Lexical, Render Pratinjau | ✅ 17/17 LULUS |
 | Landing Page Verification | `npm run test:landing` | 4 Landing Page, Meta Pelacak, WhatsApp CTA, Preview | ✅ 30/30 LULUS |
 | Media & CDN Health Check | `npm run test:media` | 134 Tag Gambar, Resolusi CDN Absolut, 0 Error | ✅ 134/134 LULUS |
@@ -670,14 +670,14 @@ Yang **sengaja tidak** dibuat: popup builder, animation/timeline, chart, Lottie,
 - `flattenLayout()` meratakan isi kolom `section` agar validasi tetap berjalan untuk blok bersarang.
 - CTA di dalam kolom `section` dihitung sebagai CTA nyata untuk landing page.
 - `image` tanpa alt text ditolak saat publikasi.
-- Klaim medis terlarang di dalam kolom `section` tetap diblokir.
+- (Update 2026-12-30) Klaim medis di dalam kolom `section` tidak lagi diblokir (guard klaim medis ED-003 deprecated); case test diubah menjadi diterima.
 - `section` tanpa isi hanya memberi peringatan (tidak memblokir), agar draf bisa disimpan.
 
 ### D. Bukti verifikasi (independen)
 
 | Pemeriksaan | Perintah | Hasil |
 |---|---|---|
-| Validasi editorial + blok basic | `npm run test:validation` | **48/48 LULUS** (sebelumnya 37) |
+| Validasi editorial + blok basic | `npm run test:validation` | **48/48 LULUS** (historis, sebelumnya 37); **aktual 2026-12-30: 63/63 LULUS** |
 | Matriks hak akses | `npm run test:role` | LULUS, 0 regresi |
 | Kontrak otomasi & MCP | `npm run test:contract` | 17/17 LULUS |
 | TypeScript CMS | `npx tsc --noEmit` (apps/cms) | 0 error |
@@ -774,7 +774,7 @@ Sesuai keputusan pemilik produk, visual builder dihidupkan kembali dan dilengkap
 | `tsc --noEmit` (CMS) | 0 error |
 | `npm run build:cms` | Next.js sukses (builder ter-bundle, +37 kB) |
 | `npm run build` | Astro sukses, SSR preview `_worker.js` terbentuk |
-| `npm run test:validation` | 48/48 lulus |
+| `npm run test:validation` | 48/48 lulus (historis); **aktual 2026-12-30: 63/63 lulus** |
 | `npm run test:role` | lulus, 0 regresi |
 | `npm run test:contract` | 17/17 lulus |
 | **Migrasi nyata** | `npx payload migrate` pada PostgreSQL 18 sementara: 2 migrasi lama + migrasi baru **berhasil diterapkan** |
@@ -928,7 +928,7 @@ Untuk animasi section secara umum, pendekatan yang lebih aman adalah menambahkan
 - Migrasi blok: `apps/cms/src/migrations/20261104_030141_add_html_block.ts` (+ snapshot), membuat tabel HTML untuk `pages`, versi, `landing_pages`, `block_templates`, dan `page_templates`.
 - Migrasi sandbox: `apps/cms/src/migrations/20261104_031712_add_html_sandbox_flag.ts` (+ snapshot), menambahkan kolom `allow_scripts`.
 - `npm run check:parity`: 29/29 blok cocok.
-- `npm run test:validation`: **53/53 lulus**, termasuk penolakan HTML tidak aman, penerimaan HTML aman, dan penerimaan script hanya pada mode sandbox.
+- `npm run test:validation`: **53/53 lulus** (historis saat itu), termasuk penolakan HTML tidak aman, penerimaan HTML aman, dan penerimaan script hanya pada mode sandbox. **Aktual 2026-12-30: 63/63 lulus (0 gagal)** setelah deprecation guard klaim medis (ED-003).
 - `tsc --noEmit`: 0 error.
 - `npm run build` (web) dan `npm run build:cms`: sukses.
 - Uji render: mode sandbox menghasilkan `<iframe sandbox="allow-scripts">` dengan script di dalam `srcdoc`; mode biasa membuang `onclick` dan `<script>`.
@@ -951,3 +951,13 @@ Beranda kini bisa disusun lewat Page Builder CMS, bukan hanya lewat field teks d
 - Dokumen panduan: `docs/homepage-page-builder.md`.
 
 Verifikasi: `check:parity` 32/32 blok, validator homepage lolos, `tsc --noEmit` CMS 0 error, build web sukses, dan `/home` tidak dihasilkan di `dist`.
+
+---
+
+## Update 2026-12-30 — Deprecation Guard Klaim Medis (ED-003)
+
+- **Status:** ED-003 (guard klaim medis otomatis) **deprecated/dihapus** di CMS + Automation.
+- **Simbol dihapus dari kode runtime:** `DEFAULT_FORBIDDEN_HEALTH_WORDS`, `findUnnegatedMedicalClaim`, `FORBIDDEN_MEDICAL_CLAIM` (CMS validator & automation toolService). Sisa referensi `FORBIDDEN_MEDICAL_CLAIM` di `apps/` hanya assertion negatif test.
+- **Perilaku baru:** Klaim medis (mis. "pasti sembuh", "dijamin sembuh") dan contoh edukatif/parafrase diterima oleh validator/automation (tidak diblokir otomatis). Validasi struktural (judul, slug, deskripsi, kategori, konten kosong, CTA, alt, HTML) tetap aktif.
+- **Bukti test aktual (2026-12-30):** `npm run test:validation` -> **63/63 LULUS, 0 GAGAL** (exit 0). Termasuk Case 1E/2C/4C (klaim medis diterima, tanpa `FORBIDDEN_MEDICAL_CLAIM`) dan Case 2H (5 variasi parafrase/edukatif diterima).
+- **Catatan:** Angka test historis di atas (29/37/48/53) dipertahankan sebagai catatan waktu itu; angka aktual saat deprecation ini adalah 63/63.

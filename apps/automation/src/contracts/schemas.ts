@@ -61,7 +61,7 @@ export const UpdateArticleInputSchema = z.object({
 })
 export type UpdateArticleInput = z.infer<typeof UpdateArticleInputSchema>
 
-// 5. Tool: validate_content (Permenkes 1787 & Struktur)
+// 5. Tool: validate_content (Struktur & Panjang Kata)
 export const ValidateContentInputSchema = z.object({
   collection: z.enum(['articles', 'pages', 'services']),
   title: z.string().min(1),

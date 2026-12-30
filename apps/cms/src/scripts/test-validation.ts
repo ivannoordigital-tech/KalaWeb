@@ -2,16 +2,18 @@
  * Test Suite: Editorial & Validation Safeguards (ED-001, ED-002, ED-003, ED-004, ED-005, ED-006)
  *
  * Menguji:
- * 1. Validasi PageBuilder: penolakan halaman kosong, validasi galeri (images), penolakan klaim medis terlarang.
- * 2. Validasi Artikel: penolakan artikel kosong, kewajiban reviewer medis, penolakan klaim medis terlarang.
+ * 1. Validasi PageBuilder: penolakan halaman kosong, validasi galeri (images), alt text.
+ * 2. Validasi Artikel: penolakan artikel kosong, kebijakan reviewer (rev doc2), struktur konten.
  * 3. Format error terstruktur (fieldErrors dengan path, code, message).
  * 4. Pengecekan konfigurasi autosave, schedulePublish, dan trash pada Articles & Pages.
  * 5. Pengecekan pendaftaran endpoint /api/validate pada Payload config.
+ *
+ * Catatan (2026-12-30): guard klaim medis (ED-003 / FORBIDDEN_MEDICAL_CLAIM) deprecated.
+ * Klaim medis & contoh edukatif tidak lagi diblokir otomatis; validasi struktural tetap aktif.
  */
 import {
   validatePageBuilderDoc,
   validateArticleDoc,
-  DEFAULT_FORBIDDEN_HEALTH_WORDS,
 } from '../utilities/pageBuilderValidators';
 import { Articles } from '../collections/Articles';
 import { Pages } from '../collections/Pages';
@@ -32,7 +34,7 @@ function assert(description: string, condition: boolean, detail = '') {
 }
 
 console.log('\n========================================================================================');
-console.log('🧪 PENGUJIAN SISTEM VALIDASI EDITORIAL & GUARD KLAIM MEDIS (ED-001 – ED-006)');
+console.log('🧪 PENGUJIAN SISTEM VALIDASI EDITORIAL (ED-001–ED-006; guard klaim medis deprecated)');
 console.log('========================================================================================\n');
 
 // --- 1. Pengujian Validasi Halaman (validatePageBuilderDoc) ---
@@ -137,7 +139,7 @@ assert(
   res1D.fieldErrors.some((fe) => fe.code === 'MISSING_ALT_TEXT' && fe.path.includes('images.0.alt'))
 );
 
-// Case 1E: Klaim medis terlarang "pasti sembuh" harus DIBLOKIR saat publish (ED-003)
+// Case 1E: Klaim "pasti sembuh" TIDAK lagi diblokir setelah guard klaim medis deprecated (2026-12-30)
 const pageWithForbiddenClaim = {
   title: 'Terapi Kolik',
   slug: 'terapi-kolik',
@@ -151,10 +153,14 @@ const pageWithForbiddenClaim = {
   ],
 };
 const res1E = validatePageBuilderDoc(pageWithForbiddenClaim);
-assert('Halaman dengan klaim "pasti sembuh" DIBLOKIR saat publikasi', !res1E.isValid);
 assert(
-  'Error memiliki kode FORBIDDEN_MEDICAL_CLAIM',
-  res1E.fieldErrors.some((fe) => fe.code === 'FORBIDDEN_MEDICAL_CLAIM')
+  'Halaman dengan frasa "pasti sembuh" DITERIMA setelah guard klaim medis deprecated (isValid: true)',
+  res1E.isValid,
+  res1E.errors.join(' | '),
+);
+assert(
+  'Halaman dengan frasa "pasti sembuh" tidak memunculkan error FORBIDDEN_MEDICAL_CLAIM',
+  !res1E.fieldErrors.some((fe) => fe.code === 'FORBIDDEN_MEDICAL_CLAIM'),
 );
 
 // --- 2. Pengujian Validasi Artikel (validateArticleDoc) ---
@@ -200,7 +206,7 @@ const articleWithoutReviewer = {
 const res2B = validateArticleDoc(articleWithoutReviewer);
 assert('Artikel tanpa reviewer medis DITERIMA (rev doc2)', res2B.isValid);
 
-// Case 2C: Artikel dengan klaim "dijamin sembuh" harus DIBLOKIR (ED-003)
+// Case 2C: Klaim "dijamin sembuh" TIDAK lagi diblokir setelah guard klaim medis deprecated (2026-12-30)
 const articleWithForbiddenClaim = {
   title: 'Cara Mengobati Masalah ASI Dijamin Sembuh Total',
   slug: 'cara-mengobati-masalah-asi',
@@ -220,10 +226,14 @@ const articleWithForbiddenClaim = {
   },
 };
 const res2C = validateArticleDoc(articleWithForbiddenClaim);
-assert('Artikel dengan klaim "dijamin sembuh" DIBLOKIR', !res2C.isValid);
 assert(
-  'Error memiliki kode FORBIDDEN_MEDICAL_CLAIM',
-  res2C.fieldErrors.some((fe) => fe.code === 'FORBIDDEN_MEDICAL_CLAIM')
+  'Artikel dengan klaim "dijamin sembuh" DITERIMA setelah guard klaim medis deprecated (isValid: true)',
+  res2C.isValid,
+  res2C.errors.join(' | '),
+);
+assert(
+  'Artikel dengan klaim "dijamin sembuh" tidak memunculkan error FORBIDDEN_MEDICAL_CLAIM',
+  !res2C.fieldErrors.some((fe) => fe.code === 'FORBIDDEN_MEDICAL_CLAIM'),
 );
 
 // Case 2D: Artikel valid dengan reviewer medis harus DITERIMA
@@ -268,7 +278,7 @@ const articleWithoutReviewDate = {
 const res2E2 = validateArticleDoc(articleWithoutReviewDate);
 assert('Artikel tanpa tanggal peninjauan tetap DITERIMA (rev doc2)', res2E2.isValid);
 
-// Case 2F: Artikel edukatif dengan negasi klaim medis DISETUJUI (Gap 8 fix)
+// Case 2F: Contoh edukatif/negasi tetap DITERIMA (guard klaim medis deprecated 2026-12-30)
 const articleWithNegatedClaim = {
   ...validArticle,
   slug: 'panduan-pelekatan-edukasi',
@@ -290,6 +300,37 @@ const articleWithNegatedClaim = {
 };
 const res2F = validateArticleDoc(articleWithNegatedClaim);
 assert('Artikel dengan bantahan/negasi edukatif ("tidak menjamin pasti sembuh") DITERIMA (isValid: true)', res2F.isValid);
+
+// Case 2H: Variasi parafrase edukatif & klaim nyata semuanya diterima (guard klaim medis deprecated 2026-12-30)
+const educationalAndClaimVariants = [
+  'Jangan menuliskan klaim seperti "pasti sembuh" pada iklan layanan kesehatan.',
+  'Contoh klaim yang dilarang Kemenkes: "dijamin sembuh" dan "100% aman".',
+  'Frasa "pasti sembuh" tidak boleh digunakan untuk menjanjikan hasil terapi.',
+  'Kalimat "terapi ini pasti sembuh" adalah contoh klaim yang melanggar aturan.',
+  'Pijat ini pasti sembuh dalam 1 sesi.',
+];
+educationalAndClaimVariants.forEach((text, index) => {
+  const doc = {
+    ...validArticle,
+    slug: `panduan-claim-variant-${index + 1}`,
+    content: {
+      root: {
+        children: [
+          {
+            type: 'paragraph',
+            children: [{ type: 'text', text }],
+          },
+        ],
+      },
+    },
+  };
+  const res = validateArticleDoc(doc);
+  assert(
+    `Case 2H.${index + 1}: variasi klaim/edukatif diterima ("${text.slice(0, 48)}...")`,
+    res.isValid && !res.fieldErrors.some((fe) => fe.code === 'FORBIDDEN_MEDICAL_CLAIM'),
+    res.errors.join(' | '),
+  );
+});
 
 // Case 2G: Artikel dengan relasi reviewedByMidwife terisi DITERIMA walau nama display default
 const articleWithMidwifeRelation = {
@@ -470,7 +511,7 @@ assert(
   res4B.fieldErrors.some((fe) => fe.code === 'MISSING_ALT_TEXT'),
 );
 
-// Klaim medis di dalam kolom Section harus tetap terdeteksi.
+// Klaim medis di dalam kolom Section juga tidak lagi diblokir (guard klaim medis deprecated 2026-12-30).
 const pageWithNestedForbiddenClaim = {
   title: 'Halaman Section Klaim',
   slug: 'halaman-section-klaim',
@@ -492,8 +533,13 @@ const pageWithNestedForbiddenClaim = {
 };
 const res4C = validatePageBuilderDoc(pageWithNestedForbiddenClaim);
 assert(
-  'Klaim medis di dalam kolom Section tetap DIBLOKIR',
-  !res4C.isValid && res4C.fieldErrors.some((fe) => fe.code === 'FORBIDDEN_MEDICAL_CLAIM'),
+  'Klaim medis di dalam kolom Section DITERIMA setelah guard deprecated (isValid: true)',
+  res4C.isValid,
+  res4C.errors.join(' | '),
+);
+assert(
+  'Klaim medis di dalam kolom Section tidak memunculkan FORBIDDEN_MEDICAL_CLAIM',
+  !res4C.fieldErrors.some((fe) => fe.code === 'FORBIDDEN_MEDICAL_CLAIM'),
 );
 
 // Section kosong hanya memunculkan peringatan, bukan blokir publikasi.
@@ -625,7 +671,7 @@ async function testEndpoint() {
 testEndpoint().then(() => {
   console.log('\n========================================================================================');
   if (failed === 0) {
-    console.log(`🎉 SEMUA ${passed} PENGUJIAN VALIDASI EDITORIAL & KLAIM MEDIS LULUS (0 GAGAL)!`);
+    console.log(`🎉 SEMUA ${passed} PENGUJIAN VALIDASI EDITORIAL LULUS (0 GAGAL)! (guard klaim medis deprecated)`);
     console.log('========================================================================================\n');
     process.exit(0);
   } else {

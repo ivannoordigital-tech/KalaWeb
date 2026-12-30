@@ -119,22 +119,51 @@ async function runContractTests() {
   assert.strictEqual(servicesNoDb.code, 'DATABASE_UNAVAILABLE')
   console.log('✅ LULUS: Tool get_services menolak fallback palsu saat DB offline (DATABASE_UNAVAILABLE)')
 
-  // --- 3. Uji Permenkes No. 1787/2010 Medical Claims Guard (AUT-005) ---
-  console.log('\n--- 3. Pengujian Guard Klaim Medis Terlarang Permenkes 1787 (AUT-005) ---')
-  const illegalArticleInput = {
-    title: 'Terapi Kolik Bayi Pasti Sembuh Total dan 100% Aman',
-    slug: 'terapi-kolik-ilegal',
-    excerpt: 'Layanan kami memberikan garansi sembuh tanpa risiko medis.',
-    contentMarkdown: '# Terapi Kolik\nDijamin sembuh dalam hitungan menit.',
+  // --- 3. Uji Perilaku Klaim Medis Setelah Deprecate Guard (2026-12-30) ---
+  console.log('\n--- 3. Pengujian Perilaku Klaim Medis (guard deprecated) ---')
+  const medicalClaimArticleInput = {
+    title: 'Terapi Kolik Bayi Pasti Sembuh Total',
+    slug: 'terapi-kolik-klaim-medis',
+    excerpt: 'Penjelasan layanan pijat bayi dengan contoh klaim medis untuk pengujian.',
+    contentMarkdown: '# Terapi Kolik\nLayanan ini dijamin sembuh dan pasti sembuh dalam hitungan menit untuk bayi.',
     category: 'bayi',
     focusKeyword: 'terapi kolik',
     dryRun: false,
-    idempotencyKey: 'test-idem-illegal-001',
+    idempotencyKey: 'test-idem-medical-claim-001',
   }
-  const createIllegalRes = await toolService.createArticle(illegalArticleInput, mockCtx)
-  assert.strictEqual(createIllegalRes.success, false, 'create_article dengan klaim terlarang HARUS DITOLAK')
-  assert.strictEqual(createIllegalRes.code, 'FORBIDDEN_MEDICAL_CLAIM', 'Error code harus FORBIDDEN_MEDICAL_CLAIM')
-  console.log(`✅ LULUS: create_article berhasil memblokir klaim medis terlarang: "${createIllegalRes.violations.join(', ')}"`)
+  const createMedicalClaimRes = await toolService.createArticle(medicalClaimArticleInput, mockCtx)
+  assert.strictEqual(createMedicalClaimRes.success, true, 'create_article dengan klaim medis kini harus diterima (guard deprecated)')
+  assert.notStrictEqual(createMedicalClaimRes.code, 'FORBIDDEN_MEDICAL_CLAIM', 'Tidak boleh ada code FORBIDDEN_MEDICAL_CLAIM')
+  console.log('✅ LULUS: create_article menerima konten dengan klaim medis (tanpa FORBIDDEN_MEDICAL_CLAIM)')
+
+  const eduValidateRes = await toolService.validateContent({
+    collection: 'pages',
+    title: 'Panduan Edukasi Klaim',
+    content: 'Jangan menuliskan "pasti sembuh" pada iklan layanan. Contoh: "dijamin sembuh".',
+  })
+  assert.strictEqual(eduValidateRes.valid, true, 'validate_content kutipan edukatif harus valid')
+  assert.deepStrictEqual(eduValidateRes.violations, [], 'violations harus kosong')
+  console.log('✅ LULUS: validate_content menerima kutipan edukatif dan mengembalikan violations []')
+
+  const updateMedicalClaimRes = await toolService.updateArticle(
+    {
+      slug: 'bayi-kolik-malam-hari',
+      contentMarkdown: '# Update\nKonten ini menyebut pasti sembuh dan dijamin sembuh sebagai kasus uji.',
+      dryRun: false,
+    },
+    mockCtx
+  )
+  assert.strictEqual(updateMedicalClaimRes.success, true, 'update_article dengan klaim medis kini harus diterima')
+  console.log('✅ LULUS: update_article menerima konten dengan klaim medis')
+
+  const shortContentRes = await toolService.validateContent({
+    collection: 'articles',
+    title: 'Artikel Terlalu Pendek',
+    content: 'Ini konten terlalu pendek.',
+  })
+  assert.strictEqual(shortContentRes.valid, false, 'validate_content harus menolak artikel < 50 kata')
+  assert(shortContentRes.fieldErrors.some((fe) => fe.code === 'CONTENT_TOO_SHORT'), 'fieldErrors harus memuat code CONTENT_TOO_SHORT')
+  console.log('✅ LULUS: validate_content menolak konten artikel terlalu pendek dengan code CONTENT_TOO_SHORT')
 
   // --- 4. Uji Idempotensi & Dry-Run (AUT-004) ---
   console.log('\n--- 4. Pengujian Idempotensi & Dry-Run (AUT-004) ---')
@@ -260,7 +289,7 @@ async function runContractTests() {
   console.log(`✅ LULUS: Seluruh ${auditLogs.length} aksi agen tercatat lengkap dengan timestamp dan payload hash`)
 
   console.log('\n========================================================================================')
-  console.log('🎉 SELURUH PENGUJIAN KONTRAK OTOMASI, MCP & REGULASI PERMENKES LULUS (0 GAGAL)!')
+  console.log('🎉 SELURUH PENGUJIAN KONTRAK OTOMASI & MCP LULUS (0 GAGAL)! (guard klaim medis deprecated 2026-12-30)')
   console.log('========================================================================================')
 }
 

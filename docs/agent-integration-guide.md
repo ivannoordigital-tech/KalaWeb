@@ -1,7 +1,7 @@
 # Panduan Integrasi Agen AI & Otomasi KalaWeb (Agent Onboarding Guide)
 **Target Audiens:** AI Coding Assistants, Agen Penulis Konten, Integrator n8n/Zapier, Developer Backend.  
 **Versi Protokol:** MCP 2024-11-05 / REST v1.0  
-**Status Regulasi:** Kepatuhan Permenkes No. 1787/2010  
+**Catatan Regulasi (diperbarui 2026-12-30):** Guard klaim medis otomatis (Permenkes 1787/2010, ED-003) **deprecated** di CMS & Automation. Sistem tidak lagi memblokir frasa klaim medis secara otomatis; kepatuhan menjadi tanggung jawab editorial manusia. Daftar frasa di dokumen ini tetap dipertahankan sebagai panduan penulisan. 
 
 ---
 
@@ -14,8 +14,8 @@ Agen AI yang berinteraksi dengan KalaWeb bekerja di bawah prinsip **Least Privil
                                                     │
                    ┌────────────────────────────────┴────────────────────────────────┐
                    ▼                                                                 ▼
-      [Guard Permenkes 1787]                                            [Idempotency Cache]
-   (Blokir "pasti sembuh")                                            (Kunci Idempotency 24h)
+      [Validasi Struktur & Panjang]                                            [Idempotency Cache]
+   (guard klaim medis deprecated 2026-12-30)                                            (Kunci Idempotency 24h)
                    │                                                                 │
                    └────────────────────────────────┬────────────────────────────────┘
                                                     ▼
@@ -51,7 +51,7 @@ Content-Type: application/json
 | `get_article_by_slug` | Ambil artikel lengkap per slug | Membaca referensi atau memperbarui isi artikel |
 | `create_article` | Buat artikel baru dari Markdown | Menulis draf edukasi kesehatan baru (idempoten) |
 | `update_article` | Perbarui isi atau metadata draf | Merevisi teks atau menyempurnakan SEO |
-| `validate_content` | Dry-run validasi teks & klaim | **Wajib dijalankan sebelum menyimpan** untuk mendeteksi kata terlarang |
+| `validate_content` | Dry-run validasi struktur & panjang | **Wajib dijalankan sebelum menyimpan** untuk mengecek kelengkapan struktur dan panjang kata (tanpa pemblokiran klaim medis otomatis) |
 | `get_services` | Ambil katalog resmi paket layanan & tarif | Mengambil data harga dan durasi resmi |
 | `get_service_areas` | Ambil jangkauan kota & estimasi waktu | Mengetahui cakupan kecamatan di Surabaya & Sidoarjo |
 | `get_faq` | Ambil tanya-jawab resmi klinik | Menjawab pertanyaan umum orang tua |
@@ -72,7 +72,7 @@ sequenceDiagram
     participant CF as Cloudflare Pages
 
     Agent->>Gateway: 1. validate_content(title, markdownContent)
-    Note over Gateway: Cek Permenkes 1787 & kata terlarang
+    Note over Gateway: Cek struktur & panjang kata (tanpa guard klaim medis; deprecated 2026-12-30)
     Gateway-->>Agent: valid: true, violations: []
 
     Agent->>Gateway: 2. create_article(dryRun: true, idempotencyKey: "uuid-1")
@@ -88,20 +88,22 @@ sequenceDiagram
 
 ---
 
-## 5. Regulasi Etika Medis (Permenkes No. 1787/2010)
+## 5. Regulasi Etika Medis (Permenkes No. 1787/2010) — Panduan Editorial
 
-Kala Moms and Baby Spa beroperasi dengan standar etika kebidanan klinis tertinggi. Sistem secara otomatis **MEMBLOKIR** artikel atau teks yang memuat kata-kata berikut:
+Kala Moms and Baby Spa beroperasi dengan standar etika kebidanan klinis tertinggi. **(Diperbarui 2026-12-30)** Guard klaim medis otomatis (ED-003, Permenkes 1787/2010) telah **deprecated/dihapus** di CMS & Automation; sistem **tidak lagi memblokir** frasa klaim medis secara otomatis. Kepatuhan terhadap etika medis menjadi tanggung jawab editorial manusia (reviewer medis/bidan).
 
-- ❌ `pasti sembuh`
-- ❌ `dijamin sembuh`
-- ❌ `100% sembuh` / `garansi sembuh`
-- ❌ `100% aman`
-- ❌ `tanpa efek samping apapun`
-- ❌ `bebas komplikasi mutlak`
+Sebagai panduan penulisan, **hindari** frasa klaim absolut berikut (daftar ini panduan editorial, bukan daftar blokir otomatis):
+
+- ⚠️ `pasti sembuh`
+- ⚠️ `dijamin sembuh`
+- ⚠️ `100% sembuh` / `garansi sembuh`
+- ⚠️ `100% aman`
+- ⚠️ `tanpa efek samping apapun`
+- ⚠️ `bebas komplikasi mutlak`
 
 ### Contoh Penulisan yang Benar vs Salah:
-- ❌ **Salah:** "Pijat ILU dijamin sembuh 100% mengatasi kolik si kecil."
-- ✅ **Benar:** "Pijat taktil berbasis anatomi ILU membantu merelaksasi dinding perut bayi dan melancarkan pelepasan gas penyebab kembung."
+- ❌ **Hindari:** "Pijat ILU dijamin sembuh 100% mengatasi kolik si kecil."
+- ✅ **Disarankan:** "Pijat taktil berbasis anatomi ILU membantu merelaksasi dinding perut bayi dan melancarkan pelepasan gas penyebab kembung."
 
 ---
 

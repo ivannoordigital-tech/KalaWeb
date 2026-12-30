@@ -130,10 +130,10 @@ Target: alur kerja lengkap, aman, nyaman, dan bisa dipertanggungjawabkan.
 |---|---|---|---|---:|---|
 | ED-001 | Overhaul validasi publish | Validasi selalu berjalan; wajib Hero + CTA nyata untuk landing; wajib content/layout; perbaiki `block.items`→`images`; tambah field alt galeri | — | 2 | Halaman kosong/landing tanpa CTA ditolak dengan pesan jelas |
 | ED-002 | Error per field | Kembalikan `{errors:[{path,code,message}]}`; endpoint `/api/validate` dry-run | ED-001 | 2 | Agent/UI tahu field mana yang salah |
-| ED-003 | Guard klaim medis | Blokir publish untuk kata terlarang; wajib reviewer sign-off | ED-001 | 3 | “pasti sembuh” tidak bisa publish |
+| ED-003 | Guard klaim medis *(deprecated 2026-12-30; guard otomatis dihapus, kepatuhan editorial manual)* | (Historis) Blokir publish untuk kata terlarang; wajib reviewer sign-off | ED-001 | 3 | (Historis) “pasti sembuh” tidak bisa publish — sejak 2026-12-30 tidak diblokir otomatis |
 | ED-004 | Autosave & schedule | Aktifkan `autosave` + `schedulePublish` di Articles/Pages | — | 1 | Draft tersimpan otomatis; publish terjadwal |
 | ED-005 | Versions & trash | Versions + `trash: true` untuk semua koleksi konten | — | 1 | Restore/undo tersedia di UI |
-| ED-006 | Author/reviewer relation | Relationship ke `midwives`/`users`; simpan `reviewedAt`, `reviewedBy`, `reviewNotes` | ED-003 | 1 | Profil penulis/reviewer konsisten |
+| ED-006 | Author/reviewer relation | Relationship ke `midwives`/`users`; simpan `reviewedAt`, `reviewedBy`, `reviewNotes` | ED-003 (historis; deprecated 2026-12-30) | 1 | Profil penulis/reviewer konsisten |
 
 ### 5.2 Preview & Deploy (11 dev-days)
 
@@ -442,7 +442,7 @@ Target: agent AI bisa bekerja aman, idempoten, dan terverifikasi; seluruh P2 ter
 | P1-4 Validasi publish bocor | ED-001..003 |
 | P1-5 Rich text hilang format | ART-002 |
 | P1-6 Slug berubah → 404 | DAT-007 |
-| P1-7 Tidak ada schedule/autosave/review | ED-003..006 |
+| P1-7 Tidak ada schedule/autosave/review | ED-003..006 (catatan: ED-003 guard klaim medis deprecated 2026-12-30) |
 | P1-8 Dashboard menyesatkan | UX-001, UX-002, DEP-001..003 |
 | P1-9 Status tidak konsisten | DAT-005 |
 | P1-10 Relasi teks bebas | DAT-006, ED-006 |

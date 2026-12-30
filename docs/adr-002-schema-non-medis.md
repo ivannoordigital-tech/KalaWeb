@@ -28,7 +28,7 @@ Ini keputusan bisnis dari pemilik Kala, bukan sekadar penyesuaian teknis.
 
 4. Profil bidan (`Person`) **dipertahankan apa adanya**: `jobTitle`, nomor STR, dan `knowsAbout`. Data ini faktual tentang tenaga yang memberikan layanan dan tidak mengklaim bahwa bisnisnya adalah entitas medis.
 
-5. Yang tidak diubah: teks *medical disclaimer* dan *red flags* di artikel (itu konten edukasi, bukan schema), serta validasi "klaim medis" di CMS (ED-003) yang justru mencegah klaim medis berlebihan.
+5. Yang tidak diubah: teks *medical disclaimer* dan *red flags* di artikel (itu konten edukasi, bukan schema). **Catatan update 2026-12-30:** validasi/guard "klaim medis" CMS (ED-003) yang disebut sebelumnya sudah **deprecated/dihapus** di CMS+Automation; klaim medis tidak lagi diblokir otomatis oleh validator (validasi struktural tetap).
 
 ## Konsekuensi
 

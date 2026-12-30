@@ -191,7 +191,7 @@ export function convertLegacyLandingToBlocks(lp: LegacyLandingPage): any[] {
 }
 
 /**
- * Sanitasi klaim medis absolut agar lolos validasi publikasi (Permenkes 1787/2010).
+ * (Historis) Sanitasi teks klaim medis absolut pada data migrasi. Guard klaim medis otomatis deprecated 2026-12-30.
  * Konten landing legacy masih memuat frasa seperti "100% aman" yang dilarang.
  */
 export function sanitizeForbiddenClaims<T>(value: T): T {

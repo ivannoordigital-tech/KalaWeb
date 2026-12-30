@@ -164,7 +164,7 @@ export const Articles: CollectionConfig = {
           }
         }
 
-        // ED-001 & ED-003: Validasi kelengkapan konten dan proteksi klaim medis saat publish
+        // ED-001: Validasi kelengkapan konten saat publish (ED-003 guard klaim medis deprecated 2026-12-30)
         const { isValid, errors, warnings } = validateArticleDoc(data)
         if (!isValid) {
           throw new APIError(`[Validasi Publikasi Artikel Gagal]:\n• ${errors.join('\n• ')}`, 400)

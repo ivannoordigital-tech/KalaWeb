@@ -11,7 +11,7 @@ const openapiSpec = {
   info: {
     title: 'KalaWeb Automation & AI Agent API',
     version: '1.0.0',
-    description: 'API gateway resmi untuk agen AI dan otomatisasi Kala Moms and Baby Spa dengan prinsip least-privilege, idempotency, dan guard regulasi Permenkes No. 1787/2010.',
+    description: 'API gateway resmi untuk agen AI dan otomatisasi Kala Moms and Baby Spa dengan prinsip least-privilege, idempotency, dan validasi struktural (guard klaim medis deprecated 2026-12-30).',
     contact: {
       name: 'Tim Engineering KalaWeb',
       url: 'https://kalababyspa.com',
@@ -85,7 +85,6 @@ const openapiSpec = {
         },
         responses: {
           '201': { description: 'Artikel berhasil dibuat' },
-          '422': { description: 'Pelanggaran Permenkes 1787 (Klaim Terlarang)' },
         },
       },
     },
@@ -118,7 +117,7 @@ const openapiSpec = {
     },
     '/tools/validate_content': {
       post: {
-        summary: 'Validasi konten pra-tulis terhadap regulasi medis & panjang kata (Dry-Run)',
+        summary: 'Validasi pra-tulis konten terhadap kelengkapan struktur dan panjang kata (Dry-Run)',
         operationId: 'validate_content',
         requestBody: {
           required: true,

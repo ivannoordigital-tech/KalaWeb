@@ -95,7 +95,7 @@ const TOOLS_METADATA = [
   },
   {
     name: 'create_article',
-    description: 'Membuat draf artikel baru dari teks Markdown dengan pengecekan klaim medis Permenkes 1787.',
+    description: 'Membuat draf artikel baru dari teks Markdown (tanpa guard klaim medis; validasi struktural/SEO mengikuti kontrak tool).',
     inputSchema: {
       type: 'object',
       required: ['title', 'slug', 'excerpt', 'contentMarkdown', 'focusKeyword', 'idempotencyKey'],
@@ -128,7 +128,7 @@ const TOOLS_METADATA = [
   },
   {
     name: 'validate_content',
-    description: 'Validasi pra-tulis teks terhadap klaim medis terlarang dan kelengkapan struktur (Dry-Run).',
+    description: 'Validasi pra-tulis teks terhadap kelengkapan struktur dan panjang kata (Dry-Run).',
     inputSchema: {
       type: 'object',
       required: ['collection', 'title', 'content'],

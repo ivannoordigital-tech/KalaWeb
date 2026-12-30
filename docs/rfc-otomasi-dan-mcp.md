@@ -11,7 +11,7 @@
 Sebelum pembaruan ini, seluruh integrasi otomatisasi (AI agent, bot pemesanan, atau workflow n8n) berisiko karena:
 1. **Tidak Ada Boundary / Least Privilege:** Agen yang diberikan API key admin Payload CMS dapat tanpa sengaja mengubah tarif layanan medis, mengubah halaman landing page aktif, atau bahkan mengubah peran pengguna.
 2. **Ketiadaan Idempotency:** Jika request jaringan bot mengalami timeout dan di-retry, sistem berpotensi membuat artikel atau testimoni duplikat.
-3. **Bypass Validasi Medis:** Penulisan langsung via REST API Payload mentah berisiko meloloskan klaim terlarang (*Permenkes No. 1787/2010*) seperti "dijamin sembuh" atau "pasti aman".
+3. **Risiko Klaim Medis (konteks historis):** Penulisan langsung via REST API Payload mentah berisiko meloloskan klaim terlarang (*Permenkes No. 1787/2010*) seperti "dijamin sembuh". **Pembaruan 2026-12-30:** guard klaim medis otomatis (ED-003) di CMS & Automation di-deprecate/dihapus; kepatuhan menjadi tanggung jawab editorial manusia (daftar frasa tetap sebagai panduan).
 4. **Format Lexical AST Rumit:** AI Agent sering kali menghasilkan Markdown teks biasa, bukan AST pohon Lexical JSON yang rumit dan rentan error parsing.
 
 ---
@@ -25,7 +25,7 @@ Sebelum pembaruan ini, seluruh integrasi otomatisasi (AI agent, bot pemesanan, a
 3. **Idempotency Wajib (Header `Idempotency-Key`):**
    Setiap operasi tulis (create/update) menyertakan `Idempotency-Key` unik berbasis UUID atau hash payload. Jika permintaan diulang dengan kunci yang sama, server mengembalikan respon yang telah di-cache tanpa mengeksekusi tulis ulang.
 4. **Dry-Run Validation Sebelum Commit:**
-   Setiap alat tulis mendukung flag `--dry-run` atau validasi via endpoint `/api/validate` untuk mendeteksi pelanggaran Permenkes sebelum disimpan.
+   Setiap alat tulis mendukung flag `--dry-run` atau validasi via endpoint `/api/validate` untuk mengecek kelengkapan struktur & panjang kata sebelum disimpan. (Guard klaim medis Permenkes otomatis deprecated 2026-12-30; lihat catatan ED-003.)
 5. **Audit Trail Lengkap:**
    Setiap tindakan agen dicatat dengan identitas `actor: 'agent:kala-bot'`, timestamp ISO, IP asal, payload hash, dan perubahan data (before/after).
 
@@ -37,9 +37,9 @@ Sebelum pembaruan ini, seluruh integrasi otomatisasi (AI agent, bot pemesanan, a
 |---|---|---|---|---|
 | 1 | `get_articles` | Read | Mengambil daftar artikel dengan filter kategori, status, dan pagination | Publik / Auth |
 | 2 | `get_article_by_slug` | Read | Mengambil artikel detail berdasarkan slug unik | Publik / Auth |
-| 3 | `create_article` | Write (Idempotent) | Membuat draf artikel baru dari Markdown dengan sanitasi klaim medis | Role `automation` |
+| 3 | `create_article` | Write (Idempotent) | Membuat draf artikel baru dari Markdown (validasi struktur; guard klaim medis deprecated 2026-12-30) | Role `automation` |
 | 4 | `update_article` | Write (Idempotent) | Memperbarui isi draf artikel atau metadata SEO | Role `automation` |
-| 5 | `validate_content` | Dry-run | Memvalidasi teks artikel/halaman terhadap Permenkes 1787 & panjang kata | Any User |
+| 5 | `validate_content` | Dry-run | Memvalidasi kelengkapan struktur & panjang kata (tanpa guard klaim medis otomatis; deprecated 2026-12-30) | Any User |
 | 6 | `get_services` | Read | Mengambil daftar katalog paket perawatan homecare & tarif resmi | Publik / Auth |
 | 7 | `get_service_areas` | Read | Mengambil daftar jangkauan kecamatan, kota, dan estimasi waktu tiba | Publik / Auth |
 | 8 | `get_faq` | Read | Mengambil daftar tanya-jawab resmi klinik Kala | Publik / Auth |
@@ -63,11 +63,11 @@ Idempotency Middleware
       │     ├── YA: Kembalikan cached response (HTTP 200) tanpa panggil DB
       │     └── TIDAK: Lanjutkan ke Tool Handler
       ▼
-Tool Handler & Guard Permenkes 1787
-      ├── Validasi skema Zod
-      ├── Deteksi kata klaim terlarang ("pasti sembuh", "100% aman")
-      │     └── Jika ada: Tolak dengan HTTP 422 (FORBIDDEN_MEDICAL_CLAIM)
-      ▼
+Tool Handler (validasi struktur)
+      - Validasi skema Zod
+      - Cek kelengkapan struktur & panjang kata
+      - (Guard klaim medis/Permenkes otomatis deprecated 2026-12-30; tidak ada blokir FORBIDDEN_MEDICAL_CLAIM)
+      |
 Payload CMS Core (Database Write)
       ├── Simpan dokumen (status: 'draft')
       ├── Catat ke Audit Trail (Actor, Action, Diff)

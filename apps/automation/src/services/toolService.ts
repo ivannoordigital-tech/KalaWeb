@@ -16,27 +16,6 @@ import { idempotencyManager } from '../middleware/idempotency.js'
 import { auditLogger } from '../audit/auditLogger.js'
 import { convertMarkdownToLexical } from '../utilities/markdownToLexical.js'
 
-// Daftar kata klaim terlarang medis sesuai Permenkes No. 1787/2010
-export const FORBIDDEN_MEDICAL_WORDS = [
-  'pasti sembuh',
-  'dijamin sembuh',
-  '100% sembuh',
-  'garansi sembuh',
-  '100% aman',
-  'tanpa efek samping apapun',
-  'bebas komplikasi mutlak',
-]
-
-const NEGATION_PATTERNS = [
-  'tidak menjamin',
-  'bukan berarti',
-  'belum tentu',
-  'tidak bisa dipastikan',
-  'tidak ada jaminan',
-  'tidak',
-  'bukan',
-]
-
 export interface ToolContext {
   actor: string
   ip: string
@@ -44,34 +23,6 @@ export interface ToolContext {
 }
 
 export class ToolService {
-  /**
-   * Helper: Deteksi pelanggaran Permenkes 1787 dengan kesadaran negasi edukatif
-   */
-  public checkForbiddenMedicalClaims(text: string): string[] {
-    const lower = text.toLowerCase()
-    const violations: string[] = []
-
-    for (const phrase of FORBIDDEN_MEDICAL_WORDS) {
-      let idx = lower.indexOf(phrase)
-      while (idx !== -1) {
-        const start = Math.max(0, idx - 50)
-        const precedingSlice = lower.slice(start, idx)
-        const clause = (precedingSlice.split(/[.!?;\n]/).pop() || '').trim()
-        const isNegated = NEGATION_PATTERNS.some((neg) => {
-          const words = clause.split(/\s+/).slice(-5).join(' ')
-          return words.includes(neg)
-        })
-
-        if (!isNegated && !violations.includes(phrase)) {
-          violations.push(phrase)
-        }
-        idx = lower.indexOf(phrase, idx + phrase.length)
-      }
-    }
-
-    return violations
-  }
-
   // 1. Tool: get_articles (Memerlukan payloadInstance riil)
   public async getArticles(input: GetArticlesInput, ctx?: ToolContext) {
     if (!ctx?.payloadInstance || typeof ctx.payloadInstance.find !== 'function') {
@@ -171,7 +122,7 @@ export class ToolService {
     }
   }
 
-  // 3. Tool: create_article (Idempotent + Dry-run + Permenkes Guard + DB write)
+  // 3. Tool: create_article (Idempotent + Dry-run + DB write)
   public async createArticle(input: CreateArticleInput, ctx: ToolContext) {
     // 1. Cek Idempotency
     const idemCheck = idempotencyManager.check(input.idempotencyKey, input)
@@ -182,31 +133,13 @@ export class ToolService {
       return { ...idemCheck.record?.response, _cached: true }
     }
 
-    // 2. Deteksi Klaim Terlarang (Permenkes 1787)
-    const violations = this.checkForbiddenMedicalClaims(
-      `${input.title} ${input.excerpt} ${input.contentMarkdown}`
-    )
-    if (violations.length > 0) {
-      const errorMsg = `PELANGGARAN_PERMENKES_1787: Konten mengandung klaim medis terlarang: "${violations.join('", "')}". Gunakan bahasa empati dan penjelasan berbasis stimulasi.`
-      auditLogger.log({
-        actor: ctx.actor,
-        action: 'create_article',
-        resource: 'Articles',
-        slug: input.slug,
-        ip: ctx.ip,
-        status: 'failure',
-        error: errorMsg,
-      })
-      return { success: false, error: errorMsg, code: 'FORBIDDEN_MEDICAL_CLAIM', violations }
-    }
-
-    // 3. Mode Dry-Run
+    // 2. Mode Dry-Run
     if (input.dryRun) {
       const lexicalAST = convertMarkdownToLexical(input.contentMarkdown)
       return {
         success: true,
         dryRun: true,
-        message: 'Validasi pra-tulis berhasil. Tidak ada klaim terlarang dan struktur Lexical valid.',
+        message: 'Validasi pra-tulis berhasil. Struktur Lexical valid (guard klaim medis deprecated).',
         astNodesCount: lexicalAST.root.children.length,
       }
     }
@@ -268,19 +201,6 @@ export class ToolService {
 
   // 4. Tool: update_article
   public async updateArticle(input: UpdateArticleInput, ctx: ToolContext) {
-    if (input.contentMarkdown || input.title) {
-      const violations = this.checkForbiddenMedicalClaims(
-        `${input.title || ''} ${input.contentMarkdown || ''}`
-      )
-      if (violations.length > 0) {
-        return {
-          success: false,
-          error: `PELANGGARAN_PERMENKES_1787: Konten mengandung klaim terlarang: "${violations.join('", "')}".`,
-          code: 'FORBIDDEN_MEDICAL_CLAIM',
-        }
-      }
-    }
-
     if (input.dryRun) {
       return { success: true, dryRun: true, message: 'Validasi update berhasil.' }
     }
@@ -334,17 +254,9 @@ export class ToolService {
 
   // 5. Tool: validate_content (Pure validator, tidak perlu DB)
   public async validateContent(input: ValidateContentInput) {
-    const violations = this.checkForbiddenMedicalClaims(`${input.title} ${input.content} ${input.metaDescription || ''}`)
     const wordCount = input.content.trim().split(/\s+/).filter(Boolean).length
 
     const fieldErrors: Array<{ path: string; code: string; message: string }> = []
-    if (violations.length > 0) {
-      fieldErrors.push({
-        path: 'content',
-        code: 'FORBIDDEN_MEDICAL_CLAIM',
-        message: `Ditemukan klaim medis yang dilarang: ${violations.join(', ')}`,
-      })
-    }
     if (input.collection === 'articles' && wordCount < 50) {
       fieldErrors.push({
         path: 'content',
@@ -356,7 +268,7 @@ export class ToolService {
     return {
       valid: fieldErrors.length === 0,
       wordCount,
-      violations,
+      violations: [] as string[],
       fieldErrors,
     }
   }
